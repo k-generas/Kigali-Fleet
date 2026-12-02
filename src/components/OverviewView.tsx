@@ -181,10 +181,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[42px] text-[#111B21] dark:text-white">
             {isDriverView ? tr('Your Trips Today') : tr('Fleet Overview')}
           </h1>
-          <p className="text-[15px] text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-base text-slate-600 dark:text-slate-300 mt-1">
             {currentCompany ? currentCompany.name : 'KigaliFleet'} ·{' '}
             {isDriverView
               ? tr('See your pickup times, guest names, and airport flight updates.')
@@ -196,7 +196,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={onOpenStorefront}
-            className="px-4 py-2.5 text-sm font-semibold rounded-xl bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
+            className="px-4 py-2.5 text-sm font-bold rounded-xl bg-white dark:bg-[#1a2438] text-[#111B21] dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
           >
             <span>{tr('Booking Website')}</span>
             <ExternalLink className="w-4 h-4 text-slate-400" />
@@ -206,7 +206,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenNewBooking}
-              className="px-4 py-2.5 text-sm font-bold rounded-xl accent-bg hover:opacity-95 transition-opacity inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
+              className="px-5 py-2.5 text-sm font-bold rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{tr('New Booking')}</span>
@@ -234,7 +234,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
             </div>
 
-            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-4">
               {bookedVehicles.length}{' '}
               <span className="text-base font-semibold text-slate-400 dark:text-slate-400">
                 / {vehicles.length} ({fleetUtilizationRate}%)
@@ -266,7 +266,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowUpRight className="w-4 h-4 text-emerald-500 shrink-0" />
             </div>
 
-            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-4 truncate">
+            <div className="kf-kpi-number text-[28px] sm:text-[34px] text-[#059669] dark:text-emerald-400 mt-4 truncate">
               {formatMoney(totalRevenueRwf)}
             </div>
           </div>
@@ -298,7 +298,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
             </div>
 
-            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-4">
               {availableDrivers.length}{' '}
               <span className="text-base font-semibold text-slate-400 dark:text-slate-400">/ {drivers.length}</span>
             </div>
@@ -336,7 +336,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
             </div>
 
-            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-4">
               {attentionCount}{' '}
               <span className="text-base font-semibold text-slate-400 dark:text-slate-400">
                 {attentionCount === 1 ? tr('item') : tr('items')}
@@ -358,30 +358,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Guided Fleet Setup Progress Card */}
       {!isDriverView && showOnboarding && (
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 sm:p-6 kf-card space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-6 sm:p-7 kf-card space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 rounded-lg">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#075E54] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 rounded-lg">
                   {tr('Fleet Setup')}
                 </span>
-                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                <span className="text-sm font-bold text-[#111B21] dark:text-white">
                   {completedStepsCount} {tr('of')} {setupSteps.length} {tr('Steps Complete')}
                 </span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-2">
+              <h2 className="font-display text-2xl sm:text-[28px] font-black tracking-tight text-[#111B21] dark:text-white mt-2">
                 {tr('Set up your fleet workspace for automated bookings & MoMo')}
               </h2>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <div className="w-36 sm:w-44 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className="w-36 sm:w-48 h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full accent-bg transition-all duration-300"
+                  className="h-full rounded-full bg-[#22C55E] transition-all duration-300"
                   style={{ width: `${setupProgressPct}%` }}
                 />
               </div>
-              <span className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              <span className="text-sm font-mono font-bold text-[#059669] dark:text-emerald-400 tabular-nums">
                 {setupProgressPct}%
               </span>
               <button

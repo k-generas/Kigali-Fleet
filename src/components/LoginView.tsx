@@ -197,15 +197,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
     'w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors">
+    <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/35 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] text-[#111B21] dark:text-slate-100 flex flex-col justify-between transition-colors">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75">
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
         <button type="button" onClick={onNavigateToLanding} className="flex items-center gap-2.5 text-left">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shadow-xs">
             <Car className="w-4 h-4" />
           </div>
-          <span className="font-extrabold font-display text-lg tracking-tight text-slate-900 dark:text-white">
-            Kigali<span className="accent-text">Fleet</span>
+          <span className="font-black font-display text-xl tracking-tight text-[#111B21] dark:text-white">
+            Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
           </span>
         </button>
 
@@ -227,7 +227,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <button
             type="button"
             onClick={onNavigateToRegister}
-            className="text-sm font-semibold accent-text hover:underline flex items-center gap-1"
+            className="text-sm font-bold text-[#059669] dark:text-emerald-400 hover:underline flex items-center gap-1"
           >
             <span>{tr('Register Company')}</span>
             <ArrowRight className="w-4 h-4" />
@@ -235,18 +235,28 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </div>
       </header>
 
-      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
+      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
       </div>
 
       {/* Main Center Card */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md space-y-5">
-          <div className="text-center space-y-2">
-            <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
-              {tr(authMode === 'signin' ? 'Sign in to Live Account' : 'Create Live Account')}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-8 lg:py-12">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2.5">
+            <h1 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white leading-[1.06]">
+              {authMode === 'signin' ? (
+                <>
+                  {tr('Sign in to ')}
+                  <span className="text-[#059669] dark:text-emerald-400">{tr('Live Account')}</span>
+                </>
+              ) : (
+                <>
+                  {tr('Create ')}
+                  <span className="text-[#059669] dark:text-emerald-400">{tr('Live Account')}</span>
+                </>
+              )}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-base text-slate-600 dark:text-slate-300">
               {tr(
                 authMode === 'signin'
                   ? 'Sign in with Google or email to manage your real company garage.'
@@ -398,7 +408,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-2.5 rounded-lg font-semibold text-sm accent-bg hover:opacity-95 transition-opacity disabled:opacity-50"
+                className="w-full py-3 rounded-xl font-bold text-sm sm:text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors disabled:opacity-50"
               >
                 {isLoading ? 'Signing in...' : 'Sign in'}
               </button>
@@ -518,7 +528,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-2.5 rounded-lg font-semibold text-sm accent-bg hover:opacity-95 transition-opacity disabled:opacity-50"
+                className="w-full py-3 rounded-xl font-bold text-sm sm:text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors disabled:opacity-50"
               >
                 {isLoading ? 'Creating...' : 'Create account'}
               </button>

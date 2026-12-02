@@ -378,10 +378,10 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             Trip calendar
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             Visual fleet schedule for {monthName} · {fleetMetrics.activeTodayCount}/{fleetMetrics.totalVehicles} cars out today
           </p>
         </div>
@@ -390,14 +390,14 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
           <button
             type="button"
             onClick={() => setIsBlockVehicleModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs whitespace-nowrap"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700 text-[#111B21] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs whitespace-nowrap"
           >
             {tr('Block a Car')}
           </button>
           <button
             type="button"
             onClick={() => onOpenBookingForVehicle(vehicles[0]?.id || '', windowStartStr)}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 shadow-xs whitespace-nowrap"
+            className="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap"
           >
             + {tr('New Booking')}
           </button>

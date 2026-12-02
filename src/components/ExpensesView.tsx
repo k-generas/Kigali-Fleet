@@ -169,10 +169,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Costs & Profit')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {tr('Write down fuel, repairs, and driver costs to see how much profit each car makes.')}
           </p>
         </div>
@@ -180,7 +180,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         <button
           type="button"
           onClick={() => setIsNewExpenseOpen(true)}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
+          className="bg-[#22C55E] hover:bg-[#16A34A] text-white inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors shrink-0 shadow-sm whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Cost')}</span>
@@ -189,14 +189,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money in')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Money in')}</span>
             <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-[#059669] dark:text-emerald-400 mt-2.5">
             {formatMoney(totalRevenueRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -204,14 +204,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money spent')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Money spent')}</span>
             <span className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-rose-600 dark:text-rose-400 mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-rose-600 dark:text-rose-400 mt-2.5">
             {formatMoney(totalExpensesRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -219,29 +219,29 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
-            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
+            <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-[#111B21] dark:text-white mt-2.5">
             {formatMoney(netOperatingMarginRwf)}
           </div>
-          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1.5">
+          <p className="text-xs text-[#059669] dark:text-emerald-400 font-semibold mt-1.5">
             {marginPercentage}% {tr('profit')} margin
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Waiting check</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Waiting check</span>
             <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-amber-600 dark:text-amber-400 mt-2.5">
             {pendingApprovalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">

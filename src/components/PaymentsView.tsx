@@ -359,10 +359,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Payments & Money')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {tr('See all money paid by guests, send MTN MoMo payment requests, and print receipts.')}
           </p>
         </div>
@@ -371,7 +371,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           <button
             type="button"
             onClick={handleDownloadList}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-[#E9EDEF] dark:border-slate-700 bg-white dark:bg-[#1a2438] text-[#111B21] dark:text-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Download list</span>
@@ -380,7 +380,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           <button
             type="button"
             onClick={() => setIsAddPaymentOpen(true)}
-            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0"
+            className="bg-[#22C55E] hover:bg-[#16A34A] text-white inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add payment</span>
@@ -403,14 +403,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money received')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Money received')}</span>
             <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-[#059669] dark:text-emerald-400 mt-2.5">
             {formatMoney(totals.totalCollected)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -418,14 +418,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Mobile money')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Mobile money')}</span>
             <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Smartphone className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-[#111B21] dark:text-white mt-2.5">
             {formatMoney(totals.momoTotal)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -433,9 +433,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
             <span
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 totals.totalUnpaid > 0
@@ -447,8 +447,8 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             </span>
           </div>
           <div
-            className={`kf-kpi-number text-[24px] sm:text-[28px] mt-2.5 ${
-              totals.totalUnpaid > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
+            className={`kf-kpi-number text-[26px] sm:text-[32px] mt-2.5 ${
+              totals.totalUnpaid > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[#111B21] dark:text-white'
             }`}
           >
             {formatMoney(totals.totalUnpaid)}
@@ -458,14 +458,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Paid receipts</span>
-            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Paid receipts</span>
+            <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-2.5">
             {totals.paidCount} <span className="text-sm font-medium text-slate-400">/ {payments.length}</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">

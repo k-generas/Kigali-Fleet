@@ -261,10 +261,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Customers & Groups')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {tr('Save people, companies, and tour groups you work with. Track what they paid and what they still owe.')}
           </p>
         </div>
@@ -272,7 +272,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
+          className="bg-[#22C55E] hover:bg-[#16A34A] text-white inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors shrink-0 shadow-sm whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Customer')}</span>
@@ -281,14 +281,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All customers')}</span>
-            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('All customers')}</span>
+            <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-2.5">
             {summary.totalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -296,14 +296,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Company accounts')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Company accounts')}</span>
             <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-2.5">
             {summary.groupCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -311,14 +311,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Total paid')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Total paid')}</span>
             <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-[#059669] dark:text-emerald-400 mt-2.5">
             {formatMoney(summary.totalPaid)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -326,9 +326,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Still owed')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Still owed')}</span>
             <span
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 summary.totalOwed > 0
@@ -340,10 +340,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </span>
           </div>
           <div
-            className={`kf-kpi-number text-[24px] sm:text-[28px] mt-2.5 ${
+            className={`kf-kpi-number text-[26px] sm:text-[32px] mt-2.5 ${
               summary.totalOwed > 0
                 ? 'text-rose-600 dark:text-rose-400'
-                : 'text-emerald-600 dark:text-emerald-400'
+                : 'text-[#059669] dark:text-emerald-400'
             }`}
           >
             {formatMoney(summary.totalOwed)}

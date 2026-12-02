@@ -288,10 +288,10 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             Send drivers
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {groupedTrips.needsAction.length} booking{groupedTrips.needsAction.length === 1 ? '' : 's'} need action ·{' '}
             {metrics.driversAvailable} free drivers, {metrics.driversOnTrip} on trip
           </p>
@@ -300,7 +300,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         <button
           type="button"
           onClick={() => setIsUSSDSimulatorOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 shadow-xs whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0"
         >
           <Phone className="w-4 h-4" />
           <span>{tr('Open Driver Phone (*134#)')}</span>

@@ -102,20 +102,29 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors">
+      {/* Persistent Top Forest-Teal Banner */}
+      <div className="bg-[#075E54] text-white py-2.5 px-4 text-center text-xs sm:text-sm font-bold border-b border-[#064E46]">
+        {t({
+          EN: 'Built for Car Rental Fleets in Rwanda · Live Calendar, Driver SMS & MoMo Ready',
+          RW: 'Yubakiwe Ibigo by’Imodoka mu Rwanda · Kalendari, SMS y’Abashoferi & MoMo',
+          FR: 'Conçu pour les Agences au Rwanda · Calendrier, SMS Chauffeurs & MoMo',
+        })}
+      </div>
+
       {/* 1. Sticky Top Navigation Bar */}
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 shrink-0 text-left"
           >
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shadow-xs">
               <Car className="w-4 h-4" />
             </div>
-            <span className="text-lg font-extrabold font-display tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              Kigali<span className="accent-text">Fleet</span>
+            <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white whitespace-nowrap">
+              Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
             </span>
           </button>
 
@@ -238,27 +247,38 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </header>
 
       {/* 2. Hero Section */}
-      <section className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 space-y-5">
-              <p className="text-sm font-bold accent-text">
+      <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/45 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-22">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-6">
+              <p className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
                 {tr('Made for Car Rental Companies in Rwanda')}
               </p>
 
-              <h1 className="kf-page-title text-3xl sm:text-5xl text-slate-900 dark:text-white leading-[1.08]">
-                {tr('Run your car rental business without double bookings.')}
+              <h1 className="kf-page-title text-4xl sm:text-5xl lg:text-[60px] xl:text-[64px] text-[#111B21] dark:text-white leading-[1.03]">
+                {t({
+                  EN: 'Run your car rental ',
+                  RW: 'Koresha ibigo by’imodoka ',
+                  FR: 'Gérez votre location ',
+                })}
+                <span className="text-[#059669] dark:text-emerald-400">
+                  {t({
+                    EN: 'without double bookings.',
+                    RW: 'ntabwo imodoka zizongera gufatirana.',
+                    FR: 'sans doubles réservations.',
+                  })}
+                </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-500 dark:text-slate-300 leading-relaxed max-w-xl">
+              <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                 {tr('One simple app for your cars, drivers, customer bookings, and Mobile Money payments. Easy to use on any phone or computer.')}
               </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
                 <button
                   type="button"
                   onClick={onEnterApp}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <span>{tr('Open Dashboard')}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -267,9 +287,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#111B21] dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Globe className="w-4 h-4 accent-text" />
+                  <Globe className="w-4 h-4 text-[#059669] dark:text-emerald-400" />
                   <span>{tr('Book a Car')}</span>
                 </button>
               </div>
@@ -417,13 +437,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 3. How It Works — 3 Simple Tools */}
-      <section id="how-it-works" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
+      <section id="how-it-works" className="py-16 sm:py-24 bg-[#F0F2F5] dark:bg-[#111927] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="max-w-2xl mb-8">
-            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
-              {tr('Three simple tools in one place')}
+          <div className="max-w-3xl mb-10">
+            <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[50px] text-[#111B21] dark:text-white leading-[1.06]">
+              {t({ EN: 'Three simple tools ', RW: 'Ibikoresho bitatu ', FR: 'Trois outils simples ' })}
+              <span className="text-[#059669] dark:text-emerald-400">
+                {t({ EN: 'in one place', RW: 'hamwe mu buryo bumwe', FR: 'au même endroit' })}
+              </span>
             </h2>
-            <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-lg text-slate-600 dark:text-slate-300">
               {tr('Everything your office, your drivers, and your customers need.')}
             </p>
           </div>
@@ -708,13 +731,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 4. Try It Live — Instant Interactive Demo */}
-      <section id="try-it" className="py-14 sm:py-20 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
+      <section id="try-it" className="py-16 sm:py-24 bg-white dark:bg-[#151e30] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="max-w-2xl mb-10">
-            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
-              {tr('Try it right here')}
+          <div className="max-w-3xl mb-10">
+            <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[50px] text-[#111B21] dark:text-white leading-[1.06]">
+              {t({ EN: 'Try it ', RW: 'Gerageza ', FR: 'Essayez ' })}
+              <span className="text-[#059669] dark:text-emerald-400">
+                {t({ EN: 'right here', RW: 'ako kanya', FR: 'ici même' })}
+              </span>
             </h2>
-            <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-lg text-slate-600 dark:text-slate-300">
               {tr('Pick dates to test double-booking protection, or switch the driver SMS language.')}
             </p>
           </div>
@@ -892,41 +918,48 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 5. Built for Rwanda — 3 Clear Benefits */}
-      <section className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
+      <section className="py-16 sm:py-24 bg-[#F0F2F5] dark:bg-[#111927] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="max-w-2xl mb-10">
-            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
-              {tr('Made for how transport works in Rwanda')}
+          <div className="max-w-3xl mb-12">
+            <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[50px] text-[#111B21] dark:text-white leading-[1.06]">
+              {t({
+                EN: 'Made for how transport works ',
+                RW: 'Byubakiwe uko gutwara abantu bikora ',
+                FR: 'Conçu pour le transport ',
+              })}
+              <span className="text-[#F97316] dark:text-orange-400">
+                {t({ EN: 'in Rwanda', RW: 'mu Rwanda', FR: 'au Rwanda' })}
+              </span>
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
-                <DollarSign className="w-5 h-5" />
+            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <DollarSign className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{tr('Mobile Money & Bank Pay')}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <h3 className="text-xl font-extrabold text-[#111B21] dark:text-white">{tr('Mobile Money & Bank Pay')}</h3>
+              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
                 {tr('Track MTN MoMo, Airtel Money, bank transfers, and cards cleanly in RWF or USD.')}
               </p>
             </div>
 
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
-                <Plane className="w-5 h-5" />
+            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Plane className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{tr('Airport flight alerts')}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <h3 className="text-xl font-extrabold text-[#111B21] dark:text-white">{tr('Airport flight alerts')}</h3>
+              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
                 {tr('Know when a plane is late at Kigali Airport so drivers wait at the right time.')}
               </p>
             </div>
 
-            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
-                <MapPin className="w-5 h-5" />
+            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                <MapPin className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{tr('City & Safari Trips')}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <h3 className="text-xl font-extrabold text-[#111B21] dark:text-white">{tr('City & Safari Trips')}</h3>
+              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
                 {tr('Ready for Kigali city rides, Volcanoes, Akagera, Nyungwe, and Lake Kivu trips.')}
               </p>
             </div>
@@ -935,21 +968,24 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 6. Simple Monthly Prices */}
-      <section id="prices" className="py-14 sm:py-20 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
+      <section id="prices" className="py-16 sm:py-24 bg-white dark:bg-[#151e30] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
-              {tr('Simple monthly plans')}
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[50px] text-[#111B21] dark:text-white leading-[1.06]">
+              {t({ EN: 'Simple ', RW: 'Ibiciro ', FR: 'Forfaits ' })}
+              <span className="text-[#059669] dark:text-emerald-400">
+                {t({ EN: 'monthly plans', RW: 'bya buri kwezi bisobanutse', FR: 'mensuels simples' })}
+              </span>
             </h2>
-            <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
+            <p className="mt-3 text-lg text-slate-600 dark:text-slate-300">
               {tr('One flat monthly price. No extra booking fees.')}
             </p>
           </div>
 
-          <div className="max-w-xl mx-auto mb-10 p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/75">
+          <div className="max-w-xl mx-auto mb-12 p-5 rounded-2xl bg-[#F0F2F5] dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
             <div className="flex items-center justify-between mb-2.5 text-sm">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">{tr('How many cars do you own?')}</span>
-              <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">{tr('How many cars do you own?')}</span>
+              <span className="font-bold font-mono tabular-nums text-[#111B21] dark:text-white">
                 {calculatorCars} {tr('Cars')}
               </span>
             </div>
@@ -959,99 +995,99 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               max="40"
               value={calculatorCars}
               onChange={(e) => setCalculatorCars(Number(e.target.value))}
-              className="w-full h-2 cursor-pointer"
+              className="w-full h-2 cursor-pointer accent-[#059669]"
             />
             <div className="mt-2.5 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
               <span>1</span>
-              <span className="font-semibold text-slate-900 dark:text-white">
+              <span className="font-bold text-[#059669] dark:text-emerald-400">
                 {tr('Recommended plan')}: {getRecommendedPlanName(calculatorCars)}
               </span>
               <span>40+</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
             {/* Plan 1 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="text-base font-semibold text-slate-600 dark:text-slate-300">{tr('Small Fleet')}</div>
+            <div className="p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
+              <div className="space-y-4">
+                <div className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Small Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
+                  <span className="kf-kpi-number text-4xl sm:text-5xl text-[#111B21] dark:text-white tabular-nums">
                     {formatMoney(35000)}
                   </span>
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
                 </div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{tr('For small owners with up to 5 cars.')}</p>
-                <ul className="space-y-2 pt-2 text-sm text-slate-800 dark:text-slate-200">
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Up to 5 cars')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('No double bookings')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Driver list & SMS alerts')}</li>
+                <p className="text-base text-slate-600 dark:text-slate-300">{tr('For small owners with up to 5 cars.')}</p>
+                <ul className="space-y-2.5 pt-2 text-sm text-slate-800 dark:text-slate-200">
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Up to 5 cars')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('No double bookings')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Driver list & SMS alerts')}</li>
                 </ul>
               </div>
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
               >
                 {tr('Start now')}
               </button>
             </div>
 
-            {/* Plan 2 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border accent-border kf-card flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold accent-text">{tr('Growing Fleet')}</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md accent-tint accent-text">
+            {/* Plan 2 — Rich Deep Forest-Teal Featured Card */}
+            <div className="p-7 sm:p-8 rounded-2xl bg-gradient-to-b from-[#0C2029] to-[#073B32] text-white border border-emerald-500/40 shadow-lg flex flex-col justify-between">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold uppercase tracking-wider text-emerald-300">{tr('Growing Fleet')}</span>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
                     {tr('Most popular')}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
+                  <span className="kf-kpi-number text-4xl sm:text-5xl text-white tabular-nums">
                     {formatMoney(75000)}
                   </span>
-                  <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
+                  <span className="text-sm text-emerald-200/80 font-mono">/ {tr('mo')}</span>
                 </div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{tr('For rental companies with up to 20 cars.')}</p>
-                <ul className="space-y-2 pt-2 text-sm text-slate-800 dark:text-slate-200">
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Up to 20 cars')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Weekly trip calendar')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Driver SMS (Kinyarwanda & English)')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Online booking website')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Airport flight alerts')}</li>
+                <p className="text-base text-slate-200">{tr('For rental companies with up to 20 cars.')}</p>
+                <ul className="space-y-2.5 pt-2 text-sm text-slate-100">
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-[#22C55E] shrink-0" />{tr('Up to 20 cars')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-[#22C55E] shrink-0" />{tr('Weekly trip calendar')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-[#22C55E] shrink-0" />{tr('Driver SMS (Kinyarwanda & English)')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-[#22C55E] shrink-0" />{tr('Online booking website')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-[#22C55E] shrink-0" />{tr('Airport flight alerts')}</li>
                 </ul>
               </div>
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors shadow-sm"
               >
                 {tr('Start now')}
               </button>
             </div>
 
             {/* Plan 3 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="text-base font-semibold text-slate-600 dark:text-slate-300">{tr('Large Fleet')}</div>
+            <div className="p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
+              <div className="space-y-4">
+                <div className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Large Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
+                  <span className="kf-kpi-number text-4xl sm:text-5xl text-[#111B21] dark:text-white tabular-nums">
                     {formatMoney(150000)}
                   </span>
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
                 </div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{tr('For big safari & company fleets with unlimited cars.')}</p>
-                <ul className="space-y-2 pt-2 text-sm text-slate-800 dark:text-slate-200">
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Unlimited cars & drivers')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Multiple offices & towns')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Tax & payment reports')}</li>
-                  <li className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Direct help in Kigali')}</li>
+                <p className="text-base text-slate-600 dark:text-slate-300">{tr('For big safari & company fleets with unlimited cars.')}</p>
+                <ul className="space-y-2.5 pt-2 text-sm text-slate-800 dark:text-slate-200">
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Unlimited cars & drivers')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Multiple offices & towns')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Tax & payment reports')}</li>
+                  <li className="flex items-center gap-2.5"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />{tr('Direct help in Kigali')}</li>
                 </ul>
               </div>
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
               >
                 {tr('Start now')}
               </button>
@@ -1061,13 +1097,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 7. Common Questions */}
-      <section id="help" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
+      <section id="help" className="py-16 sm:py-24 bg-[#F0F2F5] dark:bg-[#111927] border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white text-center mb-8">
-            {tr('Common questions')}
+          <h2 className="kf-page-title text-3xl sm:text-5xl text-[#111B21] dark:text-white text-center mb-10 leading-[1.06]">
+            {t({ EN: 'Common ', RW: 'Ibibazo ', FR: 'Questions ' })}
+            <span className="text-[#059669] dark:text-emerald-400">
+              {t({ EN: 'questions', RW: 'bibazwa kenshi', FR: 'fréquentes' })}
+            </span>
           </h2>
 
-          <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl bg-white dark:bg-[#1a2438] kf-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-2xl bg-white dark:bg-[#1a2438] kf-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
             {faqs.map((faq, index) => {
               const isOpen = openFaqIndex === index;
               return (
@@ -1075,17 +1114,17 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                    className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 text-sm sm:text-base font-semibold text-slate-900 dark:text-white hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 text-base sm:text-lg font-bold text-[#111B21] dark:text-white hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     <span>{faq.q}</span>
                     {isOpen ? (
-                      <ChevronUp className="w-4 h-4 accent-text shrink-0" />
+                      <ChevronUp className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
                     )}
                   </button>
                   {isOpen && (
-                    <div className="px-4 sm:px-5 pb-4 sm:pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <div className="px-5 sm:px-6 pb-5 sm:pb-6 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
                       {faq.a}
                     </div>
                   )}
@@ -1097,19 +1136,19 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 8. Bottom Call to Action & Footer */}
-      <section className="py-14 sm:py-16 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
-          <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
+      <section className="py-16 sm:py-24 bg-gradient-to-r from-[#0F2438] via-[#0D323A] to-[#075E54] text-white border-b border-emerald-900/40">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
+          <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[54px] text-white leading-[1.05]">
             {tr('Ready to try KigaliFleet?')}
           </h2>
-          <p className="text-base text-slate-500 dark:text-slate-400">
+          <p className="text-lg sm:text-xl text-slate-200 max-w-2xl mx-auto">
             {tr('Open the app now or see how your customers book a car online.')}
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
             <button
               type="button"
               onClick={onEnterApp}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm accent-bg hover:opacity-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors"
             >
               <span>{tr('Open App')}</span>
               <ArrowRight className="w-4 h-4" />
@@ -1117,16 +1156,26 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={onOpenStorefront}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm text-slate-800 dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-white/10 border border-white/25 hover:bg-white/15 transition-colors"
             >
-              <Globe className="w-4 h-4 accent-text" />
+              <Globe className="w-4 h-4 text-emerald-300" />
               <span>{tr('Book a Car')}</span>
             </button>
+          </div>
+          <div className="pt-3 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm font-semibold text-emerald-200/90">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-orange-300" />
+              {tr('14-Day Free Trial')}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+              {tr('Phone & Desktop Ready')}
+            </span>
           </div>
         </div>
       </section>
 
-      <footer className="bg-[#f6f9fb] dark:bg-[#111927] py-8 text-sm text-slate-500 dark:text-slate-400">
+      <footer className="bg-[#F0F2F5] dark:bg-[#111927] py-9 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">

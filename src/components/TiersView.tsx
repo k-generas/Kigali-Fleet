@@ -47,12 +47,12 @@ export const TiersView: React.FC<TiersViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Plans')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-base text-slate-600 dark:text-slate-300 mt-1">
             {tr('Pick a monthly plan that fits the number of cars you own.')} · {tr('Your cars')}:{' '}
-            <strong className="font-mono font-semibold text-slate-900 dark:text-white">{vehiclesCount}</strong>
+            <strong className="font-mono font-bold text-[#111B21] dark:text-white">{vehiclesCount}</strong>
           </p>
         </div>
       </div>
@@ -73,45 +73,53 @@ export const TiersView: React.FC<TiersViewProps> = ({
           return (
             <div
               key={tier.id}
-              className={`rounded-2xl border p-6 flex flex-col justify-between kf-card transition-all ${
-                isCurrent
+              className={`rounded-2xl border p-7 flex flex-col justify-between kf-card transition-all ${
+                tier.id === 'growth'
+                  ? 'bg-gradient-to-b from-[#0C2029] to-[#073B32] text-white border-emerald-500/40 shadow-md'
+                  : isCurrent
                   ? 'bg-white dark:bg-[#1a2438] accent-border ring-1 ring-inset'
                   : 'bg-white dark:bg-[#1a2438] border-slate-200/80 dark:border-slate-700/75'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <h4 className={`text-xl font-extrabold ${tier.id === 'growth' ? 'text-white' : 'text-[#111B21] dark:text-white'}`}>
                     {tr(tier.name)}
                   </h4>
                   {isCurrent && (
-                    <span className="accent-tint accent-text px-2.5 py-0.5 rounded-md text-xs font-semibold">
+                    <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
+                      tier.id === 'growth' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' : 'accent-tint accent-text'
+                    }`}>
                       {tr('Your plan')}
                     </span>
                   )}
                 </div>
 
-                <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-3">
+                <div className={`kf-kpi-number text-3xl sm:text-4xl mt-3 ${tier.id === 'growth' ? 'text-[#22C55E]' : 'text-[#111B21] dark:text-white'}`}>
                   {formatMoney(tier.monthly_fee_rwf)}{' '}
-                  <span className="text-xs font-medium font-sans text-slate-500 dark:text-slate-400">
+                  <span className={`text-xs font-medium font-sans ${tier.id === 'growth' ? 'text-emerald-200/80' : 'text-slate-500 dark:text-slate-400'}`}>
                     / {tr('per month')}
                   </span>
                 </div>
 
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+                <p className={`text-sm mt-2 ${tier.id === 'growth' ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
                   {tr(PLAIN_TIER_DESC[tier.id] || tier.target_fleet_size)}
                 </p>
 
-                <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] text-xs font-semibold text-slate-900 dark:text-white">
+                <div className={`mt-4 px-3.5 py-2.5 rounded-xl text-xs font-semibold ${
+                  tier.id === 'growth'
+                    ? 'bg-white/10 text-emerald-100'
+                    : 'bg-slate-50/90 dark:bg-[#151e30] text-[#111B21] dark:text-white'
+                }`}>
                   {tier.max_vehicles >= 999
                     ? tr('Unlimited cars')
                     : `${tr('Up to')} ${tier.max_vehicles} ${tr('cars')}`}
                 </div>
 
-                <ul className="text-sm text-slate-700 dark:text-slate-300 my-5 space-y-2.5">
+                <ul className={`text-sm my-5 space-y-2.5 ${tier.id === 'growth' ? 'text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}>
                   {tier.features.map((feat, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <Check className={`w-4 h-4 shrink-0 mt-0.5 ${tier.id === 'growth' ? 'text-[#22C55E]' : 'text-emerald-500'}`} />
                       <span>{tr(feat)}</span>
                     </li>
                   ))}

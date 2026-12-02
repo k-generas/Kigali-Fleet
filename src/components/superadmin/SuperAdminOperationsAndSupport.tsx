@@ -276,9 +276,9 @@ export const SuperAdminOperationsAndSupport: React.FC<SuperAdminOperationsAndSup
     return (
       <div className="space-y-5">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All cars')}</div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('All cars')}</div>
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-1.5">
               {vehicles.length}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -286,23 +286,23 @@ export const SuperAdminOperationsAndSupport: React.FC<SuperAdminOperationsAndSup
               {companies.reduce((s, c) => s + (c.vehicle_count || 0), 0)}
             </div>
           </div>
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Ready now')}</div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Ready now')}</div>
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#059669] dark:text-emerald-400 mt-1.5">
               {availableCount}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Free for trips')}</div>
           </div>
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Booked')}</div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-blue-600 dark:text-blue-400 mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Booked')}</div>
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-blue-600 dark:text-blue-400 mt-1.5">
               {bookedCount}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('On a trip or reserved')}</div>
           </div>
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('In garage / repairs')}</div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-rose-600 dark:text-rose-400 mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('In garage / repairs')}</div>
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-rose-600 dark:text-rose-400 mt-1.5">
               {maintCount}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">

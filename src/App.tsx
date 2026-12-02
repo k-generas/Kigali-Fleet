@@ -181,7 +181,7 @@ export default function App() {
   const renderView = () => {
     if (currentTab === 'login') {
       return (
-        <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
+        <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
         <LoginView
           onLoginSuccess={(isSuper) => handleSelectTab(isSuper ? 'super-admin' : 'overview')}
           onNavigateToRegister={() => handleSelectTab('register')}
@@ -212,7 +212,7 @@ export default function App() {
 
   if (currentTab === 'register') {
     return (
-      <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
         <RegisterView
           onRegisterSuccess={() => handleSelectTab('overview')}
           onNavigateToLogin={() => handleSelectTab('login')}
@@ -231,7 +231,7 @@ export default function App() {
 
   if (currentTab === 'landing') {
     return (
-      <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
         <LandingPageView
           onEnterApp={() => handleSelectTab('overview')}
           onOpenStorefront={() => handleSelectTab('storefront')}
@@ -292,7 +292,7 @@ export default function App() {
 
   if (currentTab === 'storefront') {
     return (
-      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
         {store.isDemoMode && store.currentCompany.id === 'comp-kigali-exec' && (
           <div className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
@@ -340,7 +340,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex font-sans antialiased">
+    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 flex font-sans antialiased">
       {/* 1. Left Sidebar Navigation Menu */}
       <Sidebar
         currentTab={currentTab}

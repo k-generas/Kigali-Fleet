@@ -794,19 +794,19 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Stopped tasks')}</div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Stopped tasks')}</div>
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-1.5">
               {backgroundJobs.filter((j) => j.status === 'Failed').length} / {backgroundJobs.length}
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+          <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <span>{tr('Open errors')}</span>
               <AlertTriangle className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-1.5">
+            <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-1.5">
               {systemErrors.filter((e) => !e.resolved).length}
             </div>
           </div>

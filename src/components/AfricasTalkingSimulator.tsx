@@ -138,10 +138,10 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Driver Text & Phone Demo')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {tr('Send trip texts to your driver in Kinyarwanda or English, and test how drivers check in with *134# with zero internet.')}
           </p>
         </div>

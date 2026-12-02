@@ -383,10 +383,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       {/* 1. Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Cars')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-1">
             {tr('All your cars, daily prices, and car check dates')}
           </p>
         </div>
@@ -394,7 +394,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl accent-bg hover:opacity-95 shadow-xs transition-opacity whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Car')}</span>
@@ -403,14 +403,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
       {/* 2. 4-Card Modern KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All Cars')}</span>
-            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('All Cars')}</span>
+            <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <Car className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#111B21] dark:text-white mt-2.5">
             {metrics.totalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
@@ -420,15 +420,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === 'Available' ? 'All' : 'Available')}
-          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Ready')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Ready')}</span>
             <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-[#059669] dark:text-emerald-400 mt-2.5">
             {metrics.availableCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -438,15 +438,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === 'Booked' ? 'All' : 'Booked')}
-          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-amber-300 dark:hover:border-amber-500/50 transition-colors"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Booked')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Booked')}</span>
             <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </span>
           </div>
-          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
+          <div className="kf-kpi-number text-[30px] sm:text-[36px] text-amber-600 dark:text-amber-400 mt-2.5">
             {metrics.bookedCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -459,11 +459,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           className={`bg-white dark:bg-[#1a2438] border rounded-2xl p-5 kf-card cursor-pointer transition-colors ${
             complianceFilter === 'Alerts'
               ? 'border-rose-300 dark:border-rose-500/50'
-              : 'border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-600'
+              : 'border-[#E9EDEF] dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-600'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Papers Due')}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Papers Due')}</span>
             <span
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 metrics.complianceIssuesCount > 0
@@ -475,10 +475,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             </span>
           </div>
           <div
-            className={`kf-kpi-number text-[26px] sm:text-[32px] mt-2.5 ${
+            className={`kf-kpi-number text-[30px] sm:text-[36px] mt-2.5 ${
               metrics.complianceIssuesCount > 0
                 ? 'text-rose-600 dark:text-rose-400'
-                : 'text-emerald-600 dark:text-emerald-400'
+                : 'text-[#059669] dark:text-emerald-400'
             }`}
           >
             {metrics.complianceIssuesCount}

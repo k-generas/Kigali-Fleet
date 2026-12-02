@@ -1134,7 +1134,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     ) : null;
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 px-4 sm:px-6 lg:px-8 pt-3 pb-0 transition-colors">
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-[#E9EDEF] dark:border-slate-700/75 px-4 sm:px-6 lg:px-8 pt-3 pb-0 transition-colors">
       <div className="flex items-center justify-between gap-3 sm:gap-4 pb-3">
         {/* Left: Drawer menu (mobile/tablet) + Page Title */}
         <div className="flex items-center gap-3 min-w-0">
@@ -1149,7 +1149,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate">
+              <h1 className="text-2xl sm:text-[28px] font-black font-display tracking-tight text-[#111B21] dark:text-white truncate">
                 {tr(currentTabInfo.title)}
               </h1>
               <span

@@ -523,15 +523,15 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     'bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/75 rounded-xl';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 flex flex-col transition-colors">
       {/* Top Trust & Locale Utility Bar */}
-      <div className="bg-emerald-50/90 dark:bg-[#151e30] text-slate-700 dark:text-slate-200 border-b border-emerald-200/70 dark:border-slate-700/75 px-4 sm:px-6 py-2 text-[13px] w-full print:hidden">
+      <div className="bg-[#075E54] text-white border-b border-[#064E46] px-4 sm:px-6 py-2.5 text-[13px] w-full print:hidden">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 w-full">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
             <span className="inline-flex items-center gap-1.5 truncate">
-              <Phone className="w-3.5 h-3.5 accent-text shrink-0" />
-              <span>{tr('Call 24/7:')}</span>
-              <strong className="font-mono font-semibold text-slate-900 dark:text-white">{companyPhone}</strong>
+              <Phone className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span className="text-emerald-100">{tr('Call 24/7:')}</span>
+              <strong className="font-mono font-bold text-white">{companyPhone}</strong>
             </span>
             <a
               href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
@@ -539,12 +539,12 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               )}`}
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:underline truncate"
+              className="hidden sm:inline-flex items-center gap-1.5 text-emerald-100 hover:text-white hover:underline truncate"
             >
               <span>WhatsApp:</span>
-              <strong className="font-mono font-semibold text-slate-900 dark:text-white">{whatsappDisplay}</strong>
+              <strong className="font-mono font-bold text-white">{whatsappDisplay}</strong>
             </a>
-            <span className="hidden lg:inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate">
+            <span className="hidden lg:inline-flex items-center gap-1 text-emerald-200/90 truncate">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Kigali Airport & Remera Office')}</span>
             </span>
@@ -555,17 +555,17 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
       </div>
 
       {/* Main Navigation Header (Pinned at top while scrolling) */}
-      <header className="bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
+      <header className="bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           <button
             type="button"
             onClick={() => navigateStorefrontView('home')}
-            className="flex items-center gap-2.5 text-left text-slate-900 dark:text-white min-w-0 shrink"
+            className="flex items-center gap-2.5 text-left text-[#111B21] dark:text-white min-w-0 shrink"
           >
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg shrink-0">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shrink-0">
               <Car className="w-4 h-4" />
             </div>
-            <span className="text-base font-extrabold font-display tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
+            <span className="text-lg font-black font-display tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
               {companyDisplayName}
             </span>
           </button>
@@ -765,9 +765,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* VIEW 1: HOMEPAGE */}
         {currentView === 'home' && (
           <div className="space-y-10 pb-16">
-            <section className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 py-8 sm:py-12 px-4 sm:px-6">
-              <div className="max-w-5xl mx-auto text-center space-y-4">
-                <div className="inline-flex items-center gap-2 text-sm font-bold accent-text">
+            <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/45 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75 py-12 sm:py-16 lg:py-20 px-4 sm:px-6">
+              <div className="max-w-5xl mx-auto text-center space-y-5">
+                <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
                   <span>
                     {t({
                       EN: 'Licensed Rwanda Car Rental',
@@ -779,26 +779,29 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <span>{tr('Airport Pickup')}</span>
                 </div>
 
-                <h1 className="kf-page-title text-3xl sm:text-5xl text-slate-900 dark:text-white max-w-3xl mx-auto">
+                <h1 className="kf-page-title text-4xl sm:text-5xl lg:text-[60px] text-[#111B21] dark:text-white max-w-4xl mx-auto leading-[1.03]">
                   {t({
-                    EN: 'Rent the Right Car in Rwanda.',
-                    RW: 'Kodesha Imodoka Ikubereye mu Rwanda.',
-                    FR: 'Louez la voiture idéale au Rwanda.',
+                    EN: 'Rent the Right Car in ',
+                    RW: 'Kodesha Imodoka Ikubereye ',
+                    FR: 'Louez la voiture idéale ',
                   })}
+                  <span className="text-[#059669] dark:text-emerald-400">
+                    {t({ EN: 'Rwanda.', RW: 'mu Rwanda.', FR: 'au Rwanda.' })}
+                  </span>
                 </h1>
 
-                <p className="text-base text-slate-500 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
+                <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
                   {heroTagline}
                 </p>
 
-                <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => {
                       const el = document.getElementById('adaptive-search');
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="px-5 py-2.5 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-xl text-sm sm:text-base font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {t({
                       EN: 'Find an Open Car',
@@ -809,14 +812,14 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setCurrentView('vehicles')}
-                    className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-xl text-sm sm:text-base font-bold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {tr('Cars & Prices')} ({visibleVehicles.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setCurrentView('track')}
-                    className="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-4 py-3 rounded-xl text-sm sm:text-base font-bold text-[#059669] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {tr('Check Booking')} →
                   </button>
@@ -1182,14 +1185,14 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <section id="fleet-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
                 <div>
-                  <span className="text-sm font-semibold accent-text">
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#F97316] dark:text-orange-400">
                     {t({
                       EN: 'Inspect Real Cars & Photos First',
                       RW: 'Reba Imodoka n’Amafoto Mbere yo Gufata',
                       FR: 'Explorez voitures et photos réelles avant de réserver',
                     })}
                   </span>
-                  <h2 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">
+                  <h2 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white leading-[1.06]">
                     {t({
                       EN: 'Browse Available Fleet & Cabin Photos',
                       RW: 'Imodoka Ziboneka n’Amafoto y’Imbere',
@@ -1370,8 +1373,10 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             {/* 4 Ways to Travel */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
               <div>
-                <span className="text-sm font-semibold accent-text">Ways to Travel</span>
-                <h2 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">What We Offer</h2>
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">Ways to Travel</span>
+                <h2 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white mt-1">
+                  What We <span className="text-[#059669] dark:text-emerald-400">Offer</span>
+                </h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1546,9 +1551,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             </section>
 
             {/* Quick Questions */}
-            <section className="max-w-4xl mx-auto px-4 space-y-4">
+            <section className="max-w-4xl mx-auto px-4 space-y-5">
               <div className="flex items-center justify-between pb-1">
-                <h2 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">Common Questions</h2>
+                <h2 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">
+                  Common <span className="text-[#059669] dark:text-emerald-400">Questions</span>
+                </h2>
                 <button
                   type="button"
                   onClick={() => setCurrentView('faq')}
@@ -2378,7 +2385,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   />
 
                   <div className="space-y-1.5">
-                    <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">
+                    <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">
                       {selectedVehicle.model_name}
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -2465,7 +2472,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <span className="text-[13px] text-slate-500 dark:text-slate-400 block">
                       {tr('Price per day')}
                     </span>
-                    <span className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white font-mono tabular-nums">
+                    <span className="kf-page-title text-[28px] sm:text-[36px] text-[#059669] dark:text-emerald-400 font-display font-black tabular-nums">
                       {formatMoney(selectedVehicle.daily_rate_rwf)}
                     </span>
                   </div>
@@ -2527,7 +2534,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <ArrowLeft className="w-4 h-4" />
                     <span>Pick another car</span>
                   </button>
-                  <h1 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">
+                  <h1 className="kf-page-title text-3xl sm:text-[36px] text-[#111B21] dark:text-white">
                     Book {selectedVehicle.model_name}
                   </h1>
                 </div>
@@ -3088,7 +3095,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
             <div className="p-6 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 text-center space-y-2.5">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
-              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Your Car Is Booked!</h1>
+              <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">Your Car Is <span className="text-[#059669] dark:text-emerald-400">Booked!</span></h1>
               <div className="font-mono text-sm font-semibold accent-text">
                 Booking code: #{bookingReferenceId || confirmedBooking.id}
               </div>
@@ -3175,7 +3182,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <div className="p-6 sm:p-8 rounded-xl bg-white text-slate-900 border border-slate-200 kf-card space-y-5">
               <div className="flex items-start justify-between border-b border-slate-200 pb-4">
                 <div>
-                  <h1 className="kf-page-title text-2xl sm:text-3xl text-slate-900">{companyDisplayName}</h1>
+                  <h1 className="kf-page-title text-3xl sm:text-[36px] text-[#111B21]">{companyDisplayName}</h1>
                   <div className="text-sm text-slate-500 mt-0.5">Licensed Car Rental · Safety Checked</div>
                   <div className="text-sm text-slate-500">Kigali Airport & Remera Office, Rwanda</div>
                 </div>
@@ -3240,13 +3247,15 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* VIEW 9: CHECK BOOKING */}
         {currentView === 'track' && (
           <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
-            <div className={`${cardClass} p-6 space-y-5`}>
+            <div className={`${cardClass} p-6 sm:p-8 space-y-5`}>
               <div>
-                <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white flex items-center gap-2">
-                  <Search className="w-5 h-5 accent-text" />
-                  <span>Check Your Booking</span>
+                <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white flex items-center gap-3">
+                  <Search className="w-7 h-7 text-[#059669] dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Check Your <span className="text-[#059669] dark:text-emerald-400">Booking</span>
+                  </span>
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-base text-slate-600 dark:text-slate-300 mt-1.5">
                   Enter your booking code (for example bk-2026-089) and phone number.
                 </p>
               </div>
@@ -3354,13 +3363,15 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* VIEW 10: GROUP QUOTE */}
         {currentView === 'quote' && (
           <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
-            <div className={`${cardClass} p-6 space-y-5 text-sm`}>
+            <div className={`${cardClass} p-6 sm:p-8 space-y-5 text-sm`}>
               <div>
-                <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white flex items-center gap-2">
-                  <Building className="w-5 h-5 accent-text" />
-                  <span>Ask for a Group Price</span>
+                <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white flex items-center gap-3">
+                  <Building className="w-7 h-7 text-[#059669] dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Ask for a <span className="text-[#059669] dark:text-emerald-400">Group Price</span>
+                  </span>
                 </h1>
-                <p className="text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-base text-slate-600 dark:text-slate-300 mt-1.5">
                   For NGOs, embassies, offices, and large events needing more than one car.
                 </p>
               </div>
@@ -3498,60 +3509,82 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
         {/* VIEW 11: HELP & CONTACT */}
         {currentView === 'contact' && (
-          <div className="max-w-4xl mx-auto px-4 py-10 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="pb-14 space-y-10">
+            <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/40 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75 py-12 sm:py-16 px-4 text-center">
+              <div className="max-w-3xl mx-auto space-y-3">
+                <p className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+                  24/7 Rwanda Fleet Support
+                </p>
+                <h1 className="kf-page-title text-4xl sm:text-5xl lg:text-[52px] text-[#111B21] dark:text-white leading-[1.04]">
+                  We are here to <span className="text-[#059669] dark:text-emerald-400">help your trip</span>
+                </h1>
+                <p className="text-lg text-slate-600 dark:text-slate-300">
+                  Reach our Kigali Airport or Remera desk anytime by phone, WhatsApp, or support form.
+                </p>
+              </div>
+            </section>
+
+            <div className="max-w-5xl mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-6">
               <div>
-                <div className={`${cardClass} p-5 space-y-4 text-sm`}>
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">Call or Message Us</h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-2.5">
-                      <Phone className="w-4 h-4 accent-text shrink-0 mt-0.5" />
+                <div className={`${cardClass} p-6 space-y-5 text-sm`}>
+                  <h3 className="text-lg font-extrabold text-[#111B21] dark:text-white">Call or Message Us</h3>
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                        <Phone className="w-4 h-4" />
+                      </div>
                       <div>
                         <span className="text-slate-500 dark:text-slate-400 block text-[13px]">Phone:</span>
-                        <strong className="font-mono font-semibold">{companyPhone}</strong>
+                        <strong className="font-mono font-bold text-[#111B21] dark:text-white">{companyPhone}</strong>
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5">
-                      <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <MessageSquare className="w-4 h-4" />
+                      </div>
                       <div>
                         <span className="text-slate-500 dark:text-slate-400 block text-[13px]">WhatsApp:</span>
                         <a
                           href={`https://wa.me/${whatsappDigits}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-emerald-600 dark:text-emerald-400 font-mono font-semibold hover:underline"
+                          className="text-emerald-600 dark:text-emerald-400 font-mono font-bold hover:underline"
                         >
                           {whatsappDisplay}
                         </a>
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5">
-                      <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                        <MapPin className="w-4 h-4" />
+                      </div>
                       <div>
                         <span className="text-slate-500 dark:text-slate-400 block text-[13px]">Office:</span>
-                        <span>Kigali Airport Gate 1 & Remera</span>
+                        <span className="font-semibold">Kigali Airport Gate 1 & Remera</span>
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-2.5">
-                      <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                        <Clock className="w-4 h-4" />
+                      </div>
                       <div>
                         <span className="text-slate-500 dark:text-slate-400 block text-[13px]">Hours:</span>
-                        <span>Open 24 hours, every day</span>
+                        <span className="font-semibold">Open 24 hours, every day</span>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className={`md:col-span-2 ${cardClass} p-6 space-y-5 text-sm`}>
+              <div className={`md:col-span-2 ${cardClass} p-6 sm:p-8 space-y-5 text-sm`}>
                 <div>
-                  <h2 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">
-                    Send Us a Help Message
+                  <h2 className="kf-page-title text-2xl sm:text-[34px] text-[#111B21] dark:text-white">
+                    Send Us a <span className="text-[#F97316] dark:text-orange-400">Help Message</span>
                   </h2>
-                  <p className="text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-base text-slate-600 dark:text-slate-300 mt-1">
                     Our team reads every message and replies quickly.
                   </p>
                 </div>
@@ -3690,7 +3723,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             </button>
 
             <div className={`${cardClass} p-6 sm:p-8 space-y-5`}>
-              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Simple Rental Rules</h1>
+              <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">
+                Simple <span className="text-[#059669] dark:text-emerald-400">Rental Rules</span>
+              </h1>
 
               <div className="space-y-4 text-slate-600 dark:text-slate-300">
                 <div>
@@ -3739,7 +3774,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             </button>
 
             <div className={`${cardClass} p-6 sm:p-8 space-y-5`}>
-              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Cancel & Refund Rules</h1>
+              <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">
+                Cancel &amp; <span className="text-[#F97316] dark:text-orange-400">Refund Rules</span>
+              </h1>
 
               <div className={`${subBoxClass} p-4 space-y-2.5 font-mono`}>
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
@@ -3824,7 +3861,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back Home</span>
               </button>
-              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Common Questions</h1>
+              <h1 className="kf-page-title text-3xl sm:text-[44px] text-[#111B21] dark:text-white">
+                Common <span className="text-[#059669] dark:text-emerald-400">Questions</span>
+              </h1>
 
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />

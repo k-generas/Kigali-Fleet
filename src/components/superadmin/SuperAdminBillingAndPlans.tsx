@@ -1004,41 +1004,41 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
 
       {/* 5 Financial Buckets */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money paid (net)')}</div>
-          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-emerald-600 dark:text-emerald-400 mt-1.5">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Money paid (net)')}</div>
+          <div className="kf-kpi-number text-[26px] sm:text-[30px] text-[#059669] dark:text-emerald-400 mt-1.5">
             {formatMoney(revenueSummary.netCollected)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Paid minus refunds')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Still waiting')}</div>
-          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-amber-600 dark:text-amber-400 mt-1.5">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Still waiting')}</div>
+          <div className="kf-kpi-number text-[26px] sm:text-[30px] text-amber-600 dark:text-amber-400 mt-1.5">
             {formatMoney(revenueSummary.outstandingTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Not paid yet')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Failed payments')}</div>
-          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-rose-600 dark:text-rose-400 mt-1.5">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Failed payments')}</div>
+          <div className="kf-kpi-number text-[26px] sm:text-[30px] text-rose-600 dark:text-rose-400 mt-1.5">
             {formatMoney(revenueSummary.failedTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Needs retry')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Sent back')}</div>
-          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-slate-900 dark:text-white mt-1.5">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Sent back')}</div>
+          <div className="kf-kpi-number text-[26px] sm:text-[30px] text-[#111B21] dark:text-white mt-1.5">
             {formatMoney(revenueSummary.refundedTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Refunded to companies')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Monthly total')}</div>
-          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-slate-900 dark:text-white mt-1.5">
+        <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl kf-card p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Monthly total')}</div>
+          <div className="kf-kpi-number text-[26px] sm:text-[30px] text-[#111B21] dark:text-white mt-1.5">
             {formatMoney(revenueSummary.activeMrr)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">

@@ -335,10 +335,10 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
       {/* Page Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+          <h1 className="kf-page-title text-[32px] sm:text-[40px] text-[#111B21] dark:text-white">
             {tr('Platform Control')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-0.5">
             {tr('Manage companies, plans, payments, connected APIs, and platform safety.')}
           </p>
         </div>
