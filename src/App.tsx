@@ -34,7 +34,7 @@ import { ExpensesView } from './components/ExpensesView';
 import { TasksView } from './components/TasksView';
 import { RentalAgreementModal } from './components/RentalAgreementModal';
 import { Booking, SuperAdminModuleId, Vehicle } from './types';
-import { RotateCcw, ShieldAlert, Sparkles, Car } from 'lucide-react';
+import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles } from 'lucide-react';
 import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
 
@@ -120,6 +120,8 @@ export default function App() {
   const [agreementBooking, setAgreementBooking] = useState<Booking | null>(null);
   const [agreementVehicle, setAgreementVehicle] = useState<Vehicle | null>(null);
   const [requestedAdminModule, setRequestedAdminModule] = useState<SuperAdminModuleId | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
 
   const handleOpenRentalAgreement = (booking: Booking, vehicle: Vehicle) => {
     setAgreementBooking(booking);
@@ -179,7 +181,7 @@ export default function App() {
   const renderView = () => {
     if (currentTab === 'login') {
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 font-sans antialiased">
+        <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
         <LoginView
           onLoginSuccess={(isSuper) => handleSelectTab(isSuper ? 'super-admin' : 'overview')}
           onNavigateToRegister={() => handleSelectTab('register')}
@@ -210,7 +212,7 @@ export default function App() {
 
   if (currentTab === 'register') {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
         <RegisterView
           onRegisterSuccess={() => handleSelectTab('overview')}
           onNavigateToLogin={() => handleSelectTab('login')}
@@ -229,7 +231,7 @@ export default function App() {
 
   if (currentTab === 'landing') {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
         <LandingPageView
           onEnterApp={() => handleSelectTab('overview')}
           onOpenStorefront={() => handleSelectTab('storefront')}
@@ -272,6 +274,7 @@ export default function App() {
           onConfirmDispatch={(bkId, lang) => {
             store.dispatchDriverSMS(bkId, lang);
           }}
+          onSendRealSms={store.sendRealSmsMessage}
           currentTheme={store.currentTheme}
         />
 
@@ -289,11 +292,11 @@ export default function App() {
 
   if (currentTab === 'storefront') {
     return (
-      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 font-sans antialiased">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 font-sans antialiased">
         {store.isDemoMode && store.currentCompany.id === 'comp-kigali-exec' && (
-          <div className="bg-white dark:bg-[#0f172a] border-b border-slate-200/80 dark:border-slate-800 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
                 <strong className="font-semibold text-slate-900 dark:text-white">{translateText('Free Demo Storefront Preview', store.language)}</strong> —{' '}
                 {translateText('Sample Kigali cars shown so visitors can test online booking.', store.language)}
@@ -303,14 +306,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSelectTab('register')}
-                className="px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
+                className="px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
               >
                 {translateText('Create Real Company', store.language)}
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectTab('login')}
-                className="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap transition-colors"
+                className="px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 whitespace-nowrap transition-colors"
               >
                 {translateText('Sign in', store.language)}
               </button>
@@ -337,7 +340,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex font-sans antialiased">
+    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex font-sans antialiased">
       {/* 1. Left Sidebar Navigation Menu */}
       <Sidebar
         currentTab={currentTab}
@@ -362,7 +365,7 @@ export default function App() {
 
       {/* 2. Main Workspace Layout (Full width across phone, tablet, and PC; menu opens on click) */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header with Breadcrumb, Quick Actions, Theme Dropdown & Light/Dark */}
+        {/* Top Header with Breadcrumb, Quick Search, Theme Dropdown & Light/Dark */}
         <TopHeader
           currentTab={currentTab}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
@@ -376,6 +379,10 @@ export default function App() {
           activeTierName={store.activeTier.name}
           currentUser={store.currentUser}
           currentCompany={store.currentCompany}
+          vehicles={store.vehicles}
+          drivers={store.drivers}
+          bookings={store.bookings}
+          customers={store.customers}
           onSwitchRole={store.switchRole}
           isDemoMode={store.isDemoMode}
           isFirebaseConnected={store.isFirebaseConnected}
@@ -398,9 +405,9 @@ export default function App() {
         {/* Dynamic Page Content */}
         <main className="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 lg:p-8 min-w-0 space-y-6">
           {store.isDemoMode && (
-            <div className="rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
-                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 mt-1.5 sm:mt-0" />
+                <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
                 <span>
                   <strong className="font-semibold text-slate-900 dark:text-white">{translateText('Free Demo Sandbox', store.language)}:</strong>{' '}
                   {translateText('You are testing sample Kigali cars & bookings locally. Create a real company when ready to go live.', store.language)}
@@ -410,16 +417,80 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleSelectTab('register')}
-                  className="px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
+                  className="px-3.5 py-1.5 rounded-xl text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
                 >
                   {translateText('Create Real Company', store.language)}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelectTab('login')}
-                  className="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 whitespace-nowrap transition-colors"
                 >
                   {translateText('Sign in', store.language)}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!store.isDemoMode && store.isAuthenticated && !store.isEmailVerified && (
+            <div className="rounded-2xl bg-amber-50/90 dark:bg-[#1a2438] border border-amber-200 dark:border-amber-500/35 kf-card px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <MailCheck className="w-4 h-4" />
+                </div>
+                <div className="text-sm">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {translateText('Confirm your email address', store.language)}
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                    {translateText('Verify your inbox for', store.language)}{' '}
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">{store.currentUser.email}</span>{' '}
+                    {translateText('to secure account recovery and billing notices.', store.language)}
+                  </p>
+                  {verifyFeedback && (
+                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-1">
+                      {verifyFeedback}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={verifyBusy}
+                  onClick={async () => {
+                    setVerifyBusy(true);
+                    const res = await store.resendVerificationEmail();
+                    setVerifyBusy(false);
+                    setVerifyFeedback(
+                      res.success
+                        ? translateText('Verification email sent. Check your inbox and spam folder.', store.language)
+                        : res.error || translateText('Could not send email right now.', store.language)
+                    );
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 disabled:opacity-60 transition-opacity"
+                >
+                  {translateText('Resend verification email', store.language)}
+                </button>
+                <button
+                  type="button"
+                  disabled={verifyBusy}
+                  onClick={async () => {
+                    setVerifyBusy(true);
+                    const verified = await store.refreshEmailVerification();
+                    setVerifyBusy(false);
+                    if (verified) {
+                      setVerifyFeedback(translateText('Email verified.', store.language));
+                    } else {
+                      setVerifyFeedback(
+                        translateText('Still pending verification — click the link in your email first.', store.language)
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 whitespace-nowrap disabled:opacity-60 transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${verifyBusy ? 'animate-spin' : ''}`} />
+                  <span>{translateText('I verified — refresh', store.language)}</span>
                 </button>
               </div>
             </div>
@@ -428,13 +499,13 @@ export default function App() {
           {!store.isDemoMode &&
             store.vehicles.length === 0 &&
             (currentTab === 'overview' || currentTab === 'vehicles') && (
-              <div className="rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 accent-bg">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 accent-bg">
                     <Car className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       {translateText('Your Live Garage is Ready', store.language)}
                     </h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
@@ -446,14 +517,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={store.seedSampleFleetForCompany}
-                    className="px-4 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition-colors"
+                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition-colors"
                   >
                     {translateText('Load Starter Sample Cars', store.language)}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('vehicles')}
-                    className="px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
+                    className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
                   >
                     {translateText('Add Real Cars', store.language)}
                   </button>
@@ -557,6 +628,7 @@ export default function App() {
               onUpdateBooking={store.updateBooking}
               onDeleteBooking={store.deleteBooking}
               onAssignDriver={store.assignDriverToBooking}
+              onLookupFlightStatus={store.lookupFlightStatus}
             />
           )}
 
@@ -574,6 +646,8 @@ export default function App() {
               onAssignDriver={store.assignDriverToBooking}
               onCompleteTrip={store.completeDriverTrip}
               onUpdateBookingStatus={store.updateBookingStatus}
+              onSendRealSms={store.sendRealSmsMessage}
+              onLookupFlightStatus={store.lookupFlightStatus}
             />
           )}
 
@@ -630,6 +704,10 @@ export default function App() {
               onAddPayment={store.addPaymentRecord}
               onUpdatePaymentStatus={store.updatePaymentStatus}
               onGenerateEBM={store.generateEBMReceipt}
+              onInitiateMoMo={store.initiateMtnMoMoRequest}
+              onCheckMoMoStatus={store.checkMtnMoMoStatus}
+              onInitiateFlutterwaveMoMo={store.initiateFlutterwaveMoMo}
+              onSubmitRealEbm={store.submitRealEbmReceipt}
             />
           )}
 
@@ -668,6 +746,8 @@ export default function App() {
               onDispatchSMS={(bkId, lang) => store.dispatchDriverSMS(bkId, lang)}
               onAdvanceCheckin={store.acknowledgeDriverCheckin}
               onUpdateFlightStatus={store.updateFlightStatus}
+              onSendRealSms={store.sendRealSmsMessage}
+              onLookupFlightStatus={store.lookupFlightStatus}
             />
           )}
 
@@ -686,6 +766,7 @@ export default function App() {
               currentCompany={store.currentCompany}
               settings={store.settings}
               users={store.users}
+              staffInvites={store.staffInvites}
               currentUser={store.currentUser}
               tiers={store.tiers}
               currentTheme={store.currentTheme}
@@ -694,6 +775,7 @@ export default function App() {
               onUpdateCompanyProfile={store.updateCompanyProfile}
               onUpdateCompanySettings={store.updateCompanySettings}
               onInviteStaffMember={store.inviteStaffMember}
+              onRevokeStaffInvite={store.revokeStaffInvite}
               onUpdateStaffRole={store.updateStaffRole}
               onUpdateStaffStatus={store.updateStaffStatus}
               onDeleteStaffMember={store.deleteStaffMember}
@@ -745,6 +827,8 @@ export default function App() {
                 onSaveNotificationTemplate={store.saveNotificationTemplate}
                 onSendPlatformNotification={store.sendPlatformNotification}
                 onToggleIntegration={store.toggleIntegration}
+                onUpdateIntegrationConfig={store.updatePlatformIntegrationConfig}
+                onFetchServerEnvStatus={store.fetchServerIntegrationsStatus}
                 onTestIntegrationConnection={store.testIntegrationConnection}
                 onRetryBackgroundJob={store.retryBackgroundJob}
                 onResolveSystemError={store.resolveSystemError}
@@ -758,12 +842,12 @@ export default function App() {
                 onClearRequestedModule={() => setRequestedAdminModule(null)}
               />
             ) : (
-              <div className="max-w-xl mx-auto my-12 p-7 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card text-center space-y-4">
+              <div className="max-w-xl mx-auto my-12 p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card text-center space-y-4">
                 <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200/70 dark:border-red-500/30 flex items-center justify-center mx-auto text-red-600 dark:text-red-400">
                   <ShieldAlert className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">
                     {translateText('Private Admin Area', store.language)}
                   </h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -777,13 +861,13 @@ export default function App() {
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <button
                     onClick={() => handleSelectTab('overview')}
-                    className="w-full sm:w-auto px-5 py-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-sm border border-slate-200 dark:border-slate-700 transition-colors"
+                    className="w-full sm:w-auto px-5 py-2 rounded-xl bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 font-semibold text-sm border border-slate-200 dark:border-slate-700 transition-colors"
                   >
                     {translateText('Return Home', store.language)}
                   </button>
                   <button
                     onClick={() => handleSelectTab('login')}
-                    className="w-full sm:w-auto px-5 py-2 rounded-lg font-medium text-sm accent-bg"
+                    className="w-full sm:w-auto px-5 py-2 rounded-xl font-semibold text-sm accent-bg"
                   >
                     {translateText('Sign in as Admin', store.language)}
                   </button>
@@ -794,7 +878,7 @@ export default function App() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0f172a] text-slate-500 dark:text-slate-400 text-sm py-4 px-6">
+        <footer className="border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 text-sm py-4 px-6">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-900 dark:text-white">KigaliFleet</span>
@@ -844,6 +928,7 @@ export default function App() {
         onConfirmDispatch={(bkId, lang) => {
           store.dispatchDriverSMS(bkId, lang);
         }}
+        onSendRealSms={store.sendRealSmsMessage}
         currentTheme={store.currentTheme}
       />
 

@@ -179,13 +179,13 @@ export const ReasonActionModal: React.FC<ReasonActionModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-opacity hover:opacity-90 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-opacity hover:opacity-90 cursor-pointer ${
               danger ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'accent-bg'
             }`}
           >
@@ -206,7 +206,7 @@ export const ReasonActionModal: React.FC<ReasonActionModalProps> = ({
             if (error) setError(null);
           }}
           placeholder={placeholder}
-          className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-slate-400/20"
+          className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 rounded-xl p-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500/20"
           required
         />
         {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mt-1">{error}</p>}

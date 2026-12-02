@@ -57,7 +57,7 @@ export const LocaleCurrencySwitcher: React.FC<LocaleCurrencySwitcherProps> = ({
               onClick={() => setLanguage(lang)}
               className={`${padBtn} rounded-md font-medium transition-all whitespace-nowrap ${
                 isActive
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >

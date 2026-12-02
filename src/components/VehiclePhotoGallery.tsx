@@ -89,7 +89,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
     <div className="space-y-2">
       <div
         onClick={isMainClickable ? handleMainImageClick : undefined}
-        className={`relative ${aspectClass} bg-slate-900 overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 ${
+        className={`relative ${aspectClass} bg-slate-800 overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-700/75 ${
           isMainClickable ? 'cursor-pointer group' : ''
         }`}
       >
@@ -116,7 +116,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
               type="button"
               onClick={handlePrev}
               aria-label={tr('Previous photo')}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-950/70 hover:bg-slate-950/90 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
+              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -124,7 +124,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
               type="button"
               onClick={handleNext}
               aria-label={tr('Next photo')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-950/70 hover:bg-slate-950/90 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -136,7 +136,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
             <div>{bottomLeftSlot}</div>
             <div className="flex items-center gap-1.5">
               {hasMultiple && (
-                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-950/75 border border-white/15 backdrop-blur-[2px] text-xs font-mono font-medium text-white">
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-800/85 border border-white/15 backdrop-blur-[2px] text-xs font-mono font-medium text-white">
                   <Camera className="w-3.5 h-3.5" />
                   <span>
                     {safeIndex + 1}/{photos.length}
@@ -152,7 +152,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
                   }}
                   aria-label={tr('Enlarge photos')}
                   title={tr('Enlarge photos')}
-                  className="w-7 h-7 rounded-md bg-slate-950/75 hover:bg-slate-950 border border-white/15 backdrop-blur-[2px] text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-md bg-slate-800/85 hover:bg-slate-800 border border-white/15 backdrop-blur-[2px] text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                 </button>
@@ -176,7 +176,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
                   setActiveIndex(idx);
                 }}
                 aria-label={`${tr('Photo')} ${idx + 1}`}
-                className={`relative h-14 rounded-lg overflow-hidden border-2 transition-opacity bg-slate-900 cursor-pointer ${
+                className={`relative h-14 rounded-lg overflow-hidden border-2 transition-opacity bg-slate-800 cursor-pointer ${
                   isSelected
                     ? 'accent-border opacity-100'
                     : 'opacity-70 hover:opacity-100 border-slate-200 dark:border-slate-700'
@@ -211,7 +211,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
                   setActiveIndex(idx);
                 }}
                 aria-label={`${tr('Photo')} ${idx + 1}`}
-                className={`relative flex-1 max-w-[56px] h-10 rounded-md overflow-hidden border-2 transition-all bg-slate-900 cursor-pointer ${
+                className={`relative flex-1 max-w-[56px] h-10 rounded-md overflow-hidden border-2 transition-all bg-slate-800 cursor-pointer ${
                   isSelected
                     ? 'accent-border opacity-100'
                     : 'opacity-65 hover:opacity-100 border-slate-200 dark:border-slate-700'
@@ -239,7 +239,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
           aria-modal="true"
           aria-label={vehicle.model_name}
           onClick={() => setIsLightboxOpen(false)}
-          className="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[100] bg-slate-900/85 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -272,7 +272,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
               onError={(e) => {
                 e.currentTarget.src = CATEGORY_DEFAULT_IMAGES[vehicle.category];
               }}
-              className="max-w-full max-h-[70vh] rounded-xl object-contain bg-slate-900 border border-white/10"
+              className="max-w-full max-h-[70vh] rounded-xl object-contain bg-slate-800 border border-white/10"
             />
             {hasMultiple && (
               <>
@@ -280,7 +280,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
                   type="button"
                   onClick={handlePrev}
                   aria-label={tr('Previous photo')}
-                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -288,7 +288,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
                   type="button"
                   onClick={handleNext}
                   aria-label={tr('Next photo')}
-                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>

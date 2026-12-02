@@ -83,7 +83,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
           </div>
 
           {method === 'phone' && (
-            <div className="p-3.5 rounded-lg bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200">
+            <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200">
               {tr('Text preview')}: &quot;KigaliFleet: {tr('Your reset code is')} 481-920.&quot;
             </div>
           )}
@@ -92,7 +92,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="w-full py-2.5 rounded-lg text-sm font-medium accent-bg hover:opacity-95 transition-opacity"
+              className="w-full py-2.5 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 transition-opacity"
             >
               {tr('Back to Sign In')}
             </button>
@@ -154,23 +154,23 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder={method === 'phone' ? '+250 788 000 000' : 'name@company.rw'}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 font-mono"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 font-mono"
               required
             />
           </div>
 
-          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/75 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50"
             >
               {tr('Cancel')}
             </button>
             <button
               type="submit"
               disabled={isLoading}
-              className="px-4 py-2 rounded-lg text-sm font-medium accent-bg flex items-center gap-1.5 hover:opacity-95 disabled:opacity-50"
+              className="px-4 py-2 rounded-xl text-sm font-semibold accent-bg flex items-center gap-1.5 hover:opacity-95 disabled:opacity-50"
             >
               <span>{isLoading ? tr('Sending...') : method === 'email' ? tr('Send Reset Link') : tr('Send Code')}</span>
               <ArrowRight className="w-4 h-4" />

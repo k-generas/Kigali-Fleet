@@ -35,10 +35,12 @@ interface DispatchViewProps {
   onAssignDriver: (bookingId: string, driverId: string) => { success: boolean; error?: string };
   onCompleteTrip: (bookingId: string) => void;
   onUpdateBookingStatus?: (bookingId: string, status: BookingStatus) => void;
+  onSendRealSms?: (params: { to: string; message: string }) => Promise<any>;
+  onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
 }
 
 const inputCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 export const DispatchView: React.FC<DispatchViewProps> = ({
   bookings,
@@ -51,6 +53,8 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
   onUpdateFlightStatus,
   onAssignDriver,
   onCompleteTrip,
+  onSendRealSms,
+  onLookupFlightStatus,
 }) => {
   const { language, formatMoney, tr } = useI18n();
 
@@ -78,6 +82,8 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
 
   const [flightModalBooking, setFlightModalBooking] = useState<Booking | null>(null);
   const [delayMinutes, setDelayMinutes] = useState<number>(45);
+  const [flightRadarNotice, setFlightRadarNotice] = useState<string | null>(null);
+  const [checkingFlight, setCheckingFlight] = useState(false);
 
   const groupedTrips = useMemo(() => {
     const filtered = bookings.filter((b) => {
@@ -149,15 +155,34 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
     setSmsSendNotice(null);
   };
 
-  const handleConfirmSendSMS = () => {
+  const handleConfirmSendSMS = async () => {
     if (!selectedSMSBooking) return;
     const res = onDispatchSMS(selectedSMSBooking.id, smsLanguage);
     if (res) {
-      setSmsSendNotice('Text message sent to driver phone!');
+      const drv = drivers.find((d) => d.id === selectedSMSBooking.driver_id);
+      if (onSendRealSms && drv?.phone && res.messageText) {
+        setSmsSendNotice('Sending via SMS gateway...');
+        const gw = await onSendRealSms({ to: drv.phone, message: res.messageText });
+        if (gw?.ok) {
+          setSmsSendNotice(
+            gw.mode === 'demo-sandbox'
+              ? 'Dispatched in Demo Sandbox! Sign in with Africa’s Talking server keys for live SMS.'
+              : `Text delivered to ${drv.phone}${gw.messageId ? ` (ID: ${gw.messageId})` : ''}.`
+          );
+        } else {
+          setSmsSendNotice(
+            gw?.missingEnvVars?.length
+              ? `Saved locally (${gw.missingEnvVars.join(', ')} unset on server).`
+              : gw?.error || 'Saved locally (SMS gateway unavailable).'
+          );
+        }
+      } else {
+        setSmsSendNotice('Text message sent to driver phone!');
+      }
       setTimeout(() => {
         setSelectedSMSBooking(null);
         setSmsSendNotice(null);
-      }, 1400);
+      }, 1800);
     }
   };
 
@@ -263,10 +288,10 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             Send drivers
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {groupedTrips.needsAction.length} booking{groupedTrips.needsAction.length === 1 ? '' : 's'} need action ·{' '}
             {metrics.driversAvailable} free drivers, {metrics.driversOnTrip} on trip
           </p>
@@ -275,7 +300,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         <button
           type="button"
           onClick={() => setIsUSSDSimulatorOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium accent-bg hover:opacity-95 shadow-xs"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 shadow-xs whitespace-nowrap shrink-0"
         >
           <Phone className="w-4 h-4" />
           <span>{tr('Open Driver Phone (*134#)')}</span>
@@ -283,9 +308,9 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
       </div>
 
       {/* Main Dispatch Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Airport Summary + Search / Type Filter */}
-        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-slate-800 dark:text-slate-200">{tr('Kigali Airport')}:</span>{' '}
             RwandAir WB 402 · Ethiopian ET 807 · Qatar QR 1371 · KLM KL 535
@@ -299,14 +324,14 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                 placeholder={tr('Search guest, driver, place, or plate...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
             </div>
 
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 text-xs font-medium outline-none"
+              className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 text-xs font-medium outline-none"
             >
               <option value="All">{tr('All Cars')}</option>
               <option value="LandCruiser">Land Cruiser 4x4</option>
@@ -319,16 +344,16 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         </div>
 
         {/* Section 1: Needs Action */}
-        <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
           Needs action ({groupedTrips.needsAction.length})
         </div>
 
         {groupedTrips.needsAction.length === 0 ? (
-          <div className="px-5 py-5 border-b border-slate-100 dark:border-slate-800 text-sm text-slate-500 dark:text-slate-400">
+          <div className="px-5 py-5 border-b border-slate-100 dark:border-slate-700/75 text-sm text-slate-500 dark:text-slate-400">
             No trips waiting for dispatch action.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
             {groupedTrips.needsAction.map(({ booking: bk, stage }) => {
               const drv = drivers.find((d) => d.id === bk.driver_id);
               const veh = vehicles.find((v) => v.id === bk.vehicle_id);
@@ -496,10 +521,10 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         {/* Section 2: On the Road */}
         {groupedTrips.active.length > 0 && (
           <>
-            <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-y border-slate-200/80 dark:border-slate-800">
+            <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-y border-slate-200/80 dark:border-slate-700/75">
               On the road ({groupedTrips.active.length})
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
               {groupedTrips.active.map((bk) => {
                 const drv = drivers.find((d) => d.id === bk.driver_id);
                 const veh = vehicles.find((v) => v.id === bk.vehicle_id);
@@ -554,10 +579,10 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         {/* Section 3: Finished Today */}
         {groupedTrips.completed.length > 0 && (
           <>
-            <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-y border-slate-200/80 dark:border-slate-800">
+            <div className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-y border-slate-200/80 dark:border-slate-700/75">
               Finished ({groupedTrips.completed.length})
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
               {groupedTrips.completed.slice(0, 8).map((bk) => {
                 const drv = drivers.find((d) => d.id === bk.driver_id);
                 return (
@@ -596,7 +621,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
         )}
 
         {(groupedTrips.active.length === 0 || groupedTrips.completed.length === 0) && (
-          <div className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30">
+          <div className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]/70">
             {groupedTrips.active.length === 0 && 'On the road: none. '}
             {groupedTrips.completed.length === 0 && 'Finished today: none.'}
           </div>
@@ -626,7 +651,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedTicketBooking(null)}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {tr('Close')}
               </button>
@@ -639,11 +664,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
           >
             <div className="text-center border-b border-slate-200 pb-3">
               <div className="text-xs font-medium text-slate-500">Republic of Rwanda · City of Kigali</div>
-              <h2 className="text-xl font-semibold text-slate-900 mt-0.5">
+              <h2 className="kf-page-title text-2xl text-slate-900 mt-0.5">
                 {currentCompany?.name || 'KIGALI EXPEDITION TOURS & FLEET LTD'}
               </h2>
               <div className="text-xs text-slate-500 font-mono">TIN: 102938475 · MINITRANS/TR/2026/089</div>
-              <div className="inline-block mt-2 px-3 py-1 bg-slate-900 text-white font-medium text-xs rounded-md">
+              <div className="inline-block mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-xs rounded-md">
                 Official Trip Paper · Bon de Mission
               </div>
             </div>
@@ -793,7 +818,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                     {drv?.name} ({drv?.phone})
                   </strong>
                 </div>
-                <div className="bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 p-3.5 rounded-lg font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 p-3.5 rounded-lg font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                   {smsData?.messageText || tr('Making message...')}
                 </div>
               </div>
@@ -834,7 +859,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
           </select>
         </div>
 
-        <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-emerald-300 min-h-[140px] whitespace-pre-wrap leading-relaxed">
+        <div className="bg-slate-50 dark:bg-[#151e30] border border-emerald-200 dark:border-emerald-700/50 rounded-xl p-4 font-mono text-xs text-emerald-800 dark:text-emerald-300 min-h-[140px] whitespace-pre-wrap leading-relaxed">
           {ussdScreenText || tr('Dialing *134#...')}
         </div>
 
@@ -963,12 +988,15 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
       {flightModalBooking && (
         <ModalShell
           isOpen={!!flightModalBooking}
-          onClose={() => setFlightModalBooking(null)}
+          onClose={() => {
+            setFlightModalBooking(null);
+            setFlightRadarNotice(null);
+          }}
           maxWidthClass="max-w-md"
           icon={<Plane className="w-5 h-5 accent-text" />}
           title={tr('Flight Late?')}
           footer={
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleClearFlightDelay}
@@ -991,6 +1019,40 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
             {tr('Tell the driver the new wait time at Kigali Airport.')}
           </p>
 
+          {onLookupFlightStatus && flightModalBooking.flight_number && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={checkingFlight}
+                onClick={async () => {
+                  setCheckingFlight(true);
+                  const res = await onLookupFlightStatus(flightModalBooking.id, flightModalBooking.flight_number!);
+                  setCheckingFlight(false);
+                  if (res?.ok && res?.found) {
+                    setFlightRadarNotice(
+                      `${res.flightIata}: ${res.mappedStatus}${res.delayMinutes ? ` (+${res.delayMinutes}m)` : ''}`
+                    );
+                    if (res.delayMinutes) setDelayMinutes(Number(res.delayMinutes));
+                  } else {
+                    setFlightRadarNotice(
+                      res?.missingEnvVars?.length
+                        ? `Radar API key unset on server (${res.missingEnvVars.join(', ')}). Update manually below.`
+                        : res?.error || 'Live flight status unavailable right now.'
+                    );
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                {checkingFlight ? 'Checking KIA radar...' : 'Check live KIA flight radar'}
+              </button>
+              {flightRadarNotice && (
+                <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-xs text-blue-700 dark:text-blue-300">
+                  {flightRadarNotice}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block">{tr('How Many Minutes Late?')}</label>
             <div className="grid grid-cols-4 gap-2">
@@ -1002,7 +1064,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                   className={`py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     delayMinutes === m
                       ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      : 'bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
                   +{m}m

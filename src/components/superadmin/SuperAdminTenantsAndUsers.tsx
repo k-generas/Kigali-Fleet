@@ -190,7 +190,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
     return (
       <div className="space-y-4">
         {/* Filters */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -198,7 +198,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
               placeholder="Search people by name, email, or phone..."
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg pl-9 pr-3 py-2 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl pl-9 pr-3 py-2 outline-none"
             />
           </div>
 
@@ -206,7 +206,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <select
               value={userRoleFilter}
               onChange={(e) => setUserRoleFilter(e.target.value)}
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg px-3 py-2 outline-none"
+              className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl px-3 py-2 outline-none"
             >
               <option value="all">All roles ({users.length})</option>
               <option value="owner">Owner</option>
@@ -223,7 +223,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <select
               value={userStatusFilter}
               onChange={(e) => setUserStatusFilter(e.target.value)}
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg px-3 py-2 outline-none"
+              className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl px-3 py-2 outline-none"
             >
               <option value="all">All statuses</option>
               <option value="Active">Active</option>
@@ -235,10 +235,10 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
         </div>
 
         {/* Users Table */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">{tr('Person')}</th>
                 <th className="py-3 px-4">{tr('Company')}</th>
                 <th className="py-3 px-4">{tr('Role')}</th>
@@ -247,7 +247,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                 <th className="py-3 px-4 text-right">{tr('Actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
               {filteredUsers.map((u) => {
                 const comp = companies.find((c) => c.id === u.company_id);
                 const isMasterOwner = isSuperAdminEmail(u.email) || u.role === 'superadmin';
@@ -264,7 +264,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                       <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{u.phone}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-xs capitalize whitespace-nowrap">
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[#151e30] text-slate-700 dark:text-slate-300 font-mono text-xs capitalize whitespace-nowrap">
                         {isMasterOwner ? 'Main owner' : u.role.replace('_', ' ')}
                       </span>
                     </td>
@@ -288,7 +288,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => setSelectedUser(u)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap transition-colors"
+                          className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                         >
                           View
                         </button>
@@ -304,7 +304,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                                   onUpdateUserStatus(u.id, st === 'Suspended' ? 'Active' : 'Suspended', reason),
                               })
                             }
-                            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors ${
+                            className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                               st === 'Suspended'
                                 ? 'border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
                                 : 'border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
@@ -340,7 +340,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     onTriggerUserRecovery(selectedUser.id);
                     setSelectedUser(null);
                   }}
-                  className="px-3.5 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>Send reset link</span>
@@ -358,7 +358,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                       execute: (reason) => onRevokeUserSessions(target.id, reason),
                     });
                   }}
-                  className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
                   Log out everywhere
                 </button>
@@ -369,23 +369,23 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
           {selectedUser && (
             <>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <div className="text-xs text-slate-500 dark:text-slate-400">Role</div>
                   <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 capitalize">
                     {selectedUser.role.replace('_', ' ')}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <div className="text-xs text-slate-500 dark:text-slate-400">Status</div>
                   <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                     {selectedUser.status || 'Active'}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <div className="text-xs text-slate-500 dark:text-slate-400">Phone</div>
                   <div className="font-mono text-slate-900 dark:text-slate-100 mt-0.5">{selectedUser.phone}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <div className="text-xs text-slate-500 dark:text-slate-400">Password help sent</div>
                   <div className="font-mono text-slate-900 dark:text-slate-100 mt-0.5">
                     {selectedUser.recovery_requested_at
@@ -395,7 +395,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-xs text-amber-800 dark:text-amber-400 flex items-center gap-2.5">
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-xs text-amber-800 dark:text-amber-400 flex items-center gap-2.5">
                 <Lock className="w-4 h-4 shrink-0" />
                 <span>
                   For safety, nobody can see or change another person&apos;s password. You can only send a reset link or sign them out.
@@ -437,7 +437,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
   return (
     <div className="space-y-4">
       {/* Search, Filters & Add Company CTA */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -445,7 +445,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             value={compSearch}
             onChange={(e) => setCompSearch(e.target.value)}
             placeholder="Search company, tax number, city, or owner..."
-            className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg pl-9 pr-3 py-2 outline-none"
+            className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl pl-9 pr-3 py-2 outline-none"
           />
         </div>
 
@@ -453,7 +453,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
           <select
             value={compStatusFilter}
             onChange={(e) => setCompStatusFilter(e.target.value as any)}
-            className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg px-3 py-2 outline-none"
+            className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl px-3 py-2 outline-none"
           >
             <option value="all">All statuses ({companies.length})</option>
             {STATUS_OPTIONS.map((st) => (
@@ -466,7 +466,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
           <select
             value={compTierFilter}
             onChange={(e) => setCompTierFilter(e.target.value as any)}
-            className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg px-3 py-2 outline-none"
+            className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl px-3 py-2 outline-none"
           >
             <option value="all">All plans</option>
             <option value="enterprise">Enterprise</option>
@@ -476,7 +476,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>{tr('Add company')}</span>
@@ -485,10 +485,10 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
       </div>
 
       {/* Companies Table */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <th className="py-3 px-4">{tr('Company & tax ID')}</th>
               <th className="py-3 px-4">{tr('Owner & city')}</th>
               <th className="py-3 px-4">{tr('Plan & cars')}</th>
@@ -497,7 +497,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               <th className="py-3 px-4 text-right">{tr('Actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
             {filteredCompanies.map((comp) => {
               const status = comp.status || 'Active';
               const isPending = status === 'Pending' || status === 'Pending Verification';
@@ -560,7 +560,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                           setDossierCompany(comp);
                           setDossierTab('profile');
                         }}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Open</span>
@@ -576,7 +576,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                               execute: (reason) => onUpdateCompanyStatus(comp.id, 'Active', reason),
                             })
                           }
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Approve</span>
@@ -588,7 +588,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                           onSwitchCompanyContext(comp.id, `Opened company workspace from Admin Desk`);
                           onNavigateToTenantDashboard?.();
                         }}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5 accent-text" />
                         <span>View</span>
@@ -635,7 +635,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
           <>
             {/* Segmented Tabs */}
             <div className="overflow-x-auto pb-1">
-              <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg gap-1">
+              <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl gap-1">
                 {(
                   [
                     { id: 'profile', label: 'Details & controls' },
@@ -650,9 +650,9 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     key={tab.id}
                     type="button"
                     onClick={() => setDossierTab(tab.id)}
-                    className={`px-3 py-1.5 text-xs rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       dossierTab === tab.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold shadow-xs'
+                        ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium'
                     }`}
                   >
@@ -666,14 +666,14 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               {dossierTab === 'profile' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <div className="text-xs text-slate-500 dark:text-slate-400">Company owner</div>
                       <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                         {dossierCompany.owner_name || 'Owner'}
                       </div>
                       <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{dossierCompany.email}</div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <div className="text-xs text-slate-500 dark:text-slate-400">{tr('Plan')}</div>
                       <div className="font-semibold text-slate-900 dark:text-slate-100 capitalize mt-0.5">
                         {dossierCompany.tier_id}
@@ -682,7 +682,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                         {formatMoney(dossierCompany.monthly_fee_rwf || 0)} / {tr('month')}
                       </div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <div className="text-xs text-slate-500 dark:text-slate-400">Support person</div>
                       <div className="font-mono text-xs text-slate-900 dark:text-slate-100 mt-1 break-all">
                         {dossierCompany.assigned_support_admin || 'support.lead@kigalifleet.rw'}
@@ -697,7 +697,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                   )}
 
                   {canSuspendCompanies && (
-                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 space-y-3">
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30] space-y-3">
                       <div className="font-semibold text-slate-900 dark:text-slate-100">
                         Change company status (reason saved)
                       </div>
@@ -718,7 +718,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                                   },
                                 })
                               }
-                              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap transition-colors"
+                              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                             >
                               {targetStatus}
                             </button>
@@ -726,7 +726,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center gap-2">
+                      <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/75 flex flex-wrap items-center gap-2">
                         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Change plan:</span>
                         {(['starter', 'growth', 'enterprise'] as const).map((tier) => (
                           <button
@@ -742,10 +742,10 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                                 },
                               })
                             }
-                            className={`px-3 py-1.5 rounded-lg font-mono capitalize text-xs font-semibold border transition-colors ${
+                            className={`px-3 py-1.5 rounded-xl font-mono capitalize text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                               dossierCompany.tier_id === tier
                                 ? 'accent-border accent-text accent-tint'
-                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                                : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a2438] text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {tier}
@@ -763,14 +763,14 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     <p className="p-4 text-slate-500 dark:text-slate-400">No staff accounts added for this company yet.</p>
                   ) : (
                     dossierUsers.map((u) => (
-                      <div key={u.id} className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 flex items-center justify-between">
+                      <div key={u.id} className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between">
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-slate-100">{u.name}</div>
                           <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                             {u.email} · {u.phone}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs capitalize">
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/80 font-mono text-xs capitalize">
                           {u.role.replace('_', ' ')}
                         </span>
                       </div>
@@ -788,7 +788,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     {vehicles.slice(0, 6).map((v) => (
                       <div
                         key={v.id}
-                        className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 flex items-center justify-between"
+                        className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
                       >
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-slate-100">{v.model_name}</div>
@@ -810,7 +810,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                   {bookings.slice(0, 6).map((b) => (
                     <div
                       key={b.id}
-                      className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 flex items-center justify-between"
+                      className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
                     >
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-slate-100">
@@ -833,7 +833,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                   {dossierSubs.map((sub) => (
                     <div
                       key={sub.id}
-                      className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 flex items-center justify-between"
+                      className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
                     >
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{sub.plan_name} {tr('plan')}</div>
@@ -849,7 +849,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                   {dossierPayments.map((p) => (
                     <div
                       key={p.id}
-                      className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 flex items-center justify-between"
+                      className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
                     >
                       <div>
                         <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -873,7 +873,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     <p className="p-4 text-slate-500 dark:text-slate-400">No changes saved for this company yet.</p>
                   ) : (
                     dossierAudits.map((a) => (
-                      <div key={a.id} className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                      <div key={a.id} className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-slate-900 dark:text-slate-100">{a.action}</span>
                           <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -907,11 +907,11 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <button
               type="button"
               onClick={() => setIsAddModalOpen(false)}
-              className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
               Add company
             </button>
           </div>
@@ -926,7 +926,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             value={newCompName}
             onChange={(e) => setNewCompName(e.target.value)}
             placeholder="e.g. Nyungwe Canopy Tours Ltd"
-            className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+            className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
             required
           />
         </div>
@@ -937,7 +937,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <select
               value={newCompType}
               onChange={(e) => setNewCompType(e.target.value as any)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
             >
               <option value="Car Rental">Car rental</option>
               <option value="Tour Operator">Tour operator</option>
@@ -952,7 +952,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               value={newCompTin}
               onChange={(e) => setNewCompTin(e.target.value)}
               placeholder="109283746"
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
               required
             />
           </div>
@@ -965,7 +965,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               type="text"
               value={newCompCity}
               onChange={(e) => setNewCompCity(e.target.value)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
               required
             />
           </div>
@@ -974,7 +974,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <select
               value={newCompTier}
               onChange={(e) => setNewCompTier(e.target.value as any)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
             >
               <option value="starter">Starter (35k)</option>
               <option value="growth">Growth (75k)</option>
@@ -986,7 +986,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
             <select
               value={newCompStatus}
               onChange={(e) => setNewCompStatus(e.target.value as CompanyStatus)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
             >
               <option value="Active">Active</option>
               <option value="Trial">Free trial (14d)</option>
@@ -1003,7 +1003,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               value={newCompEmail}
               onChange={(e) => setNewCompEmail(e.target.value)}
               placeholder="ops@company.rw"
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
               required
             />
           </div>
@@ -1013,13 +1013,13 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               type="text"
               value={newCompPhone}
               onChange={(e) => setNewCompPhone(e.target.value)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
               required
             />
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 space-y-2.5">
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 block">Company owner login</span>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input
@@ -1027,7 +1027,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               value={newOwnerName}
               onChange={(e) => setNewOwnerName(e.target.value)}
               placeholder="Owner name"
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
               required
             />
             <input
@@ -1035,14 +1035,14 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
               value={newOwnerEmail}
               onChange={(e) => setNewOwnerEmail(e.target.value)}
               placeholder="owner@company.rw"
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100 outline-none"
+              className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
             />
             <input
               type="text"
               value={newOwnerPhone}
               onChange={(e) => setNewOwnerPhone(e.target.value)}
               placeholder="+250 788..."
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
+              className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
             />
           </div>
         </div>

@@ -216,22 +216,22 @@ export const DriversView: React.FC<DriversViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Drivers')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Phone numbers, current trips, and driver phone check-in.')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('roster')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                 activeTab === 'roster'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -240,9 +240,9 @@ export const DriversView: React.FC<DriversViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('assignments')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                 activeTab === 'assignments'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -251,9 +251,9 @@ export const DriversView: React.FC<DriversViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('portal')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
                 activeTab === 'portal'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -265,7 +265,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 transition-opacity shadow-xs shrink-0"
+            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shadow-xs shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>{tr('Add driver')}</span>
@@ -275,14 +275,14 @@ export const DriversView: React.FC<DriversViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Drivers')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Drivers')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {metrics.total}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -290,14 +290,14 @@ export const DriversView: React.FC<DriversViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Free')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Free')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <UserCheck className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {metrics.available}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -305,14 +305,14 @@ export const DriversView: React.FC<DriversViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('On a trip')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('On a trip')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Navigation className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
             {metrics.onTrip}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -320,14 +320,14 @@ export const DriversView: React.FC<DriversViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Average rating')}</span>
-            <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Average rating')}</span>
+            <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Star className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {metrics.avgRating}{' '}
             <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
               / 5
@@ -357,12 +357,12 @@ export const DriversView: React.FC<DriversViewProps> = ({
       )}
 
       {/* Main Content Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* VIEW 1: Phone Roster Table */}
         {activeTab === 'roster' && (
           <div>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-              <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+              <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
                 {[
                   { value: 'All', label: tr('All') },
                   { value: 'Available', label: tr('Available') },
@@ -375,9 +375,9 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       key={tab.value}
                       type="button"
                       onClick={() => setSelectedStatusFilter(tab.value)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                         active
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -391,7 +391,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                 <select
                   value={selectedLanguageFilter}
                   onChange={(e) => setSelectedLanguageFilter(e.target.value)}
-                  className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+                  className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
                 >
                   <option value="All">{tr('Language')}: {tr('All')}</option>
                   <option value="RW">Kinyarwanda</option>
@@ -406,7 +406,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     placeholder={tr('Search name or phone...')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-8 py-1.5 w-60 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                    className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-8 py-1.5 w-60 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
                   />
                   {searchQuery && (
                     <button
@@ -425,7 +425,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm min-w-[780px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">{tr('Driver')}</th>
                     <th className="py-3 px-4">{tr('Phone')}</th>
                     <th className="py-3 px-4">{tr('Status')}</th>
@@ -472,19 +472,19 @@ export const DriversView: React.FC<DriversViewProps> = ({
                                 driver.status
                               )}`}
                             >
-                              <option value="Available" className="text-slate-900 bg-white dark:text-white dark:bg-slate-900">
+                              <option value="Available" className="text-slate-900 bg-white dark:text-white dark:bg-[#151e30]">
                                 {tr('Available')}
                               </option>
-                              <option value="On Trip" className="text-slate-900 bg-white dark:text-white dark:bg-slate-900">
+                              <option value="On Trip" className="text-slate-900 bg-white dark:text-white dark:bg-[#151e30]">
                                 {tr('On trip')}
                               </option>
-                              <option value="Off Duty" className="text-slate-900 bg-white dark:text-white dark:bg-slate-900">
+                              <option value="Off Duty" className="text-slate-900 bg-white dark:text-white dark:bg-[#151e30]">
                                 {tr('Off duty')}
                               </option>
-                              <option value="Rest Day" className="text-slate-900 bg-white dark:text-white dark:bg-slate-900">
+                              <option value="Rest Day" className="text-slate-900 bg-white dark:text-white dark:bg-[#151e30]">
                                 {tr('Rest day')}
                               </option>
-                              <option value="On Leave" className="text-slate-900 bg-white dark:text-white dark:bg-slate-900">
+                              <option value="On Leave" className="text-slate-900 bg-white dark:text-white dark:bg-[#151e30]">
                                 {tr('On leave')}
                               </option>
                             </select>
@@ -509,7 +509,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                             <div className="inline-flex items-center gap-2">
                               <a
                                 href={telHref}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                               >
                                 <Phone className="w-3 h-3" />
                                 <span>{tr('Call')}</span>
@@ -517,7 +517,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setSelectedDriverDetails(driver)}
-                                className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                               >
                                 {tr('Details')}
                               </button>
@@ -546,7 +546,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
         {/* VIEW 2: Assign Drivers to Trips */}
         {activeTab === 'assignments' && (
           <div>
-            <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800">
+            <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-700/75">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tr('Trips needing a driver')}
               </h2>
@@ -558,14 +558,14 @@ export const DriversView: React.FC<DriversViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm min-w-[720px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">{tr('Guest & trip')}</th>
                     <th className="py-3 px-4">{tr('Car')}</th>
                     <th className="py-3 px-4">{tr('Dates')}</th>
                     <th className="py-3 px-4">{tr('Driver')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                   {activeBookings.map((booking) => {
                     const vehicle = vehicles.find((v) => v.id === booking.vehicle_id);
                     const currentDriver = drivers.find((d) => d.id === booking.driver_id);
@@ -603,7 +603,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                           <select
                             value={booking.driver_id}
                             onChange={(e) => handleLinkDriver(booking.id, e.target.value)}
-                            className="w-full max-w-xs bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400"
+                            className="w-full max-w-xs bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400"
                           >
                             <option value="">{tr('No driver yet')}</option>
                             {drivers.map((drv) => {
@@ -647,7 +647,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
         {/* VIEW 3: Driver Phone Screen */}
         {activeTab === 'portal' && (
           <div className="p-5 sm:p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-700/75 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                   {tr('Driver phone screen & SMS check-in')}
@@ -662,7 +662,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                 <select
                   value={activePortalDriverId}
                   onChange={(e) => setActivePortalDriverId(e.target.value)}
-                  className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-900 dark:text-white outline-none"
+                  className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-900 dark:text-white outline-none"
                 >
                   {drivers.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -673,18 +673,18 @@ export const DriversView: React.FC<DriversViewProps> = ({
               </div>
             </div>
 
-            <div className="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-slate-100 kf-modal">
-              <div className="flex items-center justify-between text-sm text-slate-400 pb-3 border-b border-slate-800">
-                <span className="font-semibold text-white">KigaliFleet Driver</span>
+            <div className="max-w-md mx-auto bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 space-y-4 text-slate-900 dark:text-slate-100 kf-card">
+              <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 pb-3 border-b border-slate-200/80 dark:border-slate-700/75">
+                <span className="font-bold text-slate-900 dark:text-white">KigaliFleet Driver</span>
                 <button
                   type="button"
                   onClick={() => setIsLowSignalMode(!isLowSignalMode)}
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-700 bg-slate-800 hover:bg-slate-700 transition-colors"
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   title="Switch between internet and offline park mode"
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isLowSignalMode ? 'bg-amber-400' : 'bg-emerald-400'
+                      isLowSignalMode ? 'bg-amber-400' : 'bg-emerald-500'
                     }`}
                   />
                   <span>{isLowSignalMode ? 'Offline park mode' : 'Online'}</span>
@@ -692,7 +692,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
               </div>
 
               {isLowSignalMode && (
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300 flex items-start gap-2.5">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-sm text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
                   <Radio className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold block">Weak signal mode (Parks)</span>
@@ -701,62 +701,62 @@ export const DriversView: React.FC<DriversViewProps> = ({
                 </div>
               )}
 
-              <div className="bg-slate-800/70 p-3.5 rounded-lg flex items-center justify-between gap-3">
+              <div className="bg-white dark:bg-[#1a2438] border border-slate-200/70 dark:border-slate-700/75 p-3.5 rounded-xl flex items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-base font-semibold text-white">{portalDriver?.name}</h4>
-                  <div className="text-xs text-slate-400 font-mono mt-0.5">{portalDriver?.phone}</div>
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">{portalDriver?.name}</h4>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">{portalDriver?.phone}</div>
                 </div>
                 <div className="text-right text-sm">
-                  <span className="font-medium text-emerald-400">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {portalDriver?.status}
                   </span>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {portalDriver?.trips_completed} trips done
                   </div>
                 </div>
               </div>
 
               {activeMission ? (
-                <div className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-4 space-y-3.5">
+                <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-xl p-4 space-y-3.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-white uppercase tracking-wide">Current trip</span>
-                    <span className="font-mono text-slate-400">#{activeMission.id}</span>
+                    <span className="font-semibold text-slate-900 dark:text-white uppercase tracking-wide">Current trip</span>
+                    <span className="font-mono text-slate-500 dark:text-slate-400">#{activeMission.id}</span>
                   </div>
 
                   <div>
-                    <h4 className="text-base font-semibold text-white">{activeMission.client_name}</h4>
-                    <p className="text-sm text-slate-400 mt-0.5">{activeMission.destination}</p>
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white">{activeMission.client_name}</h4>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{activeMission.destination}</p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-900/70 text-sm">
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-[#151e30] text-sm">
                     <div>
-                      <span className="text-xs text-slate-400 block">Dates</span>
-                      <span className="font-medium text-white tabular-nums">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Dates</span>
+                      <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
                         {formatHumanDateRange(activeMission.start_date, activeMission.end_date)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-400 block">Guest phone</span>
-                      <span className="font-mono font-medium text-white">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Guest phone</span>
+                      <span className="font-mono font-semibold text-slate-900 dark:text-white">
                         {activeMission.client_phone}
                       </span>
                     </div>
                   </div>
 
                   {activeMission.flight_number && (
-                    <div className="p-3 rounded-lg bg-slate-900/70 text-sm space-y-1">
-                      <div className="flex items-center justify-between font-medium text-white">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151e30] text-sm space-y-1">
+                      <div className="flex items-center justify-between font-medium text-slate-900 dark:text-white">
                         <span className="flex items-center gap-1.5">
-                          <Plane className="w-4 h-4 text-slate-400" />
+                          <Plane className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                           <span>Airport flight</span>
                         </span>
                         <span className="font-mono">{activeMission.flight_number}</span>
                       </div>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         From: {activeMission.flight_origin || 'Entebbe (EBB)'} ·{' '}
                         <strong
                           className={
-                            activeMission.flight_status === 'Delayed' ? 'text-rose-400' : 'text-emerald-400'
+                            activeMission.flight_status === 'Delayed' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                           }
                         >
                           {activeMission.flight_status || 'On time'}
@@ -765,10 +765,10 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     </div>
                   )}
 
-                  <div className="space-y-2 pt-2 border-t border-slate-700/70">
-                    <div className="flex items-center justify-between text-xs text-slate-400">
+                  <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/75">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                       <span>Trip step</span>
-                      <span className="font-mono text-slate-200">{activeMission.dispatch_status}</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-200">{activeMission.dispatch_status}</span>
                     </div>
 
                     {activeMission.dispatch_status === 'Not Sent' ||
@@ -776,7 +776,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onAcknowledgeCheckin?.(activeMission.id, 'Acknowledged by Driver')}
-                        className="accent-bg w-full py-2.5 rounded-lg font-medium text-sm"
+                        className="accent-bg w-full py-2.5 rounded-xl font-semibold text-sm"
                       >
                         1. Confirm trip (*134#)
                       </button>
@@ -784,7 +784,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onAcknowledgeCheckin?.(activeMission.id, 'Driver at Terminal')}
-                        className="accent-bg w-full py-2.5 rounded-lg font-medium text-sm"
+                        className="accent-bg w-full py-2.5 rounded-xl font-semibold text-sm"
                       >
                         2. I arrived at pickup
                       </button>
@@ -792,7 +792,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onAcknowledgeCheckin?.(activeMission.id, 'Client Onboard')}
-                        className="accent-bg w-full py-2.5 rounded-lg font-medium text-sm"
+                        className="accent-bg w-full py-2.5 rounded-xl font-semibold text-sm"
                       >
                         3. Guest in car (Start trip)
                       </button>
@@ -800,7 +800,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onCompleteTrip?.(activeMission.id)}
-                        className="accent-bg w-full py-2.5 rounded-lg font-medium text-sm"
+                        className="accent-bg w-full py-2.5 rounded-xl font-semibold text-sm"
                       >
                         4. Finish trip
                       </button>
@@ -812,32 +812,32 @@ export const DriversView: React.FC<DriversViewProps> = ({
                         setDriverReportNotice('Problem sent: Office alerted by SMS.');
                         setTimeout(() => setDriverReportNotice(null), 4000);
                       }}
-                      className="w-full py-2 rounded-lg border border-slate-700 text-slate-200 text-sm font-medium hover:bg-slate-800 transition-colors"
+                      className="w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                     >
                       Report delay or car problem
                     </button>
 
                     {driverReportNotice && (
-                      <div className="p-2.5 text-center text-sm text-rose-300 bg-rose-500/10 rounded-lg border border-rose-500/30">
+                      <div className="p-2.5 text-center text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 rounded-xl border border-rose-200 dark:border-rose-500/30">
                         {driverReportNotice}
                       </div>
                     )}
                   </div>
 
-                  <div className="p-3 rounded-lg bg-slate-900/70 text-xs text-slate-400">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151e30] text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex items-center justify-between font-mono">
                       <span>No-internet SMS code:</span>
-                      <span className="text-white font-semibold">2121</span>
+                      <span className="text-slate-900 dark:text-white font-semibold">2121</span>
                     </div>
                     <p className="mt-1">
-                      Send <strong className="text-white">KIGALI ACK {activeMission.id}</strong> to check in by SMS.
+                      Send <strong className="text-slate-900 dark:text-white">KIGALI ACK {activeMission.id}</strong> to check in by SMS.
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="bg-slate-800/60 rounded-xl p-6 text-center space-y-1">
-                  <h4 className="text-base font-semibold text-white">No trip right now</h4>
-                  <p className="text-sm text-slate-400">
+                <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-xl p-6 text-center space-y-1">
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">No trip right now</h4>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     {portalDriver?.name} is free for new bookings.
                   </p>
                 </div>
@@ -955,7 +955,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   No trips for this driver yet.
                 </div>
               ) : (
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/75 text-sm">
                   {bookings
                     .filter((b) => b.driver_id === selectedDriverDetails.id)
                     .map((bk) => (
@@ -1022,7 +1022,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   placeholder="e.g. Jean-Baptiste Habineza"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
+                  className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
                 />
               </div>
 
@@ -1037,7 +1037,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     placeholder="+250 788 123 456"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
                   />
                 </div>
                 <div>
@@ -1049,7 +1049,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     placeholder="driver@kigalifleet.rw"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
                   />
                 </div>
               </div>
@@ -1064,7 +1064,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     placeholder="1199080012345678"
                     value={nationalId}
                     onChange={(e) => setNationalId(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
                   />
                 </div>
                 <div>
@@ -1076,7 +1076,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     placeholder="DL-RWA-2024-5510"
                     value={licenseNumber}
                     onChange={(e) => setLicenseNumber(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
                   />
                 </div>
               </div>
@@ -1089,7 +1089,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as DriverLanguage)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                   >
                     <option value="EN/RW">English & Kinyarwanda</option>
                     <option value="RW">Kinyarwanda Only</option>
@@ -1107,7 +1107,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     max="40"
                     value={experienceYears}
                     onChange={(e) => setExperienceYears(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                   />
                 </div>
                 <div>
@@ -1118,7 +1118,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     type="date"
                     value={licenseExpiry}
                     onChange={(e) => setLicenseExpiry(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                   />
                 </div>
               </div>
@@ -1131,7 +1131,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   <select
                     value={assignedVehicleId}
                     onChange={(e) => setAssignedVehicleId(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                   >
                     <option value="">Any car</option>
                     {vehicles.map((v) => (
@@ -1149,7 +1149,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     type="text"
                     value={emergencyPhone}
                     onChange={(e) => setEmergencyPhone(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none"
                   />
                 </div>
               </div>
@@ -1163,7 +1163,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   placeholder="e.g. Kigali Airport pickups, Nyungwe forest trips, Akagera park"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                  className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                 />
               </div>
 
@@ -1207,7 +1207,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   required
                   value={editingDriver.name}
                   onChange={(e) => setEditingDriver({ ...editingDriver, name: e.target.value })}
-                  className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
+                  className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"
                 />
               </div>
 
@@ -1221,7 +1221,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                     required
                     value={editingDriver.phone}
                     onChange={(e) => setEditingDriver({ ...editingDriver, phone: e.target.value })}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono outline-none focus:border-slate-400"
                   />
                 </div>
                 <div>
@@ -1236,7 +1236,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                         assigned_vehicle_id: e.target.value || undefined,
                       })
                     }
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                   >
                     <option value="">Any car</option>
                     {vehicles.map((v) => (
@@ -1256,7 +1256,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   rows={2}
                   value={editingDriver.notes}
                   onChange={(e) => setEditingDriver({ ...editingDriver, notes: e.target.value })}
-                  className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
+                  className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none"
                 />
               </div>
 

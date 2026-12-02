@@ -8,6 +8,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  runTransaction,
   disableNetwork,
   enableNetwork,
   setLogLevel,
@@ -22,10 +23,13 @@ import {
   setDoc as liteSetDoc,
   updateDoc as liteUpdateDoc,
   deleteDoc as liteDeleteDoc,
+  writeBatch as liteWriteBatch,
   setLogLevel as setLiteLogLevel,
 } from 'firebase/firestore/lite';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
+import type { VehicleLockSlot } from './types';
+import { datesOverlap, findConflictingLockSlot } from './utils/collision';
 
 // Suppress internal SDK transient retry/offline/token-refresh console chatter;
 // genuine permission and config errors still surface via handleFirestoreError & preflight checks.
@@ -250,6 +254,159 @@ export async function smartDeleteDoc(docRef: DocumentReference<DocumentData, Doc
     return deleteDoc(docRef);
   }
   return liteDeleteDoc(liteDoc(liteDb, docRef.path));
+}
+
+export async function commitAtomicBooking(params: {
+  bookingId: string;
+  bookingData: Record<string, any>;
+  vehicleId: string;
+  companyId: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  existingBookingsForVehicle?: Array<{ id: string; start_date: string; end_date: string; status: string }>;
+}): Promise<void> {
+  const {
+    bookingId,
+    bookingData,
+    vehicleId,
+    companyId,
+    startDate,
+    endDate,
+    status,
+    existingBookingsForVehicle = [],
+  } = params;
+
+  const assertNoConflict = (slots: Record<string, VehicleLockSlot> | undefined) => {
+    const slotConflict = findConflictingLockSlot(startDate, endDate, slots, bookingId);
+    if (slotConflict) {
+      throw new Error(
+        'BOOKING_CONFLICT: This vehicle was just reserved for overlapping dates. Please choose different dates or another car.'
+      );
+    }
+    const legacyConflict = existingBookingsForVehicle.find(
+      (b) =>
+        b.id !== bookingId &&
+        b.status !== 'Cancelled' &&
+        b.status !== 'Completed' &&
+        datesOverlap(startDate, endDate, b.start_date, b.end_date)
+    );
+    if (legacyConflict) {
+      throw new Error(
+        `BOOKING_CONFLICT: This vehicle is already reserved from ${legacyConflict.start_date} to ${legacyConflict.end_date}.`
+      );
+    }
+  };
+
+  const nowIso = new Date().toISOString();
+  const nextSlot: VehicleLockSlot = {
+    start_date: startDate,
+    end_date: endDate,
+    status,
+  };
+
+  if (transportMode === 'offline') {
+    return;
+  }
+
+  if (transportMode === 'streaming') {
+    const bookingRef = doc(db, 'bookings', bookingId);
+    const lockRef = doc(db, 'vehicle_locks', vehicleId);
+    await runTransaction(db, async (tx) => {
+      const lockSnap = await tx.get(lockRef);
+      const currentData = lockSnap.exists() ? (lockSnap.data() as Record<string, any>) : null;
+      const existingSlots = (currentData?.slots || {}) as Record<string, VehicleLockSlot>;
+      assertNoConflict(existingSlots);
+
+      tx.set(lockRef, {
+        vehicle_id: vehicleId,
+        company_id: currentData?.company_id || companyId,
+        slots: {
+          ...existingSlots,
+          [bookingId]: nextSlot,
+        },
+        updated_at: nowIso,
+      });
+      tx.set(bookingRef, bookingData);
+    });
+    return;
+  }
+
+  // REST-only fallback: read latest lock doc, verify zero overlap, then commit booking + lock in one atomic WriteBatch
+  const liteLockRef = liteDoc(liteDb, 'vehicle_locks', vehicleId);
+  const liteBookingRef = liteDoc(liteDb, 'bookings', bookingId);
+  const lockSnap = await liteGetDoc(liteLockRef);
+  const currentData = lockSnap.exists() ? (lockSnap.data() as Record<string, any>) : null;
+  const existingSlots = (currentData?.slots || {}) as Record<string, VehicleLockSlot>;
+  assertNoConflict(existingSlots);
+
+  const batch = liteWriteBatch(liteDb);
+  batch.set(liteLockRef, {
+    vehicle_id: vehicleId,
+    company_id: currentData?.company_id || companyId,
+    slots: {
+      ...existingSlots,
+      [bookingId]: nextSlot,
+    },
+    updated_at: nowIso,
+  });
+  batch.set(liteBookingRef, bookingData);
+  await batch.commit();
+}
+
+export async function syncVehicleBookingLockSlot(params: {
+  vehicleId: string;
+  bookingId: string;
+  action: 'release' | 'upsert';
+  slot?: VehicleLockSlot;
+  companyId?: string;
+}): Promise<void> {
+  const { vehicleId, bookingId, action, slot, companyId } = params;
+  if (!vehicleId || !bookingId || transportMode === 'offline') return;
+
+  const buildUpdatedLock = (currentData: Record<string, any> | null) => {
+    const existingSlots = { ...((currentData?.slots || {}) as Record<string, VehicleLockSlot>) };
+    if (action === 'release') {
+      delete existingSlots[bookingId];
+    } else if (slot) {
+      existingSlots[bookingId] = slot;
+    }
+    return {
+      vehicle_id: vehicleId,
+      company_id: currentData?.company_id || companyId || '',
+      slots: existingSlots,
+      updated_at: new Date().toISOString(),
+    };
+  };
+
+  if (transportMode === 'streaming') {
+    const lockRef = doc(db, 'vehicle_locks', vehicleId);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(lockRef);
+      if (!snap.exists()) {
+        if (action === 'upsert' && slot && companyId) {
+          tx.set(lockRef, buildUpdatedLock(null));
+        }
+        return;
+      }
+      const nextDoc = buildUpdatedLock(snap.data() as Record<string, any>);
+      if (!nextDoc.company_id) return;
+      tx.set(lockRef, nextDoc);
+    });
+    return;
+  }
+
+  const liteLockRef = liteDoc(liteDb, 'vehicle_locks', vehicleId);
+  const snap = await liteGetDoc(liteLockRef);
+  if (!snap.exists()) {
+    if (action === 'upsert' && slot && companyId) {
+      await liteSetDoc(liteLockRef, buildUpdatedLock(null));
+    }
+    return;
+  }
+  const nextDoc = buildUpdatedLock(snap.data() as Record<string, any>);
+  if (!nextDoc.company_id) return;
+  await liteSetDoc(liteLockRef, nextDoc);
 }
 
 export async function probeAuthRestReachable(timeoutMs = 3000): Promise<boolean> {

@@ -32,9 +32,11 @@ import {
   Radio,
   BarChart3,
   LayoutGrid,
+  Search,
+  ArrowRight,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
-import { User, Company, UserRole, SuperAdminModuleId } from '../types';
+import { User, Company, UserRole, SuperAdminModuleId, Vehicle, Driver, Booking, Customer } from '../types';
 import { isSuperAdminUser } from '../utils/auth';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
@@ -62,6 +64,10 @@ interface TopHeaderProps {
   activeTierName: string;
   currentUser?: User;
   currentCompany?: Company;
+  vehicles?: Vehicle[];
+  drivers?: Driver[];
+  bookings?: Booking[];
+  customers?: Customer[];
   onSwitchRole?: (role: UserRole) => void;
   onLogout?: () => void;
   isDemoMode?: boolean;
@@ -175,6 +181,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onToggleThemeMode,
   currentUser,
   currentCompany,
+  vehicles = [],
+  drivers = [],
+  bookings = [],
+  customers = [],
   onSwitchRole,
   onLogout,
   isDemoMode = false,
@@ -184,6 +194,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 }) => {
   const { tr, formatMoney } = useI18n();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const quickSearchInputRef = useRef<HTMLInputElement>(null);
   const [menuPanel, setMenuPanel] = useState<ProfileMenuPanel>('menu');
   const [avatarError, setAvatarError] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -278,6 +291,27 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isUserMenuOpen]);
+
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickSearchOpen((prev) => !prev);
+      } else if (e.key === 'Escape' && isQuickSearchOpen) {
+        setIsQuickSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [isQuickSearchOpen]);
+
+  useEffect(() => {
+    if (isQuickSearchOpen) {
+      setQuickSearchQuery('');
+      const timer = setTimeout(() => quickSearchInputRef.current?.focus(), 40);
+      return () => clearTimeout(timer);
+    }
+  }, [isQuickSearchOpen]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const isSuper = isSuperAdminUser(currentUser);
@@ -394,19 +428,222 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const isSecondaryTab = !quickNavItems.some((item) => item.id === currentTab);
   const userInitial = currentUser?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
 
+  const searchablePages = [
+    { id: 'overview', label: tr('Dashboard'), hint: tr('Today’s cars, drivers, bookings, and airport flights') },
+    { id: 'calendar', label: tr('Trip calendar'), hint: tr('See which cars are booked or free on any day') },
+    { id: 'vehicles', label: tr('Cars'), hint: tr('All your cars, daily prices, and car check dates') },
+    { id: 'bookings', label: tr('Bookings'), hint: tr('All customer trips, dates, prices, and payment status') },
+    { id: 'dispatch', label: tr('Send drivers'), hint: tr('Assign a driver and send trip details by SMS') },
+    { id: 'drivers', label: tr('Drivers'), hint: tr('Your driver list, phone numbers, and current trips') },
+    { id: 'maintenance', label: tr('Repairs'), hint: tr('Track cars in the garage') },
+    { id: 'handovers', label: tr('Car checks'), hint: tr('Check fuel, mileage, and scratches') },
+    { id: 'customers', label: tr('Customers'), hint: tr('Repeat guests, tour companies, and balances') },
+    { id: 'payments', label: tr('Payments'), hint: tr('Mobile Money, bank payments, and EBM receipts') },
+    { id: 'expenses', label: tr('Costs'), hint: tr('Fuel, repairs, and driver allowances') },
+    { id: 'tasks', label: tr('Team to-do list'), hint: tr('Daily jobs for your team') },
+    { id: 'reports', label: tr('Reports'), hint: tr('Earnings and fleet utilization') },
+    { id: 'storefront', label: tr('Booking website'), hint: tr('Customer online reservation page') },
+    { id: 'pricing', label: tr('Plans'), hint: tr('Monthly fleet subscription plans') },
+    { id: 'settings', label: tr('Settings'), hint: tr('Company details, staff access, and rules') },
+    ...(isSuper ? [{ id: 'super-admin', label: tr('Admin control'), hint: tr('Platform governance & API keys') }] : []),
+  ];
+
+  const normalizedSearch = quickSearchQuery.trim().toLowerCase();
+  const matchedPages = searchablePages
+    .filter((p) => !normalizedSearch || p.label.toLowerCase().includes(normalizedSearch) || p.hint.toLowerCase().includes(normalizedSearch))
+    .slice(0, 6);
+  const matchedVehicles = normalizedSearch
+    ? vehicles.filter((v) => v.model_name.toLowerCase().includes(normalizedSearch) || v.plate_number.toLowerCase().includes(normalizedSearch) || v.category.toLowerCase().includes(normalizedSearch)).slice(0, 4)
+    : [];
+  const matchedBookings = normalizedSearch
+    ? bookings.filter((b) => b.client_name.toLowerCase().includes(normalizedSearch) || b.id.toLowerCase().includes(normalizedSearch) || b.destination.toLowerCase().includes(normalizedSearch) || (b.flight_number || '').toLowerCase().includes(normalizedSearch)).slice(0, 4)
+    : [];
+  const matchedDrivers = normalizedSearch
+    ? drivers.filter((d) => d.name.toLowerCase().includes(normalizedSearch) || d.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
+    : [];
+  const matchedCustomers = normalizedSearch
+    ? customers.filter((c) => c.name.toLowerCase().includes(normalizedSearch) || (c.organization || '').toLowerCase().includes(normalizedSearch) || c.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
+    : [];
+
+  const quickSearchPortal = isQuickSearchOpen ? (
+    <div className="fixed inset-0 z-[9999] bg-slate-900/45 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[10vh]" onClick={() => setIsQuickSearchOpen(false)}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 kf-modal overflow-hidden"
+      >
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 dark:border-slate-700/75">
+          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+          <input
+            ref={quickSearchInputRef}
+            type="text"
+            value={quickSearchQuery}
+            onChange={(e) => setQuickSearchQuery(e.target.value)}
+            placeholder={tr('Search pages, cars, plate numbers, bookings, or drivers...')}
+            className="flex-1 bg-transparent text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setIsQuickSearchOpen(false)}
+            className="px-2 py-1 rounded-md text-xs font-mono font-semibold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+          >
+            Esc
+          </button>
+        </div>
+
+        <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
+          <div>
+            <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {tr('Pages')}
+            </div>
+            <div className="space-y-1">
+              {matchedPages.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => {
+                    onNavigateTab?.(page.id);
+                    setIsQuickSearchOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{page.label}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{page.hint}</div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {matchedVehicles.length > 0 && (
+            <div>
+              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Cars')}</div>
+              <div className="space-y-1">
+                {matchedVehicles.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigateTab?.('vehicles');
+                      setIsQuickSearchOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{v.model_name}</div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{v.plate_number} · {v.status}</div>
+                    </div>
+                    <Car className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {matchedBookings.length > 0 && (
+            <div>
+              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Bookings')}</div>
+              <div className="space-y-1">
+                {matchedBookings.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigateTab?.('bookings');
+                      setIsQuickSearchOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{b.client_name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">#{b.id} · {b.destination}</div>
+                    </div>
+                    <FileText className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {matchedDrivers.length > 0 && (
+            <div>
+              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Drivers')}</div>
+              <div className="space-y-1">
+                {matchedDrivers.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigateTab?.('drivers');
+                      setIsQuickSearchOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{d.name}</div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{d.phone} · {d.status}</div>
+                    </div>
+                    <Users className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {matchedCustomers.length > 0 && (
+            <div>
+              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Customers')}</div>
+              <div className="space-y-1">
+                {matchedCustomers.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigateTab?.('customers');
+                      setIsQuickSearchOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{c.name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.organization || c.phone}</div>
+                    </div>
+                    <Building2 className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {normalizedSearch &&
+            matchedPages.length === 0 &&
+            matchedVehicles.length === 0 &&
+            matchedBookings.length === 0 &&
+            matchedDrivers.length === 0 &&
+            matchedCustomers.length === 0 && (
+              <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                {tr('No matching page, car, booking, or driver found.')}
+              </div>
+            )}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   const profileMenuPortal =
     isUserMenuOpen && currentUser ? (
       <div className="contents">
         <div
-          className="fixed inset-0 z-[9998] bg-slate-950/45 backdrop-blur-[1px]"
+          className="fixed inset-0 z-[9998] bg-slate-900/40 backdrop-blur-[1px]"
           onClick={() => setIsUserMenuOpen(false)}
           aria-hidden="true"
         />
         <div
           className={
             isMobile
-              ? 'fixed inset-x-0 bottom-0 z-[9999] max-h-[88vh] overflow-y-auto rounded-t-xl bg-white dark:bg-[#111827] border-t border-slate-200 dark:border-slate-800 kf-modal p-5 space-y-4'
-              : 'fixed z-[9999] w-[360px] max-h-[86vh] overflow-y-auto rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 kf-modal p-4 space-y-3'
+              ? 'fixed inset-x-0 bottom-0 z-[9999] max-h-[88vh] overflow-y-auto rounded-t-2xl bg-white dark:bg-[#1a2438] border-t border-slate-200 dark:border-slate-700 kf-modal p-5 space-y-4'
+              : 'fixed z-[9999] w-[360px] max-h-[86vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 kf-modal p-4 space-y-3'
           }
           style={
             !isMobile
@@ -420,7 +657,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {/* MAIN ACCOUNT MENU VIEW */}
           {menuPanel === 'menu' && (
             <>
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700/75">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-semibold text-base shrink-0 border border-slate-200 dark:border-slate-700"
@@ -479,11 +716,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               </div>
 
               {/* Alerts + Theme Shortcuts */}
-              <div className="border border-slate-200/80 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+              <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/50 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setMenuPanel('alerts')}
-                  className="w-full px-3 py-2.5 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2 transition-colors text-left"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2 transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {unreadCount > 0 ? (
@@ -513,7 +750,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setMenuPanel('theme')}
-                  className="w-full px-3 py-2.5 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2 transition-colors text-left"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2 transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Palette className="w-4 h-4 shrink-0" style={{ color: activeHex }} />
@@ -538,7 +775,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
               {/* Super Admin Settings Section */}
               {isSuper && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/75 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {tr('Super Admin Settings')}
@@ -597,7 +834,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               )}
 
               {/* Switch Role View */}
-              <details className="pt-2 border-t border-slate-100 dark:border-slate-800 group">
+              <details className="pt-2 border-t border-slate-100 dark:border-slate-700/75 group">
                 <summary className="py-1 text-xs font-medium text-slate-500 dark:text-slate-400 cursor-pointer list-none flex items-center justify-between hover:text-slate-900 dark:hover:text-white">
                   <span>{tr(`Switch View (${ROLE_NAMES[currentUser.role] || currentUser.role})`)}</span>
                   <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
@@ -637,7 +874,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               </details>
 
               {/* Google Account & Sign Out */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-700/75 space-y-2">
                 {onLoginWithGoogle && (
                   <button
                     type="button"
@@ -677,7 +914,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {/* ALERTS SUB-PANEL */}
           {menuPanel === 'alerts' && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
                 <button
                   type="button"
                   onClick={() => setMenuPanel('menu')}
@@ -717,9 +954,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setNotificationFilter(f.id)}
-                    className={`py-1.5 px-1 rounded-md text-center truncate border transition-colors ${
+                    className={`py-1.5 px-1 rounded-md text-center truncate border transition-colors cursor-pointer ${
                       notificationFilter === f.id
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-medium'
+                        ? 'accent-bg border-transparent font-semibold'
                         : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -728,7 +965,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 ))}
               </div>
 
-              <div className="border border-slate-200/80 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
+              <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/50 max-h-80 overflow-y-auto">
                 {filteredNotifications.length === 0 ? (
                   <div className="text-center py-6 text-sm text-slate-500 dark:text-slate-400">
                     {tr('No alerts here.')}
@@ -756,8 +993,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                         onClick={() => handleNotificationClick(notif.targetTab, notif.id)}
                         className={`p-3 cursor-pointer flex items-start gap-2.5 transition-colors ${
                           notif.read
-                            ? 'bg-white dark:bg-[#111827] opacity-75 hover:opacity-100'
-                            : 'bg-slate-50/80 dark:bg-slate-800/40'
+                            ? 'bg-white dark:bg-[#1a2438] opacity-75 hover:opacity-100'
+                            : 'bg-slate-50/80 dark:bg-[#151e30]'
                         }`}
                       >
                         <div className="mt-0.5 shrink-0">{getCategoryIcon()}</div>
@@ -797,7 +1034,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {/* THEME & COLORS SUB-PANEL */}
           {menuPanel === 'theme' && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
                 <button
                   type="button"
                   onClick={() => setMenuPanel('menu')}
@@ -829,10 +1066,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     onClick={() => {
                       if (themeMode !== 'light') onToggleThemeMode();
                     }}
-                    className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition-colors ${
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                       themeMode === 'light'
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        ? 'accent-bg border-transparent shadow-xs'
+                        : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
                     <Sun className="w-4 h-4" />
@@ -844,10 +1081,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     onClick={() => {
                       if (themeMode !== 'dark') onToggleThemeMode();
                     }}
-                    className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition-colors ${
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                       themeMode === 'dark'
-                        ? 'bg-white text-slate-900 border-white'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        ? 'accent-bg border-transparent shadow-xs'
+                        : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
                     <Moon className="w-4 h-4" />
@@ -861,7 +1098,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   {tr('Accent color')}
                 </span>
 
-                <div className="border border-slate-200/80 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/50 overflow-hidden">
                   {COLOR_THEMES.map((t) => {
                     const isSelected = t.id === currentTheme.id;
                     return (
@@ -869,10 +1106,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                         key={t.id}
                         type="button"
                         onClick={() => onSelectAccentColor(t.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
+                        className={`w-full flex items-center gap-3 px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-slate-50 dark:bg-slate-800 font-medium text-slate-900 dark:text-white'
-                            : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            ? 'bg-slate-50 dark:bg-[#151e30] font-medium text-slate-900 dark:text-white'
+                            : 'bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         <span
@@ -897,13 +1134,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     ) : null;
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 lg:px-8 pt-3 pb-0 transition-colors">
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 px-4 sm:px-6 lg:px-8 pt-3 pb-0 transition-colors">
       <div className="flex items-center justify-between gap-3 sm:gap-4 pb-3">
         {/* Left: Drawer menu (mobile/tablet) + Page Title */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onOpenMobileMenu}
-            className="lg:hidden p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+            className="lg:hidden p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"
             aria-label="Open all pages menu"
             title="All pages"
           >
@@ -911,21 +1148,19 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-3 min-w-0 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white truncate">
+            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate">
                 {tr(currentTabInfo.title)}
               </h1>
-              {isDemoMode ? (
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  {tr('Demo Sandbox')}
-                </span>
-              ) : (
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  {tr('Live')}
-                </span>
-              )}
+              <span
+                className={`hidden sm:inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 ${
+                  isDemoMode
+                    ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15'
+                    : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15'
+                }`}
+              >
+                {tr(isDemoMode ? 'Demo Sandbox' : 'Live')}
+              </span>
             </div>
             <p className="hidden xl:block text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
               {tr(currentTabInfo.subtitle)}
@@ -933,20 +1168,43 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: Booking Website, New Booking, Profile */}
+        {/* Right Actions: Booking Website, Quick Search (Cmd+K), Theme Toggle, New Booking, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <button
+            type="button"
+            onClick={() => setIsQuickSearchOpen(true)}
+            className="hidden md:inline-flex items-center gap-2.5 px-3 py-1.5 text-sm text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-[#1a2438] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+            title={tr('Search pages, cars, bookings (Ctrl+K)')}
+          >
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <span>{tr('Search pages')}</span>
+            <kbd className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-400 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
+              ⌘K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleThemeMode}
+            className="p-2 rounded-xl bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+            title={themeMode === 'dark' ? tr('Switch to Light mode') : tr('Switch to Dark mode')}
+            aria-label="Toggle light or dark mode"
+          >
+            {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          <button
             onClick={onOpenStorefront}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
             title={tr('Share your booking website')}
           >
             <Share2 className="w-4 h-4" style={{ color: activeHex }} />
-            <span>{tr('Booking Website')}</span>
+            <span className="hidden xl:inline">{tr('Booking Website')}</span>
           </button>
 
           <button
             onClick={onOpenNewBooking}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-lg accent-bg hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-bold rounded-xl accent-bg hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">{tr('New Booking')}</span>
@@ -960,14 +1218,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 if (!isUserMenuOpen) updatePopoverPosition();
                 setIsUserMenuOpen(!isUserMenuOpen);
               }}
-              className="relative flex items-center gap-2 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+              className="relative flex items-center gap-2 px-2 py-1 rounded-xl bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
               title="Account, Alerts, Theme & Settings"
               aria-label="Open account menu"
               aria-expanded={isUserMenuOpen}
             >
               <div className="relative">
                 <div
-                  className="w-7 h-7 rounded-md overflow-hidden flex items-center justify-center font-semibold text-sm border border-slate-200 dark:border-slate-700"
+                  className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center font-bold text-sm border border-slate-200 dark:border-slate-700"
                   style={
                     !showGooglePhoto
                       ? { backgroundColor: `${activeHex}20`, color: activeHex }
@@ -988,14 +1246,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 </div>
                 {unreadCount > 0 && (
                   <span
-                    className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white dark:border-slate-900"
+                    className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white dark:border-[#1a2438]"
                     title={`${unreadCount} unread alerts`}
                   />
                 )}
               </div>
 
               <div className="hidden xl:block text-left">
-                <div className="text-sm font-medium text-slate-900 dark:text-white leading-tight truncate max-w-[130px]">
+                <div className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate max-w-[130px]">
                   {currentUser.name}
                 </div>
               </div>
@@ -1009,7 +1267,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       {onNavigateTab && (
         <nav
           aria-label="Quick page navigation"
-          className="hidden md:flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800/80 pt-1"
+          className="hidden md:flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/75 pt-1"
         >
           <div className="flex flex-wrap items-center gap-1">
             {quickNavItems.map((item) => {
@@ -1059,14 +1317,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       )}
 
       {/* Mobile Global Currency & Language Row + Persistent Quick Navigation Strip */}
-      <div className="md:hidden flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 py-1.5">
+      <div className="md:hidden flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/75 py-1.5">
         <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
       </div>
 
       {onNavigateTab && (
         <nav
           aria-label="Mobile quick navigation"
-          className="md:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-800 pt-1"
+          className="md:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-700/75 pt-1"
         >
           {mobileQuickItems.map((item) => {
             const isActive = currentTab === item.id;
@@ -1102,6 +1360,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       )}
 
       {typeof document !== 'undefined' && profileMenuPortal && createPortal(profileMenuPortal, document.body)}
+      {typeof document !== 'undefined' && quickSearchPortal && createPortal(quickSearchPortal, document.body)}
     </header>
   );
 };

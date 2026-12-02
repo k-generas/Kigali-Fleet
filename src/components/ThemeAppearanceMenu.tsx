@@ -105,7 +105,7 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
   const popoverContent = (
     <div data-theme-popover="true" className="contents">
       <div
-        className="fixed inset-0 z-[9998] bg-slate-950/45 backdrop-blur-[1px]"
+        className="fixed inset-0 z-[9998] bg-slate-900/40 backdrop-blur-[1px]"
         onClick={() => setIsOpen(false)}
         aria-hidden="true"
       />
@@ -113,8 +113,8 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
       <div
         className={
           isMobile
-            ? 'fixed inset-x-0 bottom-0 z-[9999] max-h-[85vh] overflow-y-auto rounded-t-xl bg-white dark:bg-[#111827] border-t border-slate-200 dark:border-slate-800 kf-modal p-5 space-y-4'
-            : 'fixed z-[9999] w-[340px] max-h-[88vh] overflow-y-auto rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 kf-modal p-5 space-y-4'
+            ? 'fixed inset-x-0 bottom-0 z-[9999] max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white dark:bg-[#1a2438] border-t border-slate-200 dark:border-slate-700 kf-modal p-5 space-y-4'
+            : 'fixed z-[9999] w-[340px] max-h-[88vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 kf-modal p-5 space-y-4'
         }
         style={
           !isMobile
@@ -126,9 +126,9 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
             : undefined
         }
       >
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/70 pb-3">
           <div>
-            <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h4 className="text-base font-bold text-slate-900 dark:text-white">
               {tr('Screen & Colors')}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -147,7 +147,7 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
 
         {/* Light vs Dark */}
         <div className="space-y-2">
-          <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
             {tr('Screen Mode')}
           </span>
           <div className="grid grid-cols-2 gap-2">
@@ -156,10 +156,10 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
               onClick={() => {
                 if (themeMode !== 'light') onToggleThemeMode();
               }}
-              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition-colors ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                 themeMode === 'light'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'accent-bg border-transparent shadow-xs'
+                  : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <Sun className="w-4 h-4" />
@@ -171,10 +171,10 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
               onClick={() => {
                 if (themeMode !== 'dark') onToggleThemeMode();
               }}
-              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition-colors ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                 themeMode === 'dark'
-                  ? 'bg-white text-slate-900 border-white'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'accent-bg border-transparent shadow-xs'
+                  : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <Moon className="w-4 h-4" />
@@ -185,11 +185,11 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
 
         {/* 5 Curated Colors */}
         <div className="space-y-2">
-          <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
             {tr('Accent color')}
           </span>
 
-          <div className="border border-slate-200/80 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/70 overflow-hidden">
             {COLOR_THEMES.map((t) => {
               const isSelected = t.id === currentTheme.id;
               return (
@@ -197,19 +197,19 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => onSelectAccentColor(t.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors ${
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-white'
-                      : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      ? 'bg-slate-50 dark:bg-slate-800/80 font-semibold text-slate-900 dark:text-white'
+                      : 'bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                   }`}
                 >
                   <span
-                    className="w-[18px] h-[18px] rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                    className="w-[18px] h-[18px] rounded-full shrink-0 border border-slate-300/60 dark:border-white/20"
                     style={{ backgroundColor: themeMode === 'dark' ? t.darkHex : t.hex }}
                   />
                   <span className="flex-1">{t.name}</span>
                   {isSelected && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium accent-text">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold accent-text">
                       <Check className="w-3.5 h-3.5" />
                       {tr('Selected')}
                     </span>
@@ -224,7 +224,7 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="px-4 py-2 rounded-lg text-sm font-medium accent-bg hover:opacity-95 transition-opacity"
+            className="px-4 py-2 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 transition-opacity cursor-pointer"
           >
             {tr('Done')}
           </button>
@@ -244,13 +244,13 @@ export const ThemeAppearanceMenu: React.FC<ThemeAppearanceMenuProps> = ({
           }
           setIsOpen(!isOpen);
         }}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
         title={`${tr('Screen & Colors')}: ${currentTheme.name} · ${themeMode === 'dark' ? tr('Dark') : tr('Light')}`}
         aria-label="Screen and color settings"
         aria-expanded={isOpen}
       >
         <span
-          className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+          className="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300/60 dark:border-white/20"
           style={{ backgroundColor: themeMode === 'dark' ? currentTheme.darkHex : currentTheme.hex }}
         />
         <Palette className="w-4 h-4 text-slate-500 dark:text-slate-400" />

@@ -33,12 +33,15 @@ import {
   NotificationTemplate,
   NotificationDeliveryLog,
   PlatformIntegration,
+  ServerIntegrationEnvStatus,
   BackgroundJob,
   SystemErrorLog,
   SecurityIncident,
   PlatformContentItem,
   PlatformSettings,
   SuperAdminSubRole,
+  StaffInvite,
+  VehicleLock,
 } from '../types';
 import {
   INITIAL_VEHICLES,
@@ -73,7 +76,11 @@ import {
   INITIAL_PLATFORM_CONTENT,
   DEFAULT_PLATFORM_SETTINGS,
 } from '../data/superAdminSeedData';
-import { checkBookingCollision, generateDriverSMS } from '../utils/collision';
+import {
+  checkBookingCollision,
+  generateDriverSMS,
+  synthesizeBookingsFromVehicleLocks,
+} from '../utils/collision';
 import { getThemeById, applyThemeCssVariables } from '../theme';
 import {
   collection,
@@ -118,6 +125,8 @@ import {
   smartSetDoc as setDoc,
   smartUpdateDoc as updateDoc,
   smartDeleteDoc as deleteDoc,
+  commitAtomicBooking,
+  syncVehicleBookingLockSlot,
   diagnoseAuthNetworkError,
   withAuthRetry,
   getFirestoreTransportMode,
@@ -138,8 +147,9 @@ import {
   setGlobalCurrency,
   setGlobalLanguage,
 } from '../utils/i18n';
+import { INTEGRATION_SPEC_REGISTRY } from '../utils/integrationSpecs';
 
-const STORAGE_KEY_PREFS = 'kigalifleet_prefs_v4';
+const STORAGE_KEY_PREFS = 'kigalifleet_prefs_v5';
 const LEGACY_STORAGE_KEY = 'kigalifleet_state_v3';
 
 function formatFirebaseAuthError(err: any): string {
@@ -196,6 +206,31 @@ function cleanForFirestore<T extends Record<string, any>>(obj: T): Partial<T> {
   return result;
 }
 
+function mergePlatformIntegrations(docs: PlatformIntegration[]): PlatformIntegration[] {
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const merged = INITIAL_PLATFORM_INTEGRATIONS.map((seed) => {
+    const persisted = byId.get(seed.id);
+    if (!persisted) return seed;
+    return {
+      ...seed,
+      ...persisted,
+      config: { ...(seed.config || {}), ...(persisted.config || {}) },
+      required_env_vars:
+        persisted.required_env_vars && persisted.required_env_vars.length > 0
+          ? persisted.required_env_vars
+          : seed.required_env_vars,
+      recent_errors: Array.isArray(persisted.recent_errors) ? persisted.recent_errors : seed.recent_errors,
+    };
+  });
+  const knownIds = new Set(merged.map((m) => m.id));
+  for (const extra of docs) {
+    if (extra?.id && !knownIds.has(extra.id)) {
+      merged.push(extra);
+    }
+  }
+  return merged;
+}
+
 interface StoredState {
   vehicles: Vehicle[];
   drivers: Driver[];
@@ -210,6 +245,7 @@ interface StoredState {
   currentCompany: Company;
   companies: Company[];
   users: User[];
+  staffInvites: StaffInvite[];
   customers: Customer[];
   payments: PaymentRecord[];
   maintenance: MaintenanceRecord[];
@@ -248,12 +284,13 @@ function loadPrefs(): LightweightPrefs {
   try {
     if (typeof window !== 'undefined') {
       localStorage.removeItem(LEGACY_STORAGE_KEY);
+      localStorage.removeItem('kigalifleet_prefs_v4');
       const raw = localStorage.getItem(STORAGE_KEY_PREFS);
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
-          theme: parsed.theme === 'light' ? 'light' : 'dark',
-          accentColorId: parsed.accentColorId || 'lake-kivu',
+          theme: parsed.theme === 'dark' ? 'dark' : 'light',
+          accentColorId: parsed.accentColorId || 'emerald-kigali',
           currency: parsed.currency === 'USD' ? 'USD' : 'RWF',
           language: parsed.language === 'RW' || parsed.language === 'FR' ? parsed.language : 'EN',
           activeTierId:
@@ -267,8 +304,8 @@ function loadPrefs(): LightweightPrefs {
     console.warn('Prefs load notice:', err);
   }
   return {
-    theme: 'dark',
-    accentColorId: 'lake-kivu',
+    theme: 'light',
+    accentColorId: 'emerald-kigali',
     currency: 'RWF',
     language: 'EN',
     activeTierId: 'growth',
@@ -311,6 +348,7 @@ function buildDemoState(prefs: LightweightPrefs): StoredState {
     currentCompany: INITIAL_COMPANY,
     companies: INITIAL_COMPANIES,
     users: INITIAL_USERS,
+    staffInvites: [],
     isAuthenticated: false,
     isDemoMode: true,
     isFirebaseConnected: false,
@@ -330,6 +368,7 @@ export function useFleetStore() {
     return initial;
   });
   const pendingRegistrationRef = useRef<{ company: Company; owner: User } | null>(null);
+  const activeAuthSetupPromiseRef = useRef<Promise<void> | null>(null);
   const pendingSignupIntentRef = useRef<{
     email: string;
     name: string;
@@ -377,7 +416,7 @@ export function useFleetStore() {
     } else {
       root.classList.remove('dark');
     }
-    const themeObj = getThemeById(state.accentColorId || 'lake-kivu');
+    const themeObj = getThemeById(state.accentColorId || 'emerald-kigali');
     applyThemeCssVariables(themeObj, state.theme);
   }, [state.theme, state.accentColorId]);
 
@@ -457,19 +496,41 @@ export function useFleetStore() {
           isFirebaseConnected: true,
         }));
 
-        // Immediately hydrate storefront via unary REST so vehicles appear even if WebChannel is blocked
-        const [vehRest, drvRest] = await Promise.allSettled([
+        // Immediately hydrate storefront via unary REST (available drivers + public settings + PII-free vehicle locks)
+        const [vehRest, drvRest, settingsRest, locksRest] = await Promise.allSettled([
           liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicles'), liteWhere('company_id', '==', targetCompany.id), liteLimit(60))),
-          liteGetDocs(liteQuery(liteCollection(liteDb, 'drivers'), liteWhere('company_id', '==', targetCompany.id), liteLimit(60))),
+          liteGetDocs(
+            liteQuery(
+              liteCollection(liteDb, 'drivers'),
+              liteWhere('company_id', '==', targetCompany.id),
+              liteWhere('status', '==', 'Available'),
+              liteLimit(60)
+            )
+          ),
+          liteGetDoc(liteDoc(liteDb, 'company_settings', targetCompany.id)),
+          liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicle_locks'), liteWhere('company_id', '==', targetCompany.id), liteLimit(60))),
         ]);
-        if (vehRest.status === 'fulfilled' || drvRest.status === 'fulfilled') {
-          setState((prev) => ({
-            ...prev,
-            vehicles: vehRest.status === 'fulfilled' ? hydrateVehicles(vehRest.value.docs) : prev.vehicles,
-            drivers: drvRest.status === 'fulfilled' ? drvRest.value.docs.map((d) => d.data() as Driver) : prev.drivers,
-            isFirebaseConnected: true,
-          }));
-        }
+
+        const lockBookingsRest =
+          locksRest.status === 'fulfilled'
+            ? synthesizeBookingsFromVehicleLocks(locksRest.value.docs.map((d) => d.data() as VehicleLock))
+            : [];
+
+        setState((prev) => ({
+          ...prev,
+          vehicles: vehRest.status === 'fulfilled' ? hydrateVehicles(vehRest.value.docs) : prev.vehicles,
+          drivers: drvRest.status === 'fulfilled' ? drvRest.value.docs.map((d) => d.data() as Driver) : prev.drivers,
+          settings:
+            settingsRest.status === 'fulfilled' && settingsRest.value.exists()
+              ? ({
+                  ...DEFAULT_COMPANY_SETTINGS,
+                  ...(settingsRest.value.data() as CompanySettings),
+                  company_id: targetCompany!.id,
+                } as CompanySettings)
+              : { ...DEFAULT_COMPANY_SETTINGS, company_id: targetCompany!.id },
+          bookings: lockBookingsRest,
+          isFirebaseConnected: true,
+        }));
 
         if (mode !== 'streaming') return;
 
@@ -486,7 +547,12 @@ export function useFleetStore() {
             (err) => console.warn('Storefront vehicles listener notice:', err.message)
           ),
           onSnapshot(
-            query(collection(db, 'drivers'), where('company_id', '==', targetCompany.id), limit(60)),
+            query(
+              collection(db, 'drivers'),
+              where('company_id', '==', targetCompany.id),
+              where('status', '==', 'Available'),
+              limit(60)
+            ),
             (snapshot) => {
               setState((prev) => ({
                 ...prev,
@@ -495,6 +561,41 @@ export function useFleetStore() {
               }));
             },
             (err) => console.warn('Storefront drivers listener notice:', err.message)
+          ),
+          onSnapshot(
+            doc(db, 'company_settings', targetCompany.id),
+            (snap) => {
+              if (snap.exists()) {
+                setState((prev) => ({
+                  ...prev,
+                  settings: {
+                    ...DEFAULT_COMPANY_SETTINGS,
+                    ...(snap.data() as CompanySettings),
+                    company_id: targetCompany!.id,
+                  },
+                }));
+              }
+            },
+            (err) => console.warn('Storefront settings listener notice:', err.message)
+          ),
+          onSnapshot(
+            query(collection(db, 'vehicle_locks'), where('company_id', '==', targetCompany.id), limit(60)),
+            (snapshot) => {
+              const synthesized = synthesizeBookingsFromVehicleLocks(
+                snapshot.docs.map((d) => d.data() as VehicleLock)
+              );
+              setState((prev) => {
+                // Keep locally submitted guest confirmations paired with live lock intervals
+                const lockIds = new Set(synthesized.map((b) => b.id));
+                const localExtras = prev.bookings.filter((b) => b.client_email && !lockIds.has(b.id));
+                return {
+                  ...prev,
+                  bookings: [...localExtras, ...synthesized],
+                  isFirebaseConnected: true,
+                };
+              });
+            },
+            (err) => console.warn('Storefront locks listener notice:', err.message)
           )
         );
       } catch (err) {
@@ -610,6 +711,20 @@ export function useFleetStore() {
               companySubscriptions: s.docs.map((d) => d.data() as CompanySubscription),
             })),
           (err) => console.warn('superadmin company_subscriptions listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(collection(db, 'platform_integrations'), limit(50)),
+          (s) => {
+            if (!s.empty) {
+              setState((prev) => ({
+                ...prev,
+                platformIntegrations: mergePlatformIntegrations(
+                  s.docs.map((d) => d.data() as PlatformIntegration)
+                ),
+              }));
+            }
+          },
+          (err) => console.warn('superadmin platform_integrations listener notice:', err.message)
         )
       );
     };
@@ -660,6 +775,42 @@ export function useFleetStore() {
             }
           },
           (err) => console.warn('company doc listener notice:', err.message)
+        ),
+        onSnapshot(
+          doc(db, 'company_settings', activeCompanyId),
+          (snap) => {
+            if (snap.exists()) {
+              setState((prev) => ({
+                ...prev,
+                settings: {
+                  ...DEFAULT_COMPANY_SETTINGS,
+                  ...(snap.data() as CompanySettings),
+                  company_id: activeCompanyId,
+                },
+              }));
+            }
+          },
+          (err) => console.warn('company_settings listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(collection(db, 'users'), where('company_id', '==', activeCompanyId), limit(100)),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              users: s.docs.map((d) => d.data() as User),
+            })),
+          (err) => console.warn('tenant users listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(collection(db, 'staff_invites'), where('company_id', '==', activeCompanyId), limit(100)),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              staffInvites: s.docs
+                .map((d) => d.data() as StaffInvite)
+                .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')),
+            })),
+          (err) => console.warn('tenant staff_invites listener notice:', err.message)
         ),
         onSnapshot(
           query(collection(db, 'vehicles'), where('company_id', '==', activeCompanyId), limit(150)),
@@ -769,6 +920,20 @@ export function useFleetStore() {
               supportTickets: s.docs.map((d) => d.data() as SupportTicket),
             })),
           (err) => console.warn('tenant support_tickets listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(collection(db, 'platform_integrations'), limit(50)),
+          (s) => {
+            if (!s.empty) {
+              setState((prev) => ({
+                ...prev,
+                platformIntegrations: mergePlatformIntegrations(
+                  s.docs.map((d) => d.data() as PlatformIntegration)
+                ),
+              }));
+            }
+          },
+          (err) => console.warn('tenant platform_integrations listener notice:', err.message)
         )
       );
     };
@@ -792,6 +957,7 @@ export function useFleetStore() {
         liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_audit_logs'), liteLimit(200))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'saas_payments'), liteLimit(200))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'company_subscriptions'), liteLimit(200))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_integrations'), liteLimit(50))),
       ]);
 
       setState((prev) => ({
@@ -823,6 +989,10 @@ export function useFleetStore() {
         saasPayments: results[15].status === 'fulfilled' ? results[15].value.docs.map((d) => d.data() as SaasPaymentRecord) : prev.saasPayments,
         companySubscriptions:
           results[16].status === 'fulfilled' ? results[16].value.docs.map((d) => d.data() as CompanySubscription) : prev.companySubscriptions,
+        platformIntegrations:
+          results[17].status === 'fulfilled' && !results[17].value.empty
+            ? mergePlatformIntegrations(results[17].value.docs.map((d) => d.data() as PlatformIntegration))
+            : prev.platformIntegrations,
       }));
     };
 
@@ -841,6 +1011,10 @@ export function useFleetStore() {
         liteGetDocs(liteQuery(liteCollection(liteDb, 'activity_logs'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'company_subscriptions'), liteWhere('company_id', '==', activeCompanyId), liteLimit(20))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'support_tickets'), liteWhere('customer_email', '==', userEmail), liteLimit(50))),
+        liteGetDoc(liteDoc(liteDb, 'company_settings', activeCompanyId)),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'users'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'staff_invites'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_integrations'), liteLimit(50))),
       ]);
 
       setState((prev) => ({
@@ -863,10 +1037,35 @@ export function useFleetStore() {
         companySubscriptions:
           results[11].status === 'fulfilled' ? results[11].value.docs.map((d) => d.data() as CompanySubscription) : prev.companySubscriptions,
         supportTickets: results[12].status === 'fulfilled' ? results[12].value.docs.map((d) => d.data() as SupportTicket) : prev.supportTickets,
+        settings:
+          results[13].status === 'fulfilled' && results[13].value.exists()
+            ? ({
+                ...DEFAULT_COMPANY_SETTINGS,
+                ...(results[13].value.data() as CompanySettings),
+                company_id: activeCompanyId,
+              } as CompanySettings)
+            : prev.settings,
+        users:
+          results[14].status === 'fulfilled' && !results[14].value.empty
+            ? results[14].value.docs.map((d) => d.data() as User)
+            : prev.users,
+        staffInvites:
+          results[15].status === 'fulfilled'
+            ? results[15].value.docs
+                .map((d) => d.data() as StaffInvite)
+                .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+            : prev.staffInvites,
+        platformIntegrations:
+          results[16].status === 'fulfilled' && !results[16].value.empty
+            ? mergePlatformIntegrations(results[16].value.docs.map((d) => d.data() as PlatformIntegration))
+            : prev.platformIntegrations,
       }));
     };
 
     const syncSessionForUser = async (fbUser: FirebaseUser | null) => {
+      if (fbUser && activeAuthSetupPromiseRef.current) {
+        await activeAuthSetupPromiseRef.current.catch(() => {});
+      }
       clearActiveListeners();
 
       if (!fbUser) {
@@ -934,44 +1133,85 @@ export function useFleetStore() {
               await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
             }
           } else {
-            const intent =
-              pendingSignupIntentRef.current && pendingSignupIntentRef.current.email === email
-                ? pendingSignupIntentRef.current
-                : null;
-            const isolatedCompanyId = intent?.companyId || `comp-${fbUser.uid.slice(0, 8)}`;
-            const baseName = intent?.name || fbUser.displayName || email.split('@')[0] || 'My Fleet';
-            const companyLabel = intent?.companyName || `${baseName} Fleet`;
-            const slugBase = companyLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fleet';
-            companyDocData = {
-              id: isolatedCompanyId,
-              name: companyLabel,
-              slug: intent?.companyName ? `${slugBase}-${fbUser.uid.slice(0, 4).toLowerCase()}` : `fleet-${fbUser.uid.slice(0, 6).toLowerCase()}`,
-              business_type: intent?.businessType || 'Car Rental',
-              tin_number: intent?.tinNumber || '100000000',
-              phone: intent?.phone || fbUser.phoneNumber || '+250 788 000 000',
-              email: fbUser.email || email,
-              city: intent?.city || 'Kigali',
-              country: 'Rwanda',
-              currency: 'RWF',
-              tier_id: intent?.tierId || 'starter',
-              status: 'Trial',
-              owner_name: baseName,
-              created_at: new Date().toISOString(),
-            };
-            userDocData = {
-              id: fbUser.uid,
-              name: baseName,
-              email: fbUser.email || email,
-              phone: intent?.phone || fbUser.phoneNumber || '+250 788 000 000',
-              role: intent?.role || 'owner',
-              company_id: isolatedCompanyId,
-              avatar_url: fbUser.photoURL || undefined,
-              status: 'Active',
-              created_at: new Date().toISOString().slice(0, 10),
-            };
-            if (mode !== 'offline') {
-              await setDoc(doc(db, 'companies', isolatedCompanyId), cleanForFirestore(companyDocData)).catch(() => {});
-              await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
+            // Check for a pending email-linked staff invite before provisioning a standalone company
+            let claimedInvite: StaffInvite | null = null;
+            if (mode !== 'offline' && email) {
+              try {
+                const inviteSnap = await liteGetDocs(
+                  liteQuery(
+                    liteCollection(liteDb, 'staff_invites'),
+                    liteWhere('email', '==', email),
+                    liteWhere('status', '==', 'Pending'),
+                    liteLimit(1)
+                  )
+                );
+                if (!inviteSnap.empty) {
+                  claimedInvite = inviteSnap.docs[0].data() as StaffInvite;
+                }
+              } catch (invErr) {
+                console.warn('Staff invite lookup notice:', invErr);
+              }
+            }
+
+            if (claimedInvite) {
+              userDocData = {
+                id: fbUser.uid,
+                name: fbUser.displayName || claimedInvite.name || email.split('@')[0],
+                email,
+                phone: fbUser.phoneNumber || claimedInvite.phone || '+250 788 000 000',
+                role: claimedInvite.role,
+                company_id: claimedInvite.company_id,
+                avatar_url: fbUser.photoURL || undefined,
+                status: 'Active',
+                created_at: new Date().toISOString().slice(0, 10),
+              };
+              if (mode !== 'offline') {
+                await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
+                await updateDoc(doc(db, 'staff_invites', claimedInvite.id), {
+                  status: 'Accepted',
+                  accepted_at: new Date().toISOString(),
+                }).catch(() => {});
+              }
+            } else {
+              const intent =
+                pendingSignupIntentRef.current && pendingSignupIntentRef.current.email === email
+                  ? pendingSignupIntentRef.current
+                  : null;
+              const isolatedCompanyId = intent?.companyId || `comp-${fbUser.uid.slice(0, 8)}`;
+              const baseName = intent?.name || fbUser.displayName || email.split('@')[0] || 'My Fleet';
+              const companyLabel = intent?.companyName || `${baseName} Fleet`;
+              const slugBase = companyLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fleet';
+              companyDocData = {
+                id: isolatedCompanyId,
+                name: companyLabel,
+                slug: intent?.companyName ? `${slugBase}-${fbUser.uid.slice(0, 4).toLowerCase()}` : `fleet-${fbUser.uid.slice(0, 6).toLowerCase()}`,
+                business_type: intent?.businessType || 'Car Rental',
+                tin_number: intent?.tinNumber || '100000000',
+                phone: intent?.phone || fbUser.phoneNumber || '+250 788 000 000',
+                email,
+                city: intent?.city || 'Kigali',
+                country: 'Rwanda',
+                currency: 'RWF',
+                tier_id: intent?.tierId || 'starter',
+                status: 'Trial',
+                owner_name: baseName,
+                created_at: new Date().toISOString(),
+              };
+              userDocData = {
+                id: fbUser.uid,
+                name: baseName,
+                email,
+                phone: intent?.phone || fbUser.phoneNumber || '+250 788 000 000',
+                role: intent?.role || 'owner',
+                company_id: isolatedCompanyId,
+                avatar_url: fbUser.photoURL || undefined,
+                status: 'Active',
+                created_at: new Date().toISOString().slice(0, 10),
+              };
+              if (mode !== 'offline') {
+                await setDoc(doc(db, 'companies', isolatedCompanyId), cleanForFirestore(companyDocData)).catch(() => {});
+                await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
+              }
             }
           }
         } else if (isSuper && userDocData.role !== 'superadmin') {
@@ -1030,6 +1270,8 @@ export function useFleetStore() {
             activeTierId: resolvedCompany.tier_id || 'starter',
             companies: [resolvedCompany],
             users: [userDocData!],
+            staffInvites: [],
+            settings: { ...DEFAULT_COMPANY_SETTINGS, company_id: activeCompanyId },
             vehicles: [],
             drivers: [],
             bookings: [],
@@ -1117,15 +1359,17 @@ export function useFleetStore() {
   const isLiveStorefrontSync = () =>
     isLiveSyncEnabled() || state.currentCompany.id !== INITIAL_COMPANY.id;
 
-  const addBooking = (
+  const addBooking = async (
     newBooking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>
-  ): { success: boolean; error?: string; booking?: Booking } => {
-    // 1. Collision Guard check
+  ): Promise<{ success: boolean; error?: string; booking?: Booking }> => {
+    // 1. Local Collision Guard check (against cached bookings & active maintenance)
     const collision = checkBookingCollision(
       newBooking.vehicle_id,
       newBooking.start_date,
       newBooking.end_date,
-      state.bookings
+      state.bookings,
+      undefined,
+      state.maintenance
     );
 
     if (collision.hasCollision) {
@@ -1136,9 +1380,15 @@ export function useFleetStore() {
     }
 
     const companyId = newBooking.company_id || state.currentCompany.id;
+    const normalizedDriverId =
+      newBooking.driver_id && newBooking.driver_id.trim().length > 0
+        ? newBooking.driver_id.trim()
+        : 'unassigned';
+
     const createdBooking: Booking = {
       ...newBooking,
       company_id: companyId,
+      driver_id: normalizedDriverId,
       id: `bk-${Date.now().toString().slice(-6)}`,
       dispatch_status: 'Not Sent',
       created_at: new Date().toISOString(),
@@ -1156,12 +1406,20 @@ export function useFleetStore() {
     const today = new Date().toISOString().split('T')[0];
     const isStartingToday = createdBooking.start_date <= today && createdBooking.end_date >= today;
 
-    // Async write to Firestore when Live Mode or shared live company storefront
+    // 2. Atomic Firestore write (transaction / WriteBatch with /vehicle_locks/{vehicleId})
     if (isLiveStorefrontSync()) {
       try {
-        setDoc(doc(db, 'bookings', createdBooking.id), cleanForFirestore(createdBooking)).catch((err) =>
-          handleFirestoreError(err, OperationType.CREATE, `bookings/${createdBooking.id}`)
-        );
+        await commitAtomicBooking({
+          bookingId: createdBooking.id,
+          bookingData: cleanForFirestore(createdBooking),
+          vehicleId: createdBooking.vehicle_id,
+          companyId,
+          startDate: createdBooking.start_date,
+          endDate: createdBooking.end_date,
+          status: createdBooking.status,
+          existingBookingsForVehicle: state.bookings.filter((b) => b.vehicle_id === createdBooking.vehicle_id),
+        });
+
         if (isLiveSyncEnabled()) {
           setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch((err) =>
             handleFirestoreError(err, OperationType.CREATE, `activity_logs/${newLog.id}`)
@@ -1170,12 +1428,23 @@ export function useFleetStore() {
             updateDoc(doc(db, 'vehicles', createdBooking.vehicle_id), { status: 'Booked' }).catch(() => {});
           }
         }
-      } catch (err) {
-        console.warn('Firestore write notice:', err);
+      } catch (err: any) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('BOOKING_CONFLICT:')) {
+          return {
+            success: false,
+            error: msg.replace(/^.*BOOKING_CONFLICT:\s*/, ''),
+          };
+        }
+        console.warn('Firestore atomic booking notice:', err);
+        return {
+          success: false,
+          error: 'Could not lock those dates cleanly. Please refresh availability and try again.',
+        };
       }
     }
 
-    // Optimistic local state update
+    // 3. Local state update after atomic commit succeeds
     setState((prev) => {
       const updatedVehicles = prev.vehicles.map((v) => {
         if (v.id === createdBooking.vehicle_id && isStartingToday) {
@@ -1196,11 +1465,30 @@ export function useFleetStore() {
   };
 
   const updateBookingStatus = (id: string, status: BookingStatus) => {
+    const existingBooking = state.bookings.find((b) => b.id === id);
+
     if (isLiveSyncEnabled()) {
       try {
         updateDoc(doc(db, 'bookings', id), { status }).catch((err) =>
           handleFirestoreError(err, OperationType.UPDATE, `bookings/${id}`)
         );
+        if (existingBooking) {
+          const action = status === 'Cancelled' || status === 'Completed' ? 'release' : 'upsert';
+          void syncVehicleBookingLockSlot({
+            vehicleId: existingBooking.vehicle_id,
+            bookingId: id,
+            action,
+            companyId: existingBooking.company_id || state.currentCompany.id,
+            slot:
+              action === 'upsert'
+                ? {
+                    start_date: existingBooking.start_date,
+                    end_date: existingBooking.end_date,
+                    status,
+                  }
+                : undefined,
+          }).catch((err) => console.warn('Lock slot sync notice:', err));
+        }
       } catch (err) {
         console.warn('Firestore updateBookingStatus notice:', err);
       }
@@ -1213,11 +1501,31 @@ export function useFleetStore() {
   };
 
   const updateBooking = (id: string, updates: Partial<Booking>) => {
+    const existingBooking = state.bookings.find((b) => b.id === id);
+
     if (isLiveSyncEnabled()) {
       try {
         updateDoc(doc(db, 'bookings', id), cleanForFirestore(updates)).catch((err) =>
           handleFirestoreError(err, OperationType.UPDATE, `bookings/${id}`)
         );
+        if (existingBooking && (updates.start_date || updates.end_date || updates.status)) {
+          const nextStatus = updates.status || existingBooking.status;
+          const action = nextStatus === 'Cancelled' || nextStatus === 'Completed' ? 'release' : 'upsert';
+          void syncVehicleBookingLockSlot({
+            vehicleId: existingBooking.vehicle_id,
+            bookingId: id,
+            action,
+            companyId: existingBooking.company_id || state.currentCompany.id,
+            slot:
+              action === 'upsert'
+                ? {
+                    start_date: updates.start_date || existingBooking.start_date,
+                    end_date: updates.end_date || existingBooking.end_date,
+                    status: nextStatus,
+                  }
+                : undefined,
+          }).catch((err) => console.warn('Lock slot update notice:', err));
+        }
       } catch (err) {
         console.warn('Firestore updateBooking notice:', err);
       }
@@ -1230,11 +1538,21 @@ export function useFleetStore() {
   };
 
   const deleteBooking = (id: string) => {
+    const existingBooking = state.bookings.find((b) => b.id === id);
+
     if (isLiveSyncEnabled()) {
       try {
         deleteDoc(doc(db, 'bookings', id)).catch((err) =>
           handleFirestoreError(err, OperationType.DELETE, `bookings/${id}`)
         );
+        if (existingBooking) {
+          void syncVehicleBookingLockSlot({
+            vehicleId: existingBooking.vehicle_id,
+            bookingId: id,
+            action: 'release',
+            companyId: existingBooking.company_id || state.currentCompany.id,
+          }).catch((err) => console.warn('Lock slot release notice:', err));
+        }
       } catch (err) {
         console.warn('Firestore deleteBooking notice:', err);
       }
@@ -2602,6 +2920,11 @@ export function useFleetStore() {
       companyId: isSuper ? 'platform-root' : data.companyId,
     };
 
+    let releaseAuthSetup: () => void = () => {};
+    activeAuthSetupPromiseRef.current = new Promise<void>((resolve) => {
+      releaseAuthSetup = resolve;
+    });
+
     try {
       const cred = await withAuthRetry(
         () => createUserWithEmailAndPassword(auth, normalizedEmail, data.password!),
@@ -2614,13 +2937,63 @@ export function useFleetStore() {
       await updateProfile(fbUser, { displayName: data.name.trim() }).catch(() => {});
       void sendEmailVerification(fbUser).catch(() => {});
 
-      const companyId = isSuper ? 'platform-root' : data.companyId || `comp-${fbUser.uid.slice(0, 8)}`;
-      const assignedRole: UserRole = isSuper ? 'superadmin' : data.role;
+      const activeMode =
+        getFirestoreTransportMode() === 'offline'
+          ? await ensureFirestoreStreaming(true)
+          : getFirestoreTransportMode();
 
-      const newCompany: Company = {
-        id: companyId,
+      let joinedCompany: Company | null = null;
+      let resolvedRole: UserRole = isSuper ? 'superadmin' : data.role;
+      let resolvedCompanyId = isSuper ? 'platform-root' : data.companyId || `comp-${fbUser.uid.slice(0, 8)}`;
+
+      if (!isSuper && !data.companyId && activeMode !== 'offline') {
+        try {
+          const inviteSnap = await liteGetDocs(
+            liteQuery(
+              liteCollection(liteDb, 'staff_invites'),
+              liteWhere('email', '==', normalizedEmail),
+              liteWhere('status', '==', 'Pending'),
+              liteLimit(1)
+            )
+          );
+          if (!inviteSnap.empty) {
+            const invite = inviteSnap.docs[0].data() as StaffInvite;
+            resolvedCompanyId = invite.company_id;
+            resolvedRole = invite.role;
+            const compSnap = await smartGetDoc(doc(db, 'companies', invite.company_id));
+            if (compSnap.exists()) {
+              joinedCompany = compSnap.data() as Company;
+            } else {
+              joinedCompany = {
+                id: invite.company_id,
+                name: invite.company_name || `${data.name.trim()} Fleet`,
+                slug: invite.company_id,
+                business_type: 'Car Rental',
+                tin_number: '100000000',
+                phone: data.phone.trim(),
+                email: normalizedEmail,
+                city: 'Kigali',
+                country: 'Rwanda',
+                currency: 'RWF',
+                tier_id: 'starter',
+                status: 'Active',
+                created_at: new Date().toISOString(),
+              };
+            }
+            await updateDoc(doc(db, 'staff_invites', invite.id), {
+              status: 'Accepted',
+              accepted_at: new Date().toISOString(),
+            }).catch(() => {});
+          }
+        } catch (invErr) {
+          console.warn('Create user invite lookup notice:', invErr);
+        }
+      }
+
+      const newCompany: Company = joinedCompany || {
+        id: resolvedCompanyId,
         name: `${data.name.trim()} Fleet`,
-        slug: companyId,
+        slug: resolvedCompanyId,
         business_type: 'Car Rental',
         tin_number: '100000000',
         phone: data.phone.trim(),
@@ -2639,21 +3012,16 @@ export function useFleetStore() {
         name: data.name.trim(),
         email: normalizedEmail,
         phone: data.phone.trim(),
-        role: assignedRole,
-        company_id: companyId,
+        role: resolvedRole,
+        company_id: resolvedCompanyId,
         status: 'Active',
         created_at: new Date().toISOString().slice(0, 10),
       };
 
-      const activeMode =
-        getFirestoreTransportMode() === 'offline'
-          ? await ensureFirestoreStreaming(true)
-          : getFirestoreTransportMode();
-
       if (!isSuper) {
         pendingRegistrationRef.current = { company: newCompany, owner: newUser };
-        if (activeMode !== 'offline') {
-          await setDoc(doc(db, 'companies', companyId), cleanForFirestore(newCompany)).catch(() => {});
+        if (activeMode !== 'offline' && !joinedCompany) {
+          await setDoc(doc(db, 'companies', resolvedCompanyId), cleanForFirestore(newCompany)).catch(() => {});
         }
       }
       if (activeMode !== 'offline') {
@@ -2670,6 +3038,8 @@ export function useFleetStore() {
           currentUser: newUser,
           companies: [newCompany],
           users: [newUser],
+          staffInvites: [],
+          settings: { ...DEFAULT_COMPANY_SETTINGS, company_id: resolvedCompanyId },
           vehicles: [],
           drivers: [],
           bookings: [],
@@ -2694,6 +3064,8 @@ export function useFleetStore() {
       };
     } finally {
       pendingSignupIntentRef.current = null;
+      releaseAuthSetup();
+      activeAuthSetupPromiseRef.current = null;
     }
   };
 
@@ -2706,6 +3078,35 @@ export function useFleetStore() {
         success: false,
         error: await resolveFirebaseAuthError(err),
       };
+    }
+  };
+
+  const resendVerificationEmail = async (): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const fbUser = auth.currentUser;
+      if (!fbUser) {
+        return { success: false, error: 'Please sign in first.' };
+      }
+      await sendEmailVerification(fbUser);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: await resolveFirebaseAuthError(err),
+      };
+    }
+  };
+
+  const refreshEmailVerification = async (): Promise<boolean> => {
+    try {
+      const fbUser = auth.currentUser;
+      if (!fbUser) return false;
+      await fbUser.reload();
+      const verified = Boolean(fbUser.emailVerified);
+      setState((prev) => ({ ...prev }));
+      return verified;
+    } catch {
+      return Boolean(auth.currentUser?.emailVerified);
     }
   };
 
@@ -2774,6 +3175,11 @@ export function useFleetStore() {
       city: isParams ? companyDataOrParams.city.trim() || 'Kigali' : companyDataOrParams.city,
       tierId: isParams ? companyDataOrParams.tierId : companyDataOrParams.tier_id,
     };
+
+    let releaseAuthSetup: () => void = () => {};
+    activeAuthSetupPromiseRef.current = new Promise<void>((resolve) => {
+      releaseAuthSetup = resolve;
+    });
 
     try {
       let fbUser = auth.currentUser;
@@ -2883,6 +3289,8 @@ export function useFleetStore() {
       };
     } finally {
       pendingSignupIntentRef.current = null;
+      releaseAuthSetup();
+      activeAuthSetupPromiseRef.current = null;
     }
   };
 
@@ -3603,10 +4011,50 @@ export function useFleetStore() {
     }));
   };
 
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (auth.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+      } catch {
+        // ignore token fetch failure; backend responds 401 when required
+      }
+    }
+    return headers;
+  };
+
+  const getIntegrationById = (id: string) =>
+    state.platformIntegrations.find((item) => item.id === id);
+
+  const persistIntegrationDoc = (updated: PlatformIntegration) => {
+    if (auth.currentUser && !state.isDemoMode && isSuperAdminEmail(state.currentUser.email)) {
+      const sanitized: PlatformIntegration = {
+        ...updated,
+        endpoint_label: (updated.endpoint_label || '').slice(0, 240),
+        api_spec_summary: updated.api_spec_summary ? updated.api_spec_summary.slice(0, 500) : undefined,
+        recent_errors: (updated.recent_errors || []).slice(0, 10).map((e) => String(e).slice(0, 300)),
+      };
+      setDoc(doc(db, 'platform_integrations', updated.id), cleanForFirestore(sanitized)).catch((err) =>
+        console.warn('Firestore platform_integrations save notice:', err)
+      );
+    }
+  };
+
   const toggleIntegration = (integrationId: string, reason: string) => {
     const target = state.platformIntegrations.find((i) => i.id === integrationId);
     if (!target) return;
     const nextEnabled = !target.is_enabled;
+    const nowIso = new Date().toISOString();
+    const updatedDoc: PlatformIntegration = {
+      ...target,
+      is_enabled: nextEnabled,
+      status: nextEnabled ? 'Connected' : 'Disconnected',
+      last_checked_at: nowIso,
+    };
+
     const audit = createAuditEntry({
       action: `Integration ${nextEnabled ? 'Enabled' : 'Disabled'}`,
       affected_entity_type: 'Integration',
@@ -3617,48 +4065,462 @@ export function useFleetStore() {
       after_value: nextEnabled ? 'Enabled' : 'Disabled',
     });
 
+    persistIntegrationDoc(updatedDoc);
+
     setState((prev) => ({
       ...prev,
       platformIntegrations: prev.platformIntegrations.map((i) =>
-        i.id === integrationId
-          ? {
-              ...i,
-              is_enabled: nextEnabled,
-              status: nextEnabled ? 'Connected' : 'Disconnected',
-              last_checked_at: new Date().toISOString(),
-            }
-          : i
+        i.id === integrationId ? updatedDoc : i
       ),
       platformAuditLogs: [audit, ...prev.platformAuditLogs],
     }));
   };
 
-  const testIntegrationConnection = async (integrationId: string) => {
-    const start = Date.now();
-    let status: PlatformIntegration['status'] = 'Connected';
-    let latencyMs = 110;
-    if (integrationId === 'int-firebase') {
-      const reachable = await probeFirestoreRestReachable(3500);
-      latencyMs = Math.max(25, Date.now() - start);
-      status = reachable ? 'Connected' : 'Degraded';
-    } else {
-      latencyMs = 85 + Math.floor(Math.random() * 90);
-    }
+  const updatePlatformIntegrationConfig = (
+    integrationId: string,
+    updates: {
+      environment?: 'sandbox' | 'production';
+      config?: Record<string, string | number | boolean>;
+      endpoint_label?: string;
+    },
+    reason: string
+  ) => {
+    const target = state.platformIntegrations.find((i) => i.id === integrationId);
+    if (!target) return;
+
+    const spec = INTEGRATION_SPEC_REGISTRY[integrationId];
+    const nextEnvironment = updates.environment || target.environment || 'sandbox';
+    const nextConfig = { ...(target.config || {}), ...(updates.config || {}) };
+    const autoEndpoint =
+      updates.endpoint_label ||
+      (spec
+        ? (nextEnvironment === 'production' ? spec.productionEndpoint : spec.sandboxEndpoint).replace(/^https?:\/\//, '')
+        : target.endpoint_label);
+
+    const updatedDoc: PlatformIntegration = {
+      ...target,
+      environment: nextEnvironment,
+      config: nextConfig,
+      endpoint_label: autoEndpoint.slice(0, 240),
+      last_checked_at: new Date().toISOString(),
+    };
+
+    const audit = createAuditEntry({
+      action: 'Integration Config Updated',
+      affected_entity_type: 'Integration',
+      affected_entity_id: integrationId,
+      affected_entity_label: target.name,
+      reason,
+      before_value: `${target.environment || 'sandbox'} (${JSON.stringify(target.config || {})})`.slice(0, 240),
+      after_value: `${nextEnvironment} (${JSON.stringify(nextConfig)})`.slice(0, 240),
+    });
+
+    persistIntegrationDoc(updatedDoc);
 
     setState((prev) => ({
       ...prev,
       platformIntegrations: prev.platformIntegrations.map((i) =>
-        i.id === integrationId
-          ? {
-              ...i,
-              status: i.is_enabled ? status : 'Disconnected',
-              latency_ms: latencyMs,
-              last_checked_at: new Date().toISOString(),
-            }
-          : i
+        i.id === integrationId ? updatedDoc : i
       ),
+      platformAuditLogs: [audit, ...prev.platformAuditLogs],
     }));
-    return { status, latencyMs };
+  };
+
+  const fetchServerIntegrationsStatus = async (): Promise<{
+    integrations: ServerIntegrationEnvStatus[];
+    recentWebhooks: { provider: string; receivedAt: string; summary: string }[];
+    error?: string;
+  }> => {
+    if (!auth.currentUser || state.isDemoMode) {
+      return {
+        integrations: [],
+        recentWebhooks: [],
+        error: 'Sign in with a live Superadmin Google/Firebase account to inspect server environment variables.',
+      };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/integrations/status', { headers });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        return {
+          integrations: [],
+          recentWebhooks: [],
+          error: data?.error || `Server status HTTP ${res.status}`,
+        };
+      }
+      return {
+        integrations: Array.isArray(data.integrations) ? data.integrations : [],
+        recentWebhooks: Array.isArray(data.recentWebhooks) ? data.recentWebhooks : [],
+      };
+    } catch (err: any) {
+      return {
+        integrations: [],
+        recentWebhooks: [],
+        error: err?.message || 'Could not reach backend /api/integrations/status endpoint.',
+      };
+    }
+  };
+
+  const testIntegrationConnection = async (integrationId: string) => {
+    const target = state.platformIntegrations.find((i) => i.id === integrationId);
+    const nowIso = new Date().toISOString();
+
+    if (!auth.currentUser || state.isDemoMode) {
+      const start = Date.now();
+      let status: PlatformIntegration['status'] = target?.is_enabled ? 'Connected' : 'Disconnected';
+      let latencyMs = 45;
+      let message = 'Demo sandbox check only. Sign in with Firebase to test live server credentials.';
+      if (integrationId === 'int-firebase') {
+        const reachable = await probeFirestoreRestReachable(3500);
+        latencyMs = Math.max(25, Date.now() - start);
+        status = reachable ? 'Connected' : 'Degraded';
+        message = reachable ? `Firestore REST reachable (${latencyMs}ms).` : 'Firestore REST unreachable.';
+      }
+      return { ok: status === 'Connected', status, latencyMs, message };
+    }
+
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/integrations/${encodeURIComponent(integrationId)}/test`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          environment: target?.environment || 'sandbox',
+          config: target?.config || {},
+        }),
+      });
+      const data = await res.json();
+      const nextStatus: PlatformIntegration['status'] =
+        data?.status === 'Connected' || data?.status === 'Degraded' || data?.status === 'Disconnected'
+          ? data.status
+          : res.ok && data?.ok
+          ? 'Connected'
+          : 'Degraded';
+      const latencyMs = Number(data?.latencyMs || 0);
+      const message = String(data?.message || data?.error || `HTTP ${res.status}`);
+
+      if (target) {
+        const updatedDoc: PlatformIntegration = {
+          ...target,
+          status: target.is_enabled ? nextStatus : 'Disconnected',
+          latency_ms: latencyMs || target.latency_ms,
+          last_checked_at: nowIso,
+          recent_errors: data?.ok
+            ? []
+            : [message.slice(0, 220), ...(target.recent_errors || [])].slice(0, 5),
+        };
+        persistIntegrationDoc(updatedDoc);
+        setState((prev) => ({
+          ...prev,
+          platformIntegrations: prev.platformIntegrations.map((i) =>
+            i.id === integrationId ? updatedDoc : i
+          ),
+        }));
+      }
+
+      return {
+        ok: Boolean(data?.ok),
+        status: nextStatus,
+        latencyMs,
+        message,
+        missingEnvVars: Array.isArray(data?.missingEnvVars) ? data.missingEnvVars : [],
+        endpointTested: data?.endpointTested,
+        httpStatus: data?.httpStatus,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        status: 'Degraded' as const,
+        latencyMs: 0,
+        message: err?.message || 'Could not reach server /api/integrations test route.',
+      };
+    }
+  };
+
+  const sendRealSmsMessage = async (params: { to: string; message: string }) => {
+    const smsIntegration = getIntegrationById('int-africas-talking');
+    if (smsIntegration && !smsIntegration.is_enabled) {
+      return {
+        ok: false,
+        disabledByAdmin: true,
+        error: "Africa's Talking SMS is turned off by Platform Superadmin.",
+      };
+    }
+    if (!isLiveSyncEnabled()) {
+      return {
+        ok: true,
+        mode: 'demo-sandbox' as const,
+        message: 'Sent locally in Demo Sandbox. Sign in with server .env keys to deliver real SMS.',
+      };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/sms/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          to: params.to,
+          message: params.message,
+          environment: smsIntegration?.environment || 'sandbox',
+          senderId: smsIntegration?.config?.sender_id || state.settings.sms_sender_id,
+        }),
+      });
+      const data = await res.json();
+      return {
+        ...data,
+        httpStatus: res.status,
+      };
+    } catch (err: any) {
+      return { ok: false, fallbackAllowed: true, error: err?.message || 'SMS request failed.' };
+    }
+  };
+
+  const initiateMtnMoMoRequest = async (params: {
+    paymentId: string;
+    bookingId: string;
+    amountRwf: number;
+    phone: string;
+    payerMessage?: string;
+  }) => {
+    const momoInt = getIntegrationById('int-mtn-momo');
+    if (momoInt && !momoInt.is_enabled) {
+      return {
+        ok: false,
+        disabledByAdmin: true,
+        error: 'MTN MoMo Collection API is disabled by Platform Superadmin.',
+      };
+    }
+    if (!isLiveSyncEnabled()) {
+      return {
+        ok: true,
+        mode: 'demo-sandbox' as const,
+        referenceId: `DEMO-MOMO-${Date.now().toString().slice(-6)}`,
+        status: 'SUCCESSFUL',
+      };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/payments/momo/request-to-pay', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          amountRwf: params.amountRwf,
+          phone: params.phone,
+          bookingId: params.bookingId,
+          payerMessage: params.payerMessage,
+          environment: momoInt?.environment || 'sandbox',
+          currency: momoInt?.config?.currency,
+          targetEnvironment: momoInt?.config?.target_environment,
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok && data?.referenceId && params.paymentId) {
+        updateDoc(doc(db, 'payments', params.paymentId), { provider_ref: data.referenceId }).catch(() => {});
+        setState((prev) => ({
+          ...prev,
+          payments: prev.payments.map((p) =>
+            p.id === params.paymentId ? { ...p, provider_ref: data.referenceId } : p
+          ),
+        }));
+      }
+      return data;
+    } catch (err: any) {
+      return { ok: false, fallbackAllowed: true, error: err?.message || 'MTN MoMo request failed.' };
+    }
+  };
+
+  const checkMtnMoMoStatus = async (referenceId: string) => {
+    const momoInt = getIntegrationById('int-mtn-momo');
+    if (!isLiveSyncEnabled()) {
+      return { ok: true, referenceId, status: 'SUCCESSFUL' };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const env = momoInt?.environment || 'sandbox';
+      const targetEnv = String(momoInt?.config?.target_environment || env);
+      const res = await fetch(
+        `/api/payments/momo/status/${encodeURIComponent(referenceId)}?environment=${encodeURIComponent(env)}&targetEnvironment=${encodeURIComponent(targetEnv)}`,
+        { headers }
+      );
+      return await res.json();
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Status poll failed.' };
+    }
+  };
+
+  const initiateFlutterwaveMoMo = async (params: {
+    paymentId: string;
+    bookingId: string;
+    amountRwf: number;
+    phone: string;
+    email?: string;
+    fullname: string;
+    network?: 'MTN' | 'AIRTEL';
+  }) => {
+    const flwInt = getIntegrationById('int-flutterwave');
+    if (flwInt && !flwInt.is_enabled) {
+      return {
+        ok: false,
+        disabledByAdmin: true,
+        error: 'Flutterwave Rwanda Mobile Money is disabled by Platform Superadmin.',
+      };
+    }
+    if (!isLiveSyncEnabled()) {
+      return {
+        ok: true,
+        mode: 'demo-sandbox' as const,
+        txRef: `DEMO-FLW-${Date.now().toString().slice(-6)}`,
+        message: 'Simulated in Demo Sandbox.',
+      };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/payments/flutterwave/rwanda-momo', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          txRef: `KGF-${params.bookingId}-${Date.now().toString().slice(-5)}`,
+          amountRwf: params.amountRwf,
+          email: params.email || 'guest@kigalifleet.rw',
+          phone: params.phone,
+          fullname: params.fullname,
+          network: params.network || flwInt?.config?.default_network || 'MTN',
+          currency: flwInt?.config?.currency || 'RWF',
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok && data?.txRef && params.paymentId) {
+        updateDoc(doc(db, 'payments', params.paymentId), { provider_ref: data.txRef }).catch(() => {});
+        setState((prev) => ({
+          ...prev,
+          payments: prev.payments.map((p) =>
+            p.id === params.paymentId ? { ...p, provider_ref: data.txRef } : p
+          ),
+        }));
+      }
+      return data;
+    } catch (err: any) {
+      return { ok: false, fallbackAllowed: true, error: err?.message || 'Flutterwave charge failed.' };
+    }
+  };
+
+  const lookupFlightStatus = async (bookingId: string, flightNumber: string) => {
+    const kiaInt = getIntegrationById('int-kia-radar');
+    if (kiaInt && !kiaInt.is_enabled) {
+      return {
+        ok: false,
+        disabledByAdmin: true,
+        error: 'Kigali Airport Flight Radar is disabled by Platform Superadmin.',
+      };
+    }
+    if (!isLiveSyncEnabled()) {
+      return {
+        ok: true,
+        mode: 'demo-sandbox' as const,
+        found: true,
+        flightIata: flightNumber.replace(/\s+/g, '').toUpperCase(),
+        mappedStatus: 'On Time' as const,
+        delayMinutes: 0,
+      };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const arrIata = String(kiaInt?.config?.arr_iata || 'KGL');
+      const res = await fetch(
+        `/api/flights/status?flightIata=${encodeURIComponent(flightNumber)}&arrIata=${encodeURIComponent(arrIata)}`,
+        { headers }
+      );
+      const data = await res.json();
+      if (data?.ok && data?.found && data?.mappedStatus) {
+        updateFlightStatus(bookingId, data.mappedStatus, Number(data.delayMinutes || 0));
+      }
+      return data;
+    } catch (err: any) {
+      return { ok: false, fallbackAllowed: true, error: err?.message || 'Flight check failed.' };
+    }
+  };
+
+  const submitRealEbmReceipt = async (paymentId: string) => {
+    const target = state.payments.find((p) => p.id === paymentId);
+    if (!target) return { ok: false, error: 'Payment not found.' };
+
+    const ebmInt = getIntegrationById('int-rra-ebm');
+    if (ebmInt && !ebmInt.is_enabled) {
+      const localNum = generateEBMReceipt(paymentId);
+      return {
+        ok: true,
+        mode: 'local-fallback' as const,
+        receiptNumber: localNum,
+        message: 'RRA VSDC API is disabled by Superadmin; issued local reference receipt.',
+      };
+    }
+
+    if (!isLiveSyncEnabled()) {
+      const localNum = generateEBMReceipt(paymentId);
+      return {
+        ok: true,
+        mode: 'demo-sandbox' as const,
+        receiptNumber: localNum,
+        message: 'Issued local Demo Sandbox EBM reference.',
+      };
+    }
+
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/ebm/submit-sale', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          paymentId: target.id,
+          bookingId: target.booking_id,
+          customerName: target.customer_name,
+          totalRwf: target.amount_rwf,
+          vatRatePct: Number(ebmInt?.config?.vat_rate_pct || state.platformSettings.vat_rate_pct || 18),
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok && data?.receiptNumber) {
+        const updates: Partial<PaymentRecord> = {
+          ebm_receipt_number: data.receiptNumber,
+          ebm_sdc_id: data.sdcId || undefined,
+          ebm_rcpt_sign: data.rcptSign || undefined,
+          ebm_qr_data: data.intrlData || undefined,
+        };
+        updateDoc(doc(db, 'payments', paymentId), cleanForFirestore(updates)).catch(() => {});
+        setState((prev) => ({
+          ...prev,
+          payments: prev.payments.map((p) => (p.id === paymentId ? { ...p, ...updates } : p)),
+        }));
+        return {
+          ok: true,
+          mode: 'live-vsdc' as const,
+          receiptNumber: data.receiptNumber,
+          sdcId: data.sdcId,
+          rcptSign: data.rcptSign,
+          message: data.message || 'Certified by RRA EBM VSDC.',
+        };
+      }
+      if (data?.fallbackAllowed) {
+        const localNum = generateEBMReceipt(paymentId);
+        return {
+          ok: true,
+          mode: 'local-fallback' as const,
+          receiptNumber: localNum,
+          missingEnvVars: data.missingEnvVars,
+          message: `VSDC server keys not configured (${(data.missingEnvVars || []).join(', ')}); issued local EBM receipt.`,
+        };
+      }
+      return { ok: false, error: data?.error || data?.message || 'EBM submission failed.' };
+    } catch (err: any) {
+      const localNum = generateEBMReceipt(paymentId);
+      return {
+        ok: true,
+        mode: 'local-fallback' as const,
+        receiptNumber: localNum,
+        message: err?.message || 'Issued local EBM reference (VSDC offline).',
+      };
+    }
   };
 
   const retryBackgroundJob = (jobId: string) => {
@@ -3881,12 +4743,24 @@ export function useFleetStore() {
   };
 
   const updateCompanySettings = (newSettings: Partial<CompanySettings>) => {
+    const companyId = state.currentCompany.id;
+    const nextSettings: CompanySettings = {
+      ...DEFAULT_COMPANY_SETTINGS,
+      ...state.settings,
+      ...newSettings,
+      company_id: companyId,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'company_settings', companyId), cleanForFirestore(nextSettings)).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `company_settings/${companyId}`)
+      );
+    }
+
     setState((prev) => ({
       ...prev,
-      settings: {
-        ...prev.settings,
-        ...newSettings,
-      },
+      settings: nextSettings,
     }));
   };
 
@@ -3908,17 +4782,43 @@ export function useFleetStore() {
   };
 
   const inviteStaffMember = (staff: Omit<User, 'id'>) => {
+    const companyId = staff.company_id || state.currentCompany.id;
+    const normalizedEmail = staff.email.trim().toLowerCase();
+    const inviteRole: Exclude<UserRole, 'superadmin'> =
+      staff.role === 'superadmin' ? 'dispatcher' : staff.role;
+
+    if (isLiveSyncEnabled()) {
+      const inviteId = `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const inviteDoc: StaffInvite = {
+        id: inviteId,
+        company_id: companyId,
+        company_name: state.currentCompany.name,
+        name: staff.name.trim(),
+        email: normalizedEmail,
+        phone: staff.phone?.trim() || '',
+        role: inviteRole,
+        status: 'Pending',
+        invited_by: state.currentUser.email,
+        created_at: new Date().toISOString(),
+      };
+      setDoc(doc(db, 'staff_invites', inviteId), cleanForFirestore(inviteDoc)).catch((err) =>
+        handleFirestoreError(err, OperationType.CREATE, `staff_invites/${inviteId}`)
+      );
+      setState((prev) => ({
+        ...prev,
+        staffInvites: [inviteDoc, ...prev.staffInvites],
+      }));
+      return inviteDoc;
+    }
+
     const newStaff: User = {
       ...staff,
-      company_id: staff.company_id || state.currentCompany.id,
+      email: normalizedEmail,
+      company_id: companyId,
       id: `usr-staff-${Date.now().toString().slice(-4)}`,
       status: 'Active',
       created_at: new Date().toISOString().slice(0, 10),
     };
-
-    if (isLiveSyncEnabled()) {
-      setDoc(doc(db, 'users', newStaff.id), cleanForFirestore(newStaff)).catch(() => {});
-    }
 
     setState((prev) => ({
       ...prev,
@@ -3926,6 +4826,18 @@ export function useFleetStore() {
     }));
 
     return newStaff;
+  };
+
+  const revokeStaffInvite = (inviteId: string) => {
+    if (isLiveSyncEnabled()) {
+      deleteDoc(doc(db, 'staff_invites', inviteId)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, `staff_invites/${inviteId}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      staffInvites: prev.staffInvites.filter((inv) => inv.id !== inviteId),
+    }));
   };
 
   const updateStaffRole = (userId: string, role: UserRole) => {
@@ -3981,7 +4893,7 @@ export function useFleetStore() {
     }));
   };
 
-  const currentTheme = getThemeById(state.accentColorId || 'lake-kivu');
+  const currentTheme = getThemeById(state.accentColorId || 'emerald-kigali');
 
   // Sync dynamic PlatformPlans back into SubscriptionTier[] for company billing views
   const dynamicTiers: SubscriptionTier[] = (['starter', 'growth', 'enterprise'] as const).map((key) => {
@@ -4004,6 +4916,9 @@ export function useFleetStore() {
   const scopeByTenant = <T extends { company_id?: string }>(items: T[]): T[] =>
     shouldFilterTenant ? items.filter((item) => item.company_id === activeTenantId) : items;
 
+  const isEmailVerified =
+    state.isDemoMode || !auth.currentUser ? true : Boolean(auth.currentUser.emailVerified);
+
   return {
     state,
     vehicles: scopeByTenant(state.vehicles),
@@ -4014,7 +4929,7 @@ export function useFleetStore() {
     tiers: dynamicTiers,
     theme: state.theme,
     toggleTheme,
-    accentColorId: state.accentColorId || 'lake-kivu',
+    accentColorId: state.accentColorId || 'emerald-kigali',
     currentTheme,
     setAccentColor,
     currency: state.currency,
@@ -4025,15 +4940,19 @@ export function useFleetStore() {
     currentCompany: state.currentCompany,
     companies: state.companies,
     users: state.users,
+    staffInvites: scopeByTenant(state.staffInvites),
     isAuthenticated: state.isAuthenticated,
     isDemoMode: state.isDemoMode,
     isFirebaseConnected: state.isFirebaseConnected,
+    isEmailVerified,
     login,
     enterDemoMode,
     loginWithCredentials,
     createUserAccount,
     loginWithGoogle,
     sendPasswordReset,
+    resendVerificationEmail,
+    refreshEmailVerification,
     switchRole,
     logout,
     registerCompany,
@@ -4115,7 +5034,15 @@ export function useFleetStore() {
     saveNotificationTemplate,
     sendPlatformNotification,
     toggleIntegration,
+    updatePlatformIntegrationConfig,
+    fetchServerIntegrationsStatus,
     testIntegrationConnection,
+    sendRealSmsMessage,
+    initiateMtnMoMoRequest,
+    checkMtnMoMoStatus,
+    initiateFlutterwaveMoMo,
+    lookupFlightStatus,
+    submitRealEbmReceipt,
     retryBackgroundJob,
     resolveSystemError,
     logFailedLoginAttempt,
@@ -4128,6 +5055,7 @@ export function useFleetStore() {
     updateCompanySettings,
     updateCompanyProfile,
     inviteStaffMember,
+    revokeStaffInvite,
     updateStaffRole,
     updateStaffStatus,
     deleteStaffMember,

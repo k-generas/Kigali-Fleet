@@ -33,6 +33,7 @@ interface BookingsViewProps {
   onUpdateBooking?: (id: string, updates: Partial<Booking>) => void;
   onDeleteBooking?: (id: string) => void;
   onAssignDriver?: (bookingId: string, driverId: string) => { success: boolean; error?: string };
+  onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
 }
 
 export const BookingsView: React.FC<BookingsViewProps> = ({
@@ -46,6 +47,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   onUpdateFlightStatus,
   onUpdateBooking,
   onDeleteBooking,
+  onLookupFlightStatus,
 }) => {
   const { formatMoney, tr } = useI18n();
   const [filterStatus, setFilterStatus] = useState<string>('All');
@@ -54,6 +56,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<Booking | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [flightLookupNotice, setFlightLookupNotice] = useState<string | null>(null);
+  const [flightLookupLoading, setFlightLookupLoading] = useState(false);
 
   const metrics = useMemo(() => {
     const total = bookings.length;
@@ -128,10 +132,10 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Bookings')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('All customer trips, dates, prices, and payments in one simple list.')}
           </p>
         </div>
@@ -139,7 +143,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         <button
           type="button"
           onClick={onOpenNewBooking}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 transition-opacity shrink-0 shadow-xs"
+          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('New Booking')}</span>
@@ -148,14 +152,14 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All bookings')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All bookings')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <CalendarCheck className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {metrics.total}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -163,14 +167,14 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('On trip')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('On trip')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Car className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
             {metrics.inProgress}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -178,14 +182,14 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Total money')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Total money')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5 font-mono">
             {formatMoney(metrics.totalRevenueRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -193,14 +197,14 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
-            <span className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
+            <span className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-rose-600 dark:text-rose-400 mt-2.5 font-mono">
             {formatMoney(metrics.pendingBalanceRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -210,10 +214,10 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       </div>
 
       {/* Bookings Table Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Segmented Filter Tabs & Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
             {statusTabs.map((tab) => {
               const active = filterStatus === tab.value;
               return (
@@ -221,9 +225,9 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                   key={tab.value}
                   type="button"
                   onClick={() => setFilterStatus(tab.value)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -241,7 +245,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={tr('Search customer, plate, flight or place')}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-xl pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
               {searchQuery && (
                 <button
@@ -258,7 +262,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             <select
               value={filterPayment}
               onChange={(e) => setFilterPayment(e.target.value)}
-              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="All">{tr('All payments')}</option>
               <option value="Fully Paid">{tr('Fully paid')}</option>
@@ -272,7 +276,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm min-w-[920px]">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">{tr('Customer')}</th>
                 <th className="py-3 px-4">{tr('Car & driver')}</th>
                 <th className="py-3 px-4">{tr('Trip & flight')}</th>
@@ -361,7 +365,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                                     e.target.value as 'On Time' | 'Delayed' | 'Landed' | 'Scheduled'
                                   )
                                 }
-                                className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs rounded-md px-1.5 py-0.5 outline-none cursor-pointer"
+                                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs rounded-md px-1.5 py-0.5 outline-none cursor-pointer"
                               >
                                 <option value="Scheduled">Scheduled</option>
                                 <option value="On Time">On time</option>
@@ -383,7 +387,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                             onChange={(e) =>
                               handleUpdatePaymentStatus(b.id, e.target.value as PaymentStatus)
                             }
-                            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-md px-2 py-0.5 outline-none cursor-pointer"
+                            className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-md px-2 py-0.5 outline-none cursor-pointer"
                           >
                             <option value="Fully Paid">Fully paid</option>
                             <option value="Deposit Paid (MoMo)">Deposit paid</option>
@@ -400,7 +404,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                             onChange={(e) =>
                               onUpdateBookingStatus(b.id, e.target.value as BookingStatus)
                             }
-                            className={`bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-xs font-medium rounded-lg px-2.5 py-1.5 outline-none cursor-pointer ${getStatusTextClass(b.status)}`}
+                            className={`bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-xs font-medium rounded-lg px-2.5 py-1.5 outline-none cursor-pointer ${getStatusTextClass(b.status)}`}
                           >
                             <option value="Confirmed">Booked</option>
                             <option value="In Progress">On trip</option>
@@ -438,7 +442,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onAcknowledgeCheckin(b.id)}
-                              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                             >
                               {tr('Mark ready')}
                             </button>
@@ -462,6 +466,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             setSelectedBookingDetails(null);
             setIsReceiptOpen(false);
             setConfirmCancelId(null);
+            setFlightLookupNotice(null);
           }}
           maxWidthClass="max-w-2xl"
           title={selectedBookingDetails.client_name}
@@ -616,7 +621,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           </div>
 
           {selectedBookingDetails.flight_number && (
-            <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 space-y-1 text-xs">
+            <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 space-y-2 text-xs">
               <div className="flex items-center justify-between font-semibold text-blue-700 dark:text-blue-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Plane className="w-4 h-4" />
@@ -624,16 +629,60 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 </span>
                 <span className="font-mono">{selectedBookingDetails.flight_number}</span>
               </div>
-              <div className="text-slate-700 dark:text-slate-200">
-                From <strong className="font-semibold">{selectedBookingDetails.flight_origin || 'Entebbe'}</strong> · Status:{' '}
-                <strong className="font-semibold">{selectedBookingDetails.flight_status || 'On Time'}</strong>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                <span>
+                  From <strong className="font-semibold">{selectedBookingDetails.flight_origin || 'Entebbe'}</strong> · Status:{' '}
+                  <strong className="font-semibold">{selectedBookingDetails.flight_status || 'On Time'}</strong>
+                </span>
+                {onLookupFlightStatus && (
+                  <button
+                    type="button"
+                    disabled={flightLookupLoading}
+                    onClick={async () => {
+                      setFlightLookupLoading(true);
+                      const res = await onLookupFlightStatus(
+                        selectedBookingDetails.id,
+                        selectedBookingDetails.flight_number!
+                      );
+                      setFlightLookupLoading(false);
+                      if (res?.ok && res?.found) {
+                        setSelectedBookingDetails((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                flight_status: res.mappedStatus,
+                                flight_delay_minutes: res.delayMinutes || undefined,
+                              }
+                            : prev
+                        );
+                        setFlightLookupNotice(
+                          `Live KIA status: ${res.mappedStatus}${res.delayMinutes ? ` (+${res.delayMinutes}m)` : ''}`
+                        );
+                      } else {
+                        setFlightLookupNotice(
+                          res?.missingEnvVars?.length
+                            ? `Flight radar key unset (${res.missingEnvVars.join(', ')}).`
+                            : res?.error || 'Could not reach flight radar right now.'
+                        );
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-md bg-white dark:bg-[#151e30] border border-blue-200 dark:border-blue-500/30 font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100/60 dark:hover:bg-blue-500/20 disabled:opacity-50"
+                  >
+                    {flightLookupLoading ? 'Checking...' : 'Check KIA flight'}
+                  </button>
+                )}
               </div>
+              {flightLookupNotice && (
+                <div className="text-blue-800 dark:text-blue-200 font-medium">
+                  {flightLookupNotice}
+                </div>
+              )}
             </div>
           )}
 
           {isReceiptOpen && (
-            <div className="p-5 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 font-mono text-sm">
-              <div className="text-center border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="p-5 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 font-mono text-sm">
+              <div className="text-center border-b border-slate-200 dark:border-slate-700/75 pb-3">
                 <h4 className="font-semibold text-base text-slate-900 dark:text-white">Payment receipt</h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">KigaliFleet · TIN 100984512</p>
               </div>

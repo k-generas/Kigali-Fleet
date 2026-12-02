@@ -99,22 +99,22 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   ];
 
   const inputClass =
-    'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+    'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 transition-colors">
       {/* 1. Sticky Top Navigation Bar */}
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 shrink-0 text-left"
           >
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg">
               <Car className="w-4 h-4" />
             </div>
-            <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+            <span className="text-lg font-extrabold font-display tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               Kigali<span className="accent-text">Fleet</span>
             </span>
           </button>
@@ -150,7 +150,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('login')}
-              className="hidden sm:inline-flex items-center text-sm font-semibold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex items-center text-sm font-semibold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap"
             >
               {tr('Sign in')}
             </button>
@@ -175,13 +175,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           </div>
         </div>
 
-        <div className="sm:hidden flex items-center justify-center border-t border-slate-100 dark:border-slate-800 px-3 py-1.5 bg-slate-50/80 dark:bg-[#0f172a]">
+        <div className="sm:hidden flex items-center justify-center border-t border-slate-100 dark:border-slate-700/75 px-3 py-1.5 bg-slate-50/80 dark:bg-[#151e30]">
           <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
         </div>
 
         <nav
           aria-label="Mobile quick navigation"
-          className="lg:hidden grid grid-cols-4 gap-1 border-t border-slate-100 dark:border-slate-800 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300"
+          className="lg:hidden grid grid-cols-4 gap-1 border-t border-slate-100 dark:border-slate-700/75 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300"
         >
           <a href="#how-it-works" className="text-center py-1 truncate hover:text-slate-900 dark:hover:text-white">
             {tr('How it works')}
@@ -198,20 +198,20 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </nav>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] px-4 py-4 space-y-2 text-sm font-medium text-slate-800 dark:text-slate-100">
-            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] px-4 py-4 space-y-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
               {tr('How it works')}
             </a>
-            <a href="#try-it" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-800">
+            <a href="#try-it" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
               {tr('Try it')}
             </a>
-            <a href="#prices" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-800">
+            <a href="#prices" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
               {tr('Prices')}
             </a>
             <a href="#help" onClick={() => setMobileMenuOpen(false)} className="block py-2">
               {tr('Help')}
             </a>
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-3">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -238,19 +238,19 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </header>
 
       {/* 2. Hero Section */}
-      <section className="bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <section className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 space-y-5">
-              <p className="text-sm font-semibold accent-text">
+              <p className="text-sm font-bold accent-text">
                 {tr('Made for Car Rental Companies in Rwanda')}
               </p>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+              <h1 className="kf-page-title text-3xl sm:text-5xl text-slate-900 dark:text-white leading-[1.08]">
                 {tr('Run your car rental business without double bookings.')}
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
+              <p className="text-base sm:text-lg text-slate-500 dark:text-slate-300 leading-relaxed max-w-xl">
                 {tr('One simple app for your cars, drivers, customer bookings, and Mobile Money payments. Easy to use on any phone or computer.')}
               </p>
 
@@ -267,7 +267,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Globe className="w-4 h-4 accent-text" />
                   <span>{tr('Book a Car')}</span>
@@ -279,7 +279,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onEnterApp}
-                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
+                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
                 >
                   <div className="text-xs font-semibold accent-text">
                     {t({
@@ -300,7 +300,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
+                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
                 >
                   <div className="text-xs font-semibold accent-text">
                     {t({
@@ -319,7 +319,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 </button>
               </div>
 
-              <div className="pt-3 grid grid-cols-2 gap-2 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800">
+              <div className="pt-3 grid grid-cols-2 gap-2 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/75">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{tr('No double bookings')}</span>
@@ -341,8 +341,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
             {/* Right Fleet Summary Card */}
             <div className="lg:col-span-6">
-              <div className="rounded-xl bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 kf-card overflow-hidden">
-                <div className="px-5 py-3.5 bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+              <div className="rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card overflow-hidden">
+                <div className="px-5 py-3.5 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between">
                   <div>
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
                       {tr("Today's Cars & Trips")}
@@ -362,7 +362,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 </div>
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  <div className="p-4 bg-white dark:bg-[#111827] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-white dark:bg-[#1a2438] flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                         Toyota Land Cruiser · <span className="font-mono text-slate-500 dark:text-slate-400">RAD 789 C</span>
@@ -380,7 +380,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-4 bg-white dark:bg-[#111827] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-white dark:bg-[#1a2438] flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                         Toyota RAV4 · <span className="font-mono text-slate-500 dark:text-slate-400">RAC 452 B</span>
@@ -417,10 +417,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 3. How It Works — 3 Simple Tools */}
-      <section id="how-it-works" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-800">
+      <section id="how-it-works" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-8">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
               {tr('Three simple tools in one place')}
             </h2>
             <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
@@ -434,7 +434,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               onClick={() => setActiveToolTab('calendar')}
               className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
                 activeToolTab === 'calendar'
-                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -446,7 +446,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               onClick={() => setActiveToolTab('sms')}
               className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
                 activeToolTab === 'sms'
-                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -458,7 +458,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               onClick={() => setActiveToolTab('booking_page')}
               className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
                 activeToolTab === 'booking_page'
-                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -467,7 +467,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-6 sm:p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-xl kf-card p-6 sm:p-8">
             <div className="lg:col-span-5 space-y-4">
               {activeToolTab === 'calendar' && (
                 <>
@@ -571,7 +571,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
             <div className="lg:col-span-7">
               {activeToolTab === 'calendar' && (
-                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-4">
+                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-4">
                   <div className="flex items-center justify-between text-sm font-semibold text-slate-900 dark:text-white">
                     <span>Weekly Car Schedule</span>
                     <span className="text-slate-500 dark:text-slate-400 font-normal">4 to 10 Nov</span>
@@ -632,11 +632,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               )}
 
               {activeToolTab === 'sms' && (
-                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-3">
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     Example text message sent to driver&apos;s phone:
                   </div>
-                  <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 text-sm leading-relaxed space-y-2">
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 text-sm leading-relaxed space-y-2">
                     <div className="text-[13px] text-slate-500 dark:text-slate-400 font-mono">
                       To: Jean-Paul M. (+250 788 456 789)
                     </div>
@@ -651,7 +651,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               )}
 
               {activeToolTab === 'booking_page' && (
-                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-3">
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     What your customers see online:
                   </div>
@@ -673,7 +673,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   ].map((item) => (
                     <div
                       key={item.model}
-                      className="p-3.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-4"
+                      className="p-3.5 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img
@@ -708,10 +708,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 4. Try It Live — Instant Interactive Demo */}
-      <section id="try-it" className="py-14 sm:py-20 bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <section id="try-it" className="py-14 sm:py-20 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-10">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
               {tr('Try it right here')}
             </h2>
             <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
@@ -721,7 +721,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Test 1: Check Car Availability */}
-            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 kf-card flex flex-col justify-between space-y-5">
+            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                   {tr('1. Check if a car is free')}
@@ -794,7 +794,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between text-sm">
                 <span className="text-slate-500 dark:text-slate-400">{tr('Try Nov 05–08 to see a blocked date')}</span>
                 <button
                   type="button"
@@ -810,7 +810,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
 
             {/* Test 2: Driver SMS Preview */}
-            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 kf-card flex flex-col justify-between space-y-5">
+            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
@@ -822,7 +822,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       onClick={() => setSmsLanguage('RW')}
                       className={`px-3 py-1 rounded-md transition-all ${
                         smsLanguage === 'RW'
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
@@ -833,7 +833,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       onClick={() => setSmsLanguage('EN')}
                       className={`px-3 py-1 rounded-md transition-all ${
                         smsLanguage === 'EN'
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
@@ -842,8 +842,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 text-sm leading-relaxed space-y-2.5">
-                  <div className="text-[13px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2">
+                <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 text-sm leading-relaxed space-y-2.5">
+                  <div className="text-[13px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700/75 pb-2">
                     Message sent to driver&apos;s phone
                   </div>
                   {smsLanguage === 'RW' ? (
@@ -876,7 +876,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-sm">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between text-sm">
                 <span className="text-slate-500 dark:text-slate-400">No internet needed on driver&apos;s phone</span>
                 <button
                   type="button"
@@ -892,16 +892,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 5. Built for Rwanda — 3 Clear Benefits */}
-      <section className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-800">
+      <section className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-10">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
               {tr('Made for how transport works in Rwanda')}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-2.5">
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
                 <DollarSign className="w-5 h-5" />
               </div>
@@ -911,7 +911,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               </p>
             </div>
 
-            <div className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-2.5">
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
                 <Plane className="w-5 h-5" />
               </div>
@@ -921,7 +921,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               </p>
             </div>
 
-            <div className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-2.5">
+            <div className="p-6 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-2.5">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center accent-bg">
                 <MapPin className="w-5 h-5" />
               </div>
@@ -935,10 +935,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 6. Simple Monthly Prices */}
-      <section id="prices" className="py-14 sm:py-20 bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <section id="prices" className="py-14 sm:py-20 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
               {tr('Simple monthly plans')}
             </h2>
             <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
@@ -946,7 +946,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </p>
           </div>
 
-          <div className="max-w-xl mx-auto mb-10 p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+          <div className="max-w-xl mx-auto mb-10 p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/75">
             <div className="flex items-center justify-between mb-2.5 text-sm">
               <span className="font-semibold text-slate-600 dark:text-slate-300">{tr('How many cars do you own?')}</span>
               <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -972,11 +972,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-6xl mx-auto">
             {/* Plan 1 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 kf-card flex flex-col justify-between">
+            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="text-base font-semibold text-slate-600 dark:text-slate-300">{tr('Small Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums">
+                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
                     {formatMoney(35000)}
                   </span>
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
@@ -991,14 +991,14 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
                 {tr('Start now')}
               </button>
             </div>
 
             {/* Plan 2 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#0f172a] border accent-border kf-card flex flex-col justify-between">
+            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border accent-border kf-card flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-base font-semibold accent-text">{tr('Growing Fleet')}</span>
@@ -1007,7 +1007,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums">
+                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
                     {formatMoney(75000)}
                   </span>
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
@@ -1031,11 +1031,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
 
             {/* Plan 3 */}
-            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 kf-card flex flex-col justify-between">
+            <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="text-base font-semibold text-slate-600 dark:text-slate-300">{tr('Large Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums">
+                  <span className="kf-kpi-number text-3xl sm:text-4xl text-slate-900 dark:text-white tabular-nums">
                     {formatMoney(150000)}
                   </span>
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">/ {tr('mo')}</span>
@@ -1051,7 +1051,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="mt-6 w-full py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
                 {tr('Start now')}
               </button>
@@ -1061,13 +1061,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 7. Common Questions */}
-      <section id="help" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-800">
+      <section id="help" className="py-14 sm:py-20 border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white text-center mb-8">
+          <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white text-center mb-8">
             {tr('Common questions')}
           </h2>
 
-          <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-[#111827] kf-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl bg-white dark:bg-[#1a2438] kf-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
             {faqs.map((faq, index) => {
               const isOpen = openFaqIndex === index;
               return (
@@ -1097,9 +1097,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       </section>
 
       {/* 8. Bottom Call to Action & Footer */}
-      <section className="py-14 sm:py-16 bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <section className="py-14 sm:py-16 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
-          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="kf-page-title text-2xl sm:text-4xl text-slate-900 dark:text-white">
             {tr('Ready to try KigaliFleet?')}
           </h2>
           <p className="text-base text-slate-500 dark:text-slate-400">
@@ -1117,7 +1117,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={onOpenStorefront}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm text-slate-800 dark:text-slate-100 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm text-slate-800 dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               <Globe className="w-4 h-4 accent-text" />
               <span>{tr('Book a Car')}</span>
@@ -1126,7 +1126,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      <footer className="bg-slate-50 dark:bg-[#090d16] py-8 text-sm text-slate-500 dark:text-slate-400">
+      <footer className="bg-[#f6f9fb] dark:bg-[#111927] py-8 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">

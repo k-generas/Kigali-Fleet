@@ -169,10 +169,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Costs & Profit')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Write down fuel, repairs, and driver costs to see how much profit each car makes.')}
           </p>
         </div>
@@ -180,7 +180,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         <button
           type="button"
           onClick={() => setIsNewExpenseOpen(true)}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 transition-opacity shrink-0 shadow-xs"
+          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Cost')}</span>
@@ -189,14 +189,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money in')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money in')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {formatMoney(totalRevenueRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -204,14 +204,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money spent')}</span>
-            <span className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money spent')}</span>
+            <span className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-rose-600 dark:text-rose-400 mt-2.5">
             {formatMoney(totalExpensesRwf)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -219,14 +219,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5">
             {formatMoney(netOperatingMarginRwf)}
           </div>
           <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1.5">
@@ -234,14 +234,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Waiting check</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Waiting check</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
             {pendingApprovalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -251,15 +251,15 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       </div>
 
       {/* Main Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('expenses')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                 activeTab === 'expenses'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -268,9 +268,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('profitability')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                 activeTab === 'profitability'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -287,14 +287,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search item, shop or plate"
-                  className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-3 py-1.5 w-52 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                  className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-3 py-1.5 w-52 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
                 />
               </div>
 
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
               >
                 <option value="All">All types ({expenses.length})</option>
                 {EXPENSE_CATEGORIES.map((cat) => (
@@ -307,7 +307,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <select
                 value={selectedVehicleId}
                 onChange={(e) => setSelectedVehicleId(e.target.value)}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
               >
                 <option value="All">All cars</option>
                 {vehicles.map((v) => (
@@ -320,7 +320,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
               >
                 <option value="All">All statuses</option>
                 <option value="Pending">Waiting</option>
@@ -336,7 +336,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm min-w-[820px]">
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Item & shop</th>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Car</th>
@@ -448,12 +448,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         {/* Tab 2: Profit Per Car Table */}
         {activeTab === 'profitability' && (
           <div className="overflow-x-auto">
-            <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+            <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-xs text-slate-500 dark:text-slate-400">
               Money each car earned minus fuel, repairs, insurance, and driver costs.
             </div>
             <table className="w-full border-collapse text-sm min-w-[780px]">
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Car</th>
                   <th className="py-3 px-4 text-right">Trips</th>
                   <th className="py-3 px-4 text-right">Money in</th>
@@ -552,7 +552,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. 50L Diesel at Kacyiru"
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
           />
         </div>
 
@@ -562,7 +562,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               {EXPENSE_CATEGORIES.map((cat) => (
                 <option key={cat.value} value={cat.value}>
@@ -582,7 +582,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               min={1000}
               value={amountRwf}
               onChange={(e) => setAmountRwf(parseInt(e.target.value, 10) || 0)}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
             />
             {currency === 'USD' && (
               <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-1 block">
@@ -598,7 +598,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <select
               value={vehicleId}
               onChange={(e) => setVehicleId(e.target.value)}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="">General office cost</option>
               {vehicles.map((v) => (
@@ -616,7 +616,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none"
             />
           </div>
         </div>
@@ -629,7 +629,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
               placeholder="e.g. TotalEnergies"
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
 
@@ -640,7 +640,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               value={receiptRef}
               onChange={(e) => setReceiptRef(e.target.value)}
               placeholder="e.g. TOT-88412"
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -652,7 +652,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Write any helpful note"
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none resize-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none resize-none focus:border-slate-400"
           />
         </div>
       </ModalShell>

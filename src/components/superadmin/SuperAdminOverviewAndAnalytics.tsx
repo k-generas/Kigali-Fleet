@@ -168,9 +168,9 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
     return (
       <div className="space-y-5">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Trials turned paid')}</div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Trials turned paid')}</div>
+            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-2">
               {metrics.trialToPaidPct}%
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -178,9 +178,9 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Companies that left')}</div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Companies that left')}</div>
+            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-2">
               {metrics.churnPct}%
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -188,9 +188,9 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Active users')}</div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Active users')}</div>
+            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-2">
               {activeUsersCount}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -198,9 +198,9 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Finished trips')}</div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Finished trips')}</div>
+            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-2">
               {bookings.length ? Math.round((completedBookings / bookings.length) * 100) : 0}%
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -211,8 +211,8 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         {/* How Companies Start & Cities */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {tr('How companies start')}
               </h3>
@@ -254,7 +254,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                       {stage.value} ({stage.pct}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{ width: `${Math.max(4, stage.pct)}%`, backgroundColor: stage.color }}
@@ -265,8 +265,8 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Companies by city in Rwanda
               </h3>
@@ -284,7 +284,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                         {count} {count === 1 ? 'company' : 'companies'} · {pct}%
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
                       <div
                         className="h-full rounded-full accent-bg"
                         style={{ width: `${Math.max(8, pct)}%` }}
@@ -296,15 +296,15 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-sm">
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+              <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                 <div className="text-xs text-slate-500 dark:text-slate-400">Driver SMS</div>
                 <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">100% used</div>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+              <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                 <div className="text-xs text-slate-500 dark:text-slate-400">MoMo Pay</div>
                 <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">78% used</div>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+              <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                 <div className="text-xs text-slate-500 dark:text-slate-400">Tax receipts</div>
                 <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">67% used</div>
               </div>
@@ -322,13 +322,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
         <button
           onClick={() => onNavigateModule('companies')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Companies')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Companies')}</span>
             <Building2 className="w-4 h-4 text-slate-400 dark:text-slate-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
             {companies.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -338,13 +338,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         <button
           onClick={() => onNavigateModule('users')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All people')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All people')}</span>
             <Users className="w-4 h-4 text-slate-400 dark:text-slate-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
             {users.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -354,13 +354,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         <button
           onClick={() => onNavigateModule('fleet')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All cars')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All cars')}</span>
             <Car className="w-4 h-4 text-slate-400 dark:text-slate-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
             {metrics.totalFleetCount}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -370,13 +370,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         <button
           onClick={() => onNavigateModule('bookings')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Bookings')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Bookings')}</span>
             <ClipboardList className="w-4 h-4 text-slate-400 dark:text-slate-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
             {bookings.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -386,13 +386,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         <button
           onClick={() => onNavigateModule('revenue')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money paid')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money paid')}</span>
             <DollarSign className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1.5 truncate">
+          <div className="kf-kpi-number text-xl text-emerald-600 dark:text-emerald-400 mt-2 truncate">
             {formatMoney(metrics.verifiedCollectedRwf)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums truncate">
@@ -402,13 +402,13 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
         <button
           onClick={() => onNavigateModule('support')}
-          className="text-left bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="text-left bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Help requests')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Help requests')}</span>
             <LifeBuoy className="w-4 h-4 text-rose-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
             {metrics.openTickets.length}
           </div>
           <div className="text-xs text-rose-600 dark:text-rose-400 mt-1 font-medium">
@@ -420,8 +420,8 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
       {/* Main Split: Money Chart vs Needs Attention Now */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Left 2 Columns: Money Collected vs Failed */}
-        <div className="lg:col-span-2 bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+        <div className="lg:col-span-2 bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700/75 pb-3.5">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {tr('Money collected vs. failed payments')}
@@ -432,7 +432,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </div>
             <button
               onClick={() => onNavigateModule('saas_payments')}
-              className="text-sm font-semibold accent-text flex items-center gap-1 hover:underline whitespace-nowrap"
+              className="text-sm font-semibold accent-text flex items-center gap-1 hover:underline whitespace-nowrap cursor-pointer"
             >
               <span>{tr('See all payments')}</span>
               <ArrowRight className="w-4 h-4" />
@@ -455,7 +455,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                     )}
                   </div>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden flex">
                   <div
                     className="h-full bg-emerald-500 dark:bg-emerald-400"
                     style={{ width: `${Math.round((row.collected / maxMonthlyVal) * 100)}%` }}
@@ -471,15 +471,15 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             ))}
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {metrics.planDist.map((item) => (
               <div
                 key={item.name}
-                className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40"
+                className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]"
               >
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{item.name}</div>
-                <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
-                  {item.count} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">companies</span>
+                <div className="kf-kpi-number text-lg text-slate-900 dark:text-slate-100 mt-0.5">
+                  {item.count} <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">companies</span>
                 </div>
               </div>
             ))}
@@ -487,8 +487,8 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
         </div>
 
         {/* Right Column: Needs Attention Now */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Needs attention now</h3>
             <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
@@ -496,7 +496,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
           <div className="space-y-2 text-sm">
             <button
               onClick={() => onNavigateModule('companies')}
-              className="w-full p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors"
+              className="w-full p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="text-left">
                 <div className="font-semibold text-slate-900 dark:text-slate-100">Companies waiting</div>
@@ -504,14 +504,14 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                   New companies waiting for approval
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 tabular-nums">
+              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 tabular-nums">
                 {metrics.pendingCompanies.length}
               </span>
             </button>
 
             <button
               onClick={() => onNavigateModule('saas_payments')}
-              className="w-full p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors"
+              className="w-full p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="text-left">
                 <div className="font-semibold text-slate-900 dark:text-slate-100">Failed & waiting payments</div>
@@ -519,14 +519,14 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                   MoMo or bank payments to check
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 tabular-nums">
+              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 tabular-nums">
                 {metrics.failedPayments.length + metrics.pendingPayments.length}
               </span>
             </button>
 
             <button
               onClick={() => onNavigateModule('subscriptions')}
-              className="w-full p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors"
+              className="w-full p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="text-left">
                 <div className="font-semibold text-slate-900 dark:text-slate-100">Late & paused companies</div>
@@ -534,14 +534,14 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                   Plans that need more time or renewal
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 tabular-nums">
+              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 tabular-nums">
                 {metrics.pastDueSubs.length}
               </span>
             </button>
 
             <button
               onClick={() => onNavigateModule('security')}
-              className="w-full p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors"
+              className="w-full p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="text-left">
                 <div className="font-semibold text-slate-900 dark:text-slate-100">Safety alerts</div>
@@ -549,7 +549,7 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
                   Wrong logins & blocked tries
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 tabular-nums">
+              <span className="px-2 py-0.5 rounded-md font-mono font-semibold text-xs bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 tabular-nums">
                 {metrics.openIncidents.length}
               </span>
             </button>
@@ -558,19 +558,19 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
       </div>
 
       {/* Recent Changes */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Recent changes</h3>
           <button
             onClick={() => onNavigateModule('audit')}
-            className="text-sm font-semibold accent-text flex items-center gap-1 hover:underline"
+            className="text-sm font-semibold accent-text flex items-center gap-1 hover:underline cursor-pointer"
           >
             <span>See all changes ({auditLogs.length})</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+        <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
           {auditLogs.slice(0, 5).map((log) => (
             <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
               <div className="min-w-0">

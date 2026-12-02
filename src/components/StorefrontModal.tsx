@@ -74,14 +74,14 @@ export const StorefrontModal: React.FC<StorefrontModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition-colors"
           >
             {tr('Close')}
           </button>
         </div>
       }
     >
-      <div className="flex items-start gap-3 p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
+      <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
         <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
         <div className="text-slate-900 dark:text-white space-y-0.5">
           <div className="font-semibold text-sm">{tr('Ready to Share')}</div>
@@ -92,12 +92,11 @@ export const StorefrontModal: React.FC<StorefrontModalProps> = ({
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>{tr('Your Live Booking Link')}</span>
+        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+          {tr('Your Live Booking Link')}
         </label>
 
-        <div className="flex items-center gap-2 bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5">
+        <div className="flex items-center gap-2 bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5">
           <input
             type="text"
             readOnly
@@ -143,7 +142,7 @@ export const StorefrontModal: React.FC<StorefrontModalProps> = ({
           href={liveUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-sm border border-slate-200 dark:border-slate-700 transition-colors"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 font-semibold text-sm border border-slate-200 dark:border-slate-700 transition-colors"
         >
           <ExternalLink className="w-4 h-4" />
           <span>{tr('Open in New Tab')}</span>
@@ -154,17 +153,17 @@ export const StorefrontModal: React.FC<StorefrontModalProps> = ({
         href={`https://api.whatsapp.com/send?text=${whatsappMessage}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors"
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-colors"
       >
         <MessageSquare className="w-4 h-4" />
         <span>{tr('Share on WhatsApp')}</span>
       </a>
 
-      <div className="p-4 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 space-y-2">
-        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30] space-y-2 border border-slate-200/70 dark:border-slate-700/75">
+        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
           {tr('Short Website Address')}
         </div>
-        <div className="flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200 font-mono text-xs bg-white dark:bg-[#0f172a] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700">
+        <div className="flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200 font-mono text-xs bg-white dark:bg-[#1a2438] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700">
           <span className="truncate">{vanityUrl}</span>
           <button
             type="button"

@@ -119,7 +119,11 @@ export interface PaymentRecord {
   expected_amount_rwf: number;
   payment_method: PaymentMethod;
   momo_tx_id?: string;
+  provider_ref?: string;
   ebm_receipt_number?: string;
+  ebm_sdc_id?: string;
+  ebm_rcpt_sign?: string;
+  ebm_qr_data?: string;
   date: string;
   status: PaymentRecordStatus;
   notes?: string;
@@ -312,6 +316,33 @@ export interface User {
   created_at?: string;
 }
 
+export interface StaffInvite {
+  id: string;
+  company_id: string;
+  company_name?: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: Exclude<UserRole, 'superadmin'>;
+  status: 'Pending' | 'Accepted' | 'Revoked';
+  invited_by?: string;
+  created_at: string;
+  accepted_at?: string;
+}
+
+export interface VehicleLockSlot {
+  start_date: string;
+  end_date: string;
+  status: string;
+}
+
+export interface VehicleLock {
+  vehicle_id: string;
+  company_id: string;
+  slots: Record<string, VehicleLockSlot>;
+  updated_at?: string;
+}
+
 export interface CompanySettings {
   company_id?: string;
   turnaround_buffer_hours: number;
@@ -328,6 +359,7 @@ export interface CompanySettings {
   storefront_deposit_percent?: number;
   storefront_whatsapp?: string;
   storefront_published_vehicles?: string[];
+  updated_at?: string;
 }
 
 export type SupportTicketStatus =
@@ -595,11 +627,23 @@ export interface PlatformIntegration {
   provider: string;
   status: 'Connected' | 'Degraded' | 'Disconnected';
   is_enabled: boolean;
+  environment?: 'sandbox' | 'production';
   masked_key: string;
   endpoint_label: string;
+  docs_url?: string;
+  api_spec_summary?: string;
+  webhook_path?: string;
+  required_env_vars?: string[];
+  config?: Record<string, string | number | boolean>;
   last_checked_at: string;
   latency_ms?: number;
   recent_errors: string[];
+}
+
+export interface ServerIntegrationEnvStatus {
+  id: string;
+  envConfigured: boolean;
+  vars: { name: string; isSet: boolean }[];
 }
 
 export interface BackgroundJob {

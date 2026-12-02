@@ -52,10 +52,10 @@ interface VehiclesViewProps {
 }
 
 const inputCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 const selectCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 export const VehiclesView: React.FC<VehiclesViewProps> = ({
   vehicles,
@@ -383,10 +383,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       {/* 1. Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Cars')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('All your cars, daily prices, and car check dates')}
           </p>
         </div>
@@ -394,7 +394,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg accent-bg hover:opacity-95 shadow-xs transition-opacity"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl accent-bg hover:opacity-95 shadow-xs transition-opacity whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Car')}</span>
@@ -403,14 +403,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
       {/* 2. 4-Card Modern KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All Cars')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All Cars')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <Car className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {metrics.totalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
@@ -420,15 +420,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === 'Available' ? 'All' : 'Available')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Ready')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Ready')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {metrics.availableCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -438,15 +438,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         <div
           onClick={() => setSelectedStatus(selectedStatus === 'Booked' ? 'All' : 'Booked')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Booked')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Booked')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
             {metrics.bookedCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -456,26 +456,26 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         <div
           onClick={() => setComplianceFilter(complianceFilter === 'Alerts' ? 'All' : 'Alerts')}
-          className={`bg-white dark:bg-[#111827] border rounded-xl p-5 kf-card cursor-pointer transition-colors ${
+          className={`bg-white dark:bg-[#1a2438] border rounded-2xl p-5 kf-card cursor-pointer transition-colors ${
             complianceFilter === 'Alerts'
               ? 'border-rose-300 dark:border-rose-500/50'
-              : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              : 'border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-600'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Papers Due')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Papers Due')}</span>
             <span
-              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 metrics.complianceIssuesCount > 0
-                  ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                  : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                  : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
             </span>
           </div>
           <div
-            className={`text-2xl font-semibold mt-2 tabular-nums ${
+            className={`kf-kpi-number text-[26px] sm:text-[32px] mt-2.5 ${
               metrics.complianceIssuesCount > 0
                 ? 'text-rose-600 dark:text-rose-400'
                 : 'text-emerald-600 dark:text-emerald-400'
@@ -490,10 +490,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       </div>
 
       {/* 3. Filter & View Mode Toolbar */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 kf-card flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-4 kf-card flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Segmented Status Switch */}
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl">
             {['All', 'Available', 'Booked', 'Maintenance'].map((st) => {
               const active = selectedStatus === st;
               const label = st === 'Available' ? tr('Ready') : st === 'Maintenance' ? tr('In Repair') : tr(st);
@@ -502,9 +502,9 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   key={st}
                   type="button"
                   onClick={() => setSelectedStatus(st)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -518,7 +518,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             aria-label="Filter by car type"
-            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 text-xs font-medium outline-none"
+            className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 text-xs font-medium outline-none"
           >
             {categories.map((cat) => {
               const count = cat === 'All' ? vehicles.length : vehicles.filter((v) => v.category === cat).length;
@@ -552,7 +552,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               placeholder="Search plate, car, driver..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-8 py-2 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500 transition-colors"
+              className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-8 py-2 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500 transition-colors"
             />
             {searchQuery && (
               <button
@@ -566,14 +566,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </div>
 
           {/* Grid / Table View Toggle */}
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg shrink-0">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-lg shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               title="Grid cards view"
               className={`p-1.5 rounded-md transition-colors ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
               }`}
             >
@@ -585,7 +585,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               title="Inventory table view"
               className={`p-1.5 rounded-md transition-colors ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
               }`}
             >
@@ -597,7 +597,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
       {/* 4. Fleet Inventory (Grid Cards or Inventory Table) */}
       {filteredVehicles.length === 0 ? (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-12 text-center space-y-3 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-12 text-center space-y-3 kf-card">
           <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
             <Car className="w-6 h-6" />
           </div>
@@ -632,11 +632,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             return (
               <div
                 key={vehicle.id}
-                className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl flex flex-col justify-between overflow-hidden kf-card hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+                className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl flex flex-col justify-between overflow-hidden kf-card hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
               >
                 <div>
                   {/* Photo Banner + Compact Multi-Photo Strip */}
-                  <div className="p-2 pb-0 bg-slate-50/70 dark:bg-slate-900/40">
+                  <div className="p-2 pb-0 bg-slate-50/70 dark:bg-[#151e30]">
                     <VehiclePhotoGallery
                       vehicle={vehicle}
                       aspectClass="h-48"
@@ -651,7 +651,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                             e.stopPropagation();
                             startEditingVehicle(vehicle);
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-950/75 hover:bg-slate-950 text-white text-xs font-medium border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800/85 hover:bg-slate-800 text-white text-xs font-medium border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
                           title={tr('Add or edit car photos')}
                         >
                           <Camera className="w-3 h-3" />
@@ -699,7 +699,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                             step="5000"
                             value={newRateInput}
                             onChange={(e) => setNewRateInput(e.target.value)}
-                            className="flex-1 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 dark:text-white outline-none"
+                            className="flex-1 bg-white dark:bg-[#151e30] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 dark:text-white outline-none"
                             autoFocus
                           />
                           <button
@@ -780,14 +780,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setMaintenanceModalVehicle(vehicle)}
-                    className="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     {isMaintenance ? 'Mark ready' : 'Repair'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedVehicleDetails(vehicle)}
-                    className="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     Details & Photos
                   </button>
@@ -810,11 +810,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         </div>
       ) : (
         /* Table View Mode (Dealership Inventory Style) */
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Vehicle</th>
                   <th className="py-3 px-4">Specs</th>
                   <th className="py-3 px-4">Status</th>
@@ -956,7 +956,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             <button
               type="button"
               onClick={() => startEditingVehicle(selectedVehicleDetails)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>{tr('Edit Car & Photos')}</span>
@@ -983,7 +983,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMaintenanceModalVehicle(selectedVehicleDetails)}
-                  className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   {selectedVehicleDetails.status === 'Maintenance' ? 'Mark ready now' : 'Send to garage'}
                 </button>
@@ -1036,7 +1036,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   {selectedVehicleDetails.features.map((feat) => (
                     <span
                       key={feat}
-                      className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                      className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200"
                     >
                       <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>{tr(feat)}</span>
@@ -1089,7 +1089,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               const marginPct = grossRevenue > 0 ? Math.round((netOperatingContribution / grossRevenue) * 100) : 0;
 
               return (
-                <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                       Money earned by this car
@@ -1142,13 +1142,13 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 <span className="text-xs text-slate-500 dark:text-slate-400">Rwanda Police & Insurance</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Police safety check</span>
                   <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).level)}`}>
                     {formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).text}
                   </span>
                 </div>
-                <div className="p-3 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Car insurance</span>
                   <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.insurance_expiry).level)}`}>
                     {formatExpiryStatus(selectedVehicleDetails.insurance_expiry).text}
@@ -1158,7 +1158,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             </div>
 
             {/* Garage History */}
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 text-sm">
+            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold text-slate-900 dark:text-white">Garage and repair notes</h4>
                 <button
@@ -1209,7 +1209,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   No trips recorded for this car yet.
                 </div>
               ) : (
-                <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {bookings
                     .filter((b) => b.vehicle_id === selectedVehicleDetails.id)
                     .map((bk) => (
@@ -1485,7 +1485,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                         className={`px-3 py-2 rounded-lg border text-xs text-left flex items-center gap-2 transition-colors ${
                           active
                             ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-medium'
-                            : 'bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            : 'bg-white dark:bg-[#151e30] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <Check className={`w-3.5 h-3.5 shrink-0 ${active ? 'opacity-100' : 'opacity-25'}`} />
@@ -1882,7 +1882,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                         className={`px-3 py-2 rounded-lg border text-xs text-left flex items-center gap-2 transition-colors ${
                           active
                             ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-medium'
-                            : 'bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            : 'bg-white dark:bg-[#151e30] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <Check className={`w-3.5 h-3.5 shrink-0 ${active ? 'opacity-100' : 'opacity-25'}`} />

@@ -10,8 +10,10 @@ import {
   checkDriverCollision,
   getAvailableVehiclesForClass,
   getCategoryAvailabilitySummary,
+  findConflictingLockSlot,
+  synthesizeBookingsFromVehicleLocks,
 } from './collision';
-import { Booking, Driver, Vehicle } from '../types';
+import { Booking, Driver, Vehicle, VehicleLock } from '../types';
 
 const mockBookings: Booking[] = [
   {
@@ -262,6 +264,46 @@ test('checkBookingCollision prevents booking a vehicle grounded in garage mainte
   assert.match(collision.conflictReason || '', /CFAO Motors Rwanda/);
   assert.match(collision.conflictReason || '', /Brake System & Pads/);
 });
+
+test('findConflictingLockSlot detects active date overlaps while ignoring cancelled/completed slots', () => {
+  const slots = {
+    'bk-1': { start_date: '2026-12-01', end_date: '2026-12-04', status: 'Confirmed' },
+    'bk-2': { start_date: '2026-12-10', end_date: '2026-12-12', status: 'Cancelled' },
+    'bk-3': { start_date: '2026-12-15', end_date: '2026-12-18', status: 'Completed' },
+  };
+
+  assert.equal(findConflictingLockSlot('2026-12-03', '2026-12-06', slots), 'bk-1');
+  assert.equal(findConflictingLockSlot('2026-12-03', '2026-12-06', slots, 'bk-1'), null);
+  assert.equal(findConflictingLockSlot('2026-12-10', '2026-12-12', slots), null);
+  assert.equal(findConflictingLockSlot('2026-12-16', '2026-12-17', slots), null);
+  assert.equal(findConflictingLockSlot('2026-12-05', '2026-12-09', slots), null);
+});
+
+test('synthesizeBookingsFromVehicleLocks converts active slots without exposing client PII', () => {
+  const locks: VehicleLock[] = [
+    {
+      vehicle_id: 'veh-1',
+      company_id: 'comp-1',
+      slots: {
+        'bk-active': { start_date: '2026-12-20', end_date: '2026-12-22', status: 'Confirmed' },
+        'bk-cancelled': { start_date: '2026-12-24', end_date: '2026-12-25', status: 'Cancelled' },
+      },
+      updated_at: '2026-11-19T12:00:00Z',
+    },
+  ];
+
+  const synthesized = synthesizeBookingsFromVehicleLocks(locks);
+  assert.equal(synthesized.length, 1);
+  assert.equal(synthesized[0].id, 'bk-active');
+  assert.equal(synthesized[0].vehicle_id, 'veh-1');
+  assert.equal(synthesized[0].company_id, 'comp-1');
+  assert.equal(synthesized[0].client_email, '');
+  assert.equal(synthesized[0].client_phone, '');
+
+  const overlapCheck = checkBookingCollision('veh-1', '2026-12-21', '2026-12-23', synthesized);
+  assert.equal(overlapCheck.hasCollision, true);
+});
+
 
 
 

@@ -327,8 +327,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-6">
       {showExportToast && (
-        <div className="fixed top-4 right-4 z-50 flex items-center gap-2 bg-slate-900 text-white border border-slate-700 px-4 py-2.5 rounded-lg text-sm font-medium kf-modal">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="fixed top-4 right-4 z-50 flex items-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg">
+          <CheckCircle2 className="w-4 h-4 text-white" />
           <span>File saved: kigalifleet_report_{period}.csv</span>
         </div>
       )}
@@ -336,10 +336,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Reports & Money')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('See which cars earn the most, how drivers are doing, and how much tax is due.')} ·{' '}
             <span className="font-mono text-slate-700 dark:text-slate-200">{tr(periodLabel)}</span>
           </p>
@@ -349,7 +349,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as PeriodFilter)}
-            className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-2 outline-none cursor-pointer"
+            className="bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white text-sm font-medium rounded-xl px-3.5 py-2.5 outline-none cursor-pointer"
           >
             <option value="this_month">{tr('This Month (May 2026)')}</option>
             <option value="last_month">{tr('Last Month (April 2026)')}</option>
@@ -362,7 +362,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>{tr('Download File')}</span>
@@ -371,7 +371,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             <span>{tr('Print')}</span>
@@ -381,14 +381,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money earned')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money earned')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5 truncate">
             {formatMoney(financials.grossRevenue)}
           </div>
           <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1.5">
@@ -396,14 +396,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Cars used')}</span>
-            <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Cars used')}</span>
+            <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Car className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {utilizationMetrics.fleetUtilizationPct}%
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
@@ -411,14 +411,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money left')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5 truncate">
             {formatMoney(financials.profit)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -426,14 +426,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Driver rating')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Driver rating')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Award className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             4.9 / 5.0
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -443,10 +443,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Main Reports Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Segmented Tabs */}
-        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
             {reportTabs.map((tab) => {
               const active = activeReportTab === tab.id;
               return (
@@ -454,9 +454,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveReportTab(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -471,7 +471,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {activeReportTab === 'utilization' && (
           <div>
             {/* Category Filter Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]">
               {categoryStats.map((cat) => {
                 const isSelected = selectedCategory === cat.category;
                 return (
@@ -479,10 +479,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     key={cat.category}
                     type="button"
                     onClick={() => setSelectedCategory(isSelected ? 'all' : cat.category)}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-white dark:bg-[#111827] accent-border shadow-xs'
-                        : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-white dark:bg-[#1a2438] accent-border shadow-xs'
+                        : 'bg-white dark:bg-[#1a2438] border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">
@@ -511,7 +511,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               })}
             </div>
 
-            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   {tr('How much each car is used')}
@@ -534,7 +534,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm min-w-[820px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">{tr('Car & plate')}</th>
                     <th className="py-3 px-4">{tr('Type')}</th>
                     <th className="py-3 px-4 text-right">{tr('Price / day')}</th>
@@ -543,7 +543,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <th className="py-3 px-4">{tr('Safety')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                   {filteredVehicles.map((v) => {
                     const daysBooked = utilizationMetrics.vehicleDaysMap[v.id] || 0;
                     const rev = utilizationMetrics.vehicleRevenueMap[v.id] || 0;
@@ -615,12 +615,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Tab 2: Money Per Car */}
         {activeReportTab === 'profitability' && (
           <div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">
                   {tr('Average earned / car / day')}
                 </span>
-                <div className="text-xl font-semibold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+                <div className="kf-kpi-number text-xl text-slate-900 dark:text-white mt-1">
                   {formatMoney(Math.round(financials.grossRevenue / Math.max(1, vehicles.length * daysInPeriod)))}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
@@ -628,11 +628,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">
                   {tr('Estimated repair costs')}
                 </span>
-                <div className="text-xl font-semibold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+                <div className="kf-kpi-number text-xl text-amber-600 dark:text-amber-400 mt-1">
                   {formatMoney(financials.maintenance)}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
@@ -640,9 +640,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Profit kept')}</span>
-                <div className="text-xl font-semibold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                <div className="kf-kpi-number text-xl text-emerald-600 dark:text-emerald-400 mt-1">
                   {financials.marginPct}% {tr('kept')}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
@@ -654,7 +654,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm min-w-[780px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">{tr('Car')}</th>
                     <th className="py-3 px-4 text-right">{tr('Money earned')}</th>
                     <th className="py-3 px-4 text-right">{tr('Repair cost')}</th>
@@ -663,7 +663,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <th className="py-3 px-4 text-right">{tr('Distance driven')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                   {vehicles.map((v) => {
                     const gross = utilizationMetrics.vehicleRevenueMap[v.id] || 0;
                     const baseService = v.category === 'Coaster' ? 180000 : v.category === 'LandCruiser' ? 120000 : 75000;
@@ -719,7 +719,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Tab 3: Driver Scores */}
         {activeReportTab === 'drivers' && (
           <div>
-            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">How your drivers are doing</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -741,7 +741,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm min-w-[780px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Driver</th>
                     <th className="py-3 px-4">Languages</th>
                     <th className="py-3 px-4 text-right">Trips</th>
@@ -751,7 +751,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <th className="py-3 px-4">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                   {driverPerformance.map((d) => {
                     const textClass =
                       d.status === 'Available'
@@ -805,14 +805,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Tab 4: Money & Tax */}
         {activeReportTab === 'revenue' && (
           <div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]">
               {paymentChannelStats.map((chan) => (
                 <div
                   key={chan.channel}
-                  className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800"
+                  className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75"
                 >
                   <div className="text-xs text-slate-500 dark:text-slate-400">{tr(chan.channel)}</div>
-                  <div className="text-xl font-semibold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+                  <div className="kf-kpi-number text-xl text-slate-900 dark:text-white mt-1">
                     {formatMoney(chan.amount)}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -838,25 +838,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Before Tax')}</span>
-                  <div className="text-lg font-semibold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+                  <div className="kf-kpi-number text-lg text-slate-900 dark:text-white mt-1">
                     {formatMoney(financials.netRevenue)}
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">{tr('Net earnings')}</span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('18% Tax (VAT)')}</span>
-                  <div className="text-lg font-semibold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+                  <div className="kf-kpi-number text-lg text-amber-600 dark:text-amber-400 mt-1">
                     {formatMoney(financials.vat)}
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">{tr('Paid to RRA')}</span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Total With Tax')}</span>
-                  <div className="text-lg font-semibold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                  <div className="kf-kpi-number text-lg text-emerald-600 dark:text-emerald-400 mt-1">
                     {formatMoney(financials.grossRevenue)}
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">{tr('Full customer total')}</span>
@@ -867,17 +867,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2.5">
                   {tr('Money by customer type')}
                 </h4>
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl overflow-hidden">
                   <table className="w-full border-collapse text-sm">
                     <thead>
-                      <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                      <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                         <th className="py-3 px-4">Group</th>
                         <th className="py-3 px-4 text-right">Accounts</th>
                         <th className="py-3 px-4 text-right">Share</th>
                         <th className="py-3 px-4 text-right">Money spent</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                       {customerSegmentStats.map((seg) => (
                         <tr key={seg.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
                           <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">{tr(seg.name)}</td>
@@ -903,18 +903,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Tab 5: Trip Results */}
         {activeReportTab === 'funnel' && (
           <div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">All bookings</span>
-                <div className="text-2xl font-semibold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+                <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-1">
                   {funnelMetrics.total}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400">Created</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">Finished trips</span>
-                <div className="text-2xl font-semibold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                <div className="kf-kpi-number text-2xl text-emerald-600 dark:text-emerald-400 mt-1">
                   {funnelMetrics.completed}
                 </div>
                 <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
@@ -922,17 +922,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">On road now</span>
-                <div className="text-2xl font-semibold font-mono text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+                <div className="kf-kpi-number text-2xl text-blue-600 dark:text-blue-400 mt-1">
                   {funnelMetrics.inProgress}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400">Driving today</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
                 <span className="text-xs text-slate-500 dark:text-slate-400 block">Cancelled</span>
-                <div className="text-2xl font-semibold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+                <div className="kf-kpi-number text-2xl text-rose-600 dark:text-rose-400 mt-1">
                   {funnelMetrics.cancelled}
                 </div>
                 <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
@@ -945,9 +945,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2.5">
                 Common reasons for cancelling
               </h4>
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl overflow-hidden">
                 <table className="w-full border-collapse text-sm">
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                     <tr>
                       <td className="py-3 px-4 text-slate-900 dark:text-white">Guest changed their travel plans</td>
                       <td className="py-3 px-4 text-right font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">

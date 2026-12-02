@@ -1,4 +1,4 @@
-import { Booking, Driver, Vehicle, VehicleCategory, MaintenanceRecord } from '../types';
+import { Booking, BookingStatus, Driver, Vehicle, VehicleCategory, MaintenanceRecord, VehicleLock, VehicleLockSlot } from '../types';
 import { formatCurrency } from './i18n';
 
 /**
@@ -6,6 +6,61 @@ import { formatCurrency } from './i18n';
  */
 export function datesOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
   return startA <= endB && endA >= startB;
+}
+
+/**
+ * Checks a vehicle lock's slot map for an active overlapping reservation.
+ * Returns the conflicting slot booking ID or null when the requested window is free.
+ */
+export function findConflictingLockSlot(
+  startDate: string,
+  endDate: string,
+  slots: Record<string, VehicleLockSlot> | undefined,
+  excludeBookingId?: string
+): string | null {
+  if (!slots || !startDate || !endDate) return null;
+  for (const [bookingId, slot] of Object.entries(slots)) {
+    if (!slot) continue;
+    if (excludeBookingId && bookingId === excludeBookingId) continue;
+    if (slot.status === 'Cancelled' || slot.status === 'Completed') continue;
+    if (datesOverlap(startDate, endDate, slot.start_date, slot.end_date)) {
+      return bookingId;
+    }
+  }
+  return null;
+}
+
+/**
+ * Converts public PII-free /vehicle_locks documents into synthetic Booking intervals
+ * so storefront availability UI blocks booked dates without reading private /bookings docs.
+ */
+export function synthesizeBookingsFromVehicleLocks(locks: VehicleLock[]): Booking[] {
+  const result: Booking[] = [];
+  for (const lock of locks) {
+    if (!lock?.vehicle_id || !lock?.slots) continue;
+    for (const [bookingId, slot] of Object.entries(lock.slots)) {
+      if (!slot || slot.status === 'Cancelled' || slot.status === 'Completed') continue;
+      result.push({
+        id: bookingId,
+        company_id: lock.company_id,
+        client_name: 'Booked Guest',
+        client_email: '',
+        client_phone: '',
+        vehicle_id: lock.vehicle_id,
+        driver_id: 'unassigned',
+        start_date: slot.start_date,
+        end_date: slot.end_date,
+        total_rwf: 0,
+        destination: 'Reserved',
+        status: (slot.status as BookingStatus) || 'Confirmed',
+        dispatch_status: 'Not Sent',
+        payment_status: 'Deposit Paid (MoMo)',
+        payment_method: 'MTN Mobile Money',
+        created_at: lock.updated_at || '',
+      });
+    }
+  }
+  return result;
 }
 
 export interface CollisionResult {

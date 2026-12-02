@@ -79,7 +79,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   if (!isOpen) return null;
 
   const cardClasses = [
-    'relative w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl kf-modal',
+    'relative w-full bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 rounded-2xl kf-modal',
     'max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden my-auto text-slate-900 dark:text-slate-100',
     maxWidthClass,
     printFullscreen
@@ -93,14 +93,14 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     <>
       {/* Pinned Header — always stays visible and provides a clear Close (X) button */}
       <div
-        className={`px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-[#111827] ${
+        className={`px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-[#1a2438] ${
           printFullscreen ? 'print:hidden' : ''
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
           {icon && <div className="shrink-0">{icon}</div>}
           <div className="min-w-0">
-            <div className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+            <div className="text-lg font-bold font-display text-slate-900 dark:text-white leading-snug">
               {title}
             </div>
             {subtitle && (
@@ -137,7 +137,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       {/* Optional Pinned Footer */}
       {footer && (
         <div
-          className={`px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50/90 dark:bg-slate-900/70 border-t border-slate-200/80 dark:border-slate-800 shrink-0 ${
+          className={`px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50/90 dark:bg-[#151e30] border-t border-slate-200/80 dark:border-slate-700/75 shrink-0 ${
             printFullscreen ? 'print:hidden' : ''
           }`}
         >
@@ -154,7 +154,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto ${
+      className={`fixed inset-0 z-[70] bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto ${
         printFullscreen ? 'print:p-0 print:bg-white print:block print:overflow-visible' : ''
       }`}
     >

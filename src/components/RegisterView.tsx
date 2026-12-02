@@ -114,16 +114,16 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   };
 
   const inputClass =
-    'w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+    'w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors">
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800">
+    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors">
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75">
         <button type="button" onClick={onNavigateToLanding} className="flex items-center gap-2.5 text-left">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg">
             <Car className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-lg tracking-tight text-slate-900 dark:text-white">
+          <span className="font-extrabold font-display text-lg tracking-tight text-slate-900 dark:text-white">
             Kigali<span className="accent-text">Fleet</span>
           </span>
         </button>
@@ -154,14 +154,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
       </header>
 
-      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
         <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
       </div>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-xl space-y-5">
-          <div className="text-center space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <div className="text-center space-y-2">
+            <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
               {tr('Create Company Account')}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -169,11 +169,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-3 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-lg text-center text-sm">
+          <div className="grid grid-cols-3 bg-slate-200/70 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 p-1 rounded-xl text-center text-sm">
             <div
-              className={`py-2 rounded-md transition-all ${
+              className={`py-2 rounded-lg transition-all ${
                 step === 1
-                  ? 'bg-white dark:bg-[#111827] font-semibold text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] font-bold text-slate-900 dark:text-white shadow-xs'
                   : step > 1
                   ? 'font-semibold accent-text'
                   : 'text-slate-500 dark:text-slate-400'
@@ -182,9 +182,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               1. Company
             </div>
             <div
-              className={`py-2 rounded-md transition-all ${
+              className={`py-2 rounded-lg transition-all ${
                 step === 2
-                  ? 'bg-white dark:bg-[#111827] font-semibold text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] font-bold text-slate-900 dark:text-white shadow-xs'
                   : step > 2
                   ? 'font-semibold accent-text'
                   : 'text-slate-500 dark:text-slate-400'
@@ -193,9 +193,9 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               2. Owner
             </div>
             <div
-              className={`py-2 rounded-md transition-all ${
+              className={`py-2 rounded-lg transition-all ${
                 step === 3
-                  ? 'bg-white dark:bg-[#111827] font-semibold text-slate-900 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#1a2438] font-bold text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -221,7 +221,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                       setIsLoading(false);
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700/50"
                 >
                   <span>{tr('Continue with Google instead')}</span>
                 </button>
@@ -231,11 +231,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
           <form
             onSubmit={handleSubmit}
-            className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-5"
+            className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-5"
           >
             {step === 1 && (
               <div className="space-y-4">
-                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-700/75">
                   <Building2 className="w-4 h-4 accent-text" />
                   <span>About your company</span>
                 </div>
@@ -308,7 +308,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
             {step === 2 && (
               <div className="space-y-4">
-                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-700/75">
                   <User className="w-4 h-4 accent-text" />
                   <span>Owner details</span>
                 </div>
@@ -380,7 +380,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
             {step === 3 && (
               <div className="space-y-4">
-                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-700/75">
                   <Layers className="w-4 h-4 accent-text" />
                   <span>Choose a monthly plan</span>
                 </div>
@@ -460,12 +460,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-700/75">
               {step > 1 ? (
                 <button
                   type="button"
                   onClick={() => setStep((step - 1) as 1 | 2)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
@@ -477,7 +477,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 transition-opacity disabled:opacity-50"
               >
                 <span>{isLoading ? tr('Creating...') : step === 3 ? tr('Start Now') : tr('Next')}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -487,7 +487,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
       </main>
 
-      <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827]">
+      <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30]">
         © 2026 KigaliFleet · Kigali, Rwanda
       </footer>
     </div>

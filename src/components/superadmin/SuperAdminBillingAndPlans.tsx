@@ -153,7 +153,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
   if (mode === 'subscriptions') {
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {tr('Company plans')}
@@ -165,7 +165,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           <select
             value={subStatusFilter}
             onChange={(e) => setSubStatusFilter(e.target.value as any)}
-            className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none"
+            className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-sm rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 outline-none"
           >
             <option value="all">{tr('All plans')} ({subscriptions.length})</option>
             {(['Active', 'Trial', 'Past Due', 'Suspended', 'Cancelled', 'Expired'] as CompanySubscriptionStatus[]).map(
@@ -178,10 +178,10 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           </select>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">{tr('Company')}</th>
                 <th className="py-3 px-4">{tr('Plan')}</th>
                 <th className="py-3 px-4 text-right">{tr('Monthly price')}</th>
@@ -190,7 +190,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <th className="py-3 px-4 text-right">{tr('Actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
               {filteredSubs.map((sub) => (
                 <tr key={sub.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="py-3 px-4">
@@ -228,7 +228,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                             setNewRenewalDate(sub.renewal_date);
                             setExtendReason('');
                           }}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {tr('More time')}
                         </button>
@@ -238,7 +238,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                             setTrialDays(14);
                             setTrialReason('');
                           }}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 whitespace-nowrap"
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {tr('Free days')}
                         </button>
@@ -254,7 +254,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                               execute: (reason) => onUpdateCompanyPlan(sub.company_id, nextTier, reason),
                             });
                           }}
-                          className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs outline-none"
+                          className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl px-2 py-1.5 text-xs outline-none"
                         >
                           <option value="">{tr('Change plan...')}</option>
                           <option value="starter">Starter ({formatMoney(35000)})</option>
@@ -290,11 +290,11 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <button
                   type="button"
                   onClick={() => setExtendTarget(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
                   Save new date
                 </button>
               </div>
@@ -308,7 +308,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 type="date"
                 value={newRenewalDate}
                 onChange={(e) => setNewRenewalDate(e.target.value)}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono text-slate-900 dark:text-slate-100"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
                 required
               />
             </div>
@@ -319,7 +319,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 value={extendReason}
                 onChange={(e) => setExtendReason(e.target.value)}
                 placeholder="e.g. Bank transfer slip received, waiting to clear."
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
                 required
               />
             </div>
@@ -345,11 +345,11 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <button
                   type="button"
                   onClick={() => setTrialTarget(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
                   Give {trialDays} free days
                 </button>
               </div>
@@ -363,7 +363,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 max={90}
                 value={trialDays}
                 onChange={(e) => setTrialDays(Number(e.target.value))}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono text-slate-900 dark:text-slate-100"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono text-slate-900 dark:text-slate-100 outline-none"
                 required
               />
             </div>
@@ -374,7 +374,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 value={trialReason}
                 onChange={(e) => setTrialReason(e.target.value)}
                 placeholder="e.g. Giving extra free days while they add their cars."
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
                 required
               />
             </div>
@@ -426,7 +426,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
 
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {tr('Prices & plans')}
@@ -438,7 +438,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           {canEditBilling && (
             <button
               onClick={openCreatePlan}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{tr('Add plan')}</span>
@@ -450,7 +450,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           {plans.map((plan) => {
             const count = companies.filter((c) => c.tier_id === plan.tier_key).length;
             return (
-              <div key={plan.id} className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 flex flex-col justify-between space-y-4">
+              <div key={plan.id} className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 flex flex-col justify-between space-y-4">
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -468,36 +468,36 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                     </span>
                   </div>
 
-                  <div className="font-mono tabular-nums">
-                    <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  <div className="tabular-nums">
+                    <span className="kf-kpi-number text-[24px] sm:text-[26px] text-slate-900 dark:text-white">
                       {formatMoney(plan.monthly_fee_rwf)}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 ml-1">/mo</span>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                       {tr('Yearly')}: {formatMoney(plan.annual_fee_rwf)} · {plan.trial_days} {tr('free days')}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-sm font-mono tabular-nums">
-                    <div className="p-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Cars</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">{plan.max_vehicles}</span>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Staff</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">{plan.max_employees}</span>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Offices</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">{plan.max_branches}</span>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Trips/mo</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">{plan.max_monthly_bookings}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 text-sm pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div className="space-y-1.5 text-sm pt-2 border-t border-slate-100 dark:border-slate-700/75">
                     {plan.features.slice(0, 4).map((f, idx) => (
                       <div key={idx} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
                         <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -507,7 +507,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 flex items-center justify-between text-xs">
                   <span className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">{count} companies</span>
                   {canEditBilling && (
                     <button
@@ -516,7 +516,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                         setPlanFeaturesText(plan.features.join('\n'));
                         setPlanReason('');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit limits</span>
@@ -556,11 +556,11 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <button
                   type="button"
                   onClick={() => setEditingPlan(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
                   Save plan
                 </button>
               </div>
@@ -573,7 +573,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="text"
                   value={editingPlan.name}
                   onChange={(e) => setEditingPlan({ ...editingPlan, name: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
                   required
                 />
               </div>
@@ -582,7 +582,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <select
                   value={editingPlan.tier_key}
                   onChange={(e) => setEditingPlan({ ...editingPlan, tier_key: e.target.value as any })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-900 dark:text-slate-100"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-slate-900 dark:text-slate-100 outline-none"
                 >
                   <option value="trial">Trial</option>
                   <option value="starter">Starter</option>
@@ -601,7 +601,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   onChange={(e) =>
                     setEditingPlan({ ...editingPlan, monthly_fee_rwf: Number(e.target.value) })
                   }
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                   required
                 />
                 {currency === 'USD' && (
@@ -618,7 +618,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   onChange={(e) =>
                     setEditingPlan({ ...editingPlan, annual_fee_rwf: Number(e.target.value) })
                   }
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                   required
                 />
                 {currency === 'USD' && (
@@ -633,7 +633,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="number"
                   value={editingPlan.trial_days}
                   onChange={(e) => setEditingPlan({ ...editingPlan, trial_days: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                   required
                 />
               </div>
@@ -646,7 +646,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="number"
                   value={editingPlan.max_vehicles}
                   onChange={(e) => setEditingPlan({ ...editingPlan, max_vehicles: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                 />
               </div>
               <div>
@@ -655,7 +655,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="number"
                   value={editingPlan.max_employees}
                   onChange={(e) => setEditingPlan({ ...editingPlan, max_employees: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                 />
               </div>
               <div>
@@ -664,7 +664,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="number"
                   value={editingPlan.max_branches}
                   onChange={(e) => setEditingPlan({ ...editingPlan, max_branches: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                 />
               </div>
               <div>
@@ -675,7 +675,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   onChange={(e) =>
                     setEditingPlan({ ...editingPlan, max_monthly_bookings: Number(e.target.value) })
                   }
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                 />
               </div>
             </div>
@@ -686,7 +686,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 rows={3}
                 value={planFeaturesText}
                 onChange={(e) => setPlanFeaturesText(e.target.value)}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 outline-none"
               />
             </div>
 
@@ -696,6 +696,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="checkbox"
                   checked={editingPlan.is_public}
                   onChange={(e) => setEditingPlan({ ...editingPlan, is_public: e.target.checked })}
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
                 />
                 <span>Show on public page</span>
               </label>
@@ -704,6 +705,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                   type="checkbox"
                   checked={editingPlan.is_active}
                   onChange={(e) => setEditingPlan({ ...editingPlan, is_active: e.target.checked })}
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
                 />
                 <span>Open for new companies</span>
               </label>
@@ -716,7 +718,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 value={planReason}
                 onChange={(e) => setPlanReason(e.target.value)}
                 placeholder="e.g. Updated prices for new year."
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 outline-none"
                 required
               />
             </div>
@@ -732,7 +734,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
   if (mode === 'saas_payments') {
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -740,13 +742,13 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
               value={paySearch}
               onChange={(e) => setPaySearch(e.target.value)}
               placeholder="Search receipt code, MoMo code, or company..."
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg pl-9 pr-3 py-2 outline-none"
+              className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100 text-sm rounded-xl pl-9 pr-3 py-2 outline-none"
             />
           </div>
           <select
             value={payStatusFilter}
             onChange={(e) => setPayStatusFilter(e.target.value as any)}
-            className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-sm rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none"
+            className="bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-sm rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 outline-none"
           >
             <option value="all">All payments ({saasPayments.length})</option>
             {(['Successful', 'Pending', 'Failed', 'Refunded', 'Partially Refunded', 'Cancelled'] as SaasPaymentStatus[]).map(
@@ -759,10 +761,10 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           </select>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Payment code</th>
                 <th className="py-3 px-4">Company & plan</th>
                 <th className="py-3 px-4">How paid</th>
@@ -771,7 +773,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
               {filteredPayments.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="py-3 px-4 font-mono">
@@ -819,7 +821,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                               setReconcileStatus('Successful');
                               setReconcileNotes('');
                             }}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Confirm paid
                           </button>
@@ -831,7 +833,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                               setRefundAmount(p.amount_rwf - (p.refunded_amount_rwf || 0));
                               setRefundReason('');
                             }}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Refund
                           </button>
@@ -864,17 +866,17 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <button
                   type="button"
                   onClick={() => setReconcileTarget(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
                   Save result
                 </button>
               </div>
             }
           >
-            <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 font-mono text-xs tabular-nums">
+            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] font-mono text-xs tabular-nums">
               {reconcileTarget.company_name} · {formatMoney(reconcileTarget.amount_rwf)}
             </div>
             <div>
@@ -882,7 +884,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
               <select
                 value={reconcileStatus}
                 onChange={(e) => setReconcileStatus(e.target.value as SaasPaymentStatus)}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 outline-none"
               >
                 <option value="Successful">Paid (turn on company & make receipt)</option>
                 <option value="Failed">Failed</option>
@@ -896,7 +898,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 value={reconcileNotes}
                 onChange={(e) => setReconcileNotes(e.target.value)}
                 placeholder="e.g. Checked Bank of Kigali slip #449182."
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 outline-none"
                 required
               />
             </div>
@@ -922,11 +924,11 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 <button
                   type="button"
                   onClick={() => setRefundTarget(null)}
-                  className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl font-semibold bg-rose-600 hover:bg-rose-700 text-white whitespace-nowrap shrink-0 cursor-pointer">
                   Confirm refund
                 </button>
               </div>
@@ -940,7 +942,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 max={refundTarget.amount_rwf - (refundTarget.refunded_amount_rwf || 0)}
                 value={refundAmount}
                 onChange={(e) => setRefundAmount(Number(e.target.value))}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 font-mono outline-none"
                 required
               />
             </div>
@@ -951,7 +953,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
                 placeholder="e.g. Company paid twice by mistake on MoMo."
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 outline-none"
                 required
               />
             </div>
@@ -966,7 +968,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
   // -------------------------------------------------------------------------
   return (
     <div className="space-y-5">
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {tr('Money summary')}
@@ -993,7 +995,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
               ])
             )
           }
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>{tr('Download CSV')}</span>
@@ -1002,41 +1004,41 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
 
       {/* 5 Financial Buckets */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money paid (net)')}</div>
-          <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-emerald-600 dark:text-emerald-400 mt-1.5">
             {formatMoney(revenueSummary.netCollected)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Paid minus refunds')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Still waiting')}</div>
-          <div className="text-lg font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-amber-600 dark:text-amber-400 mt-1.5">
             {formatMoney(revenueSummary.outstandingTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Not paid yet')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Failed payments')}</div>
-          <div className="text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-rose-600 dark:text-rose-400 mt-1.5">
             {formatMoney(revenueSummary.failedTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Needs retry')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Sent back')}</div>
-          <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-slate-900 dark:text-white mt-1.5">
             {formatMoney(revenueSummary.refundedTotal)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{tr('Refunded to companies')}</div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Monthly total')}</div>
-          <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+          <div className="kf-kpi-number text-[22px] sm:text-[26px] text-slate-900 dark:text-white mt-1.5">
             {formatMoney(revenueSummary.activeMrr)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
@@ -1047,8 +1049,8 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
 
       {/* Breakdown by Plan & Method */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700/75 pb-3">
             {tr('Money paid by plan')}
           </h4>
           <div className="space-y-3 text-sm">
@@ -1062,7 +1064,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                       {formatMoney(amount)} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
                     <div className="h-full rounded-full accent-bg" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
@@ -1071,8 +1073,8 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700/75 pb-3">
             {tr('Money paid by method')}
           </h4>
           <div className="space-y-3 text-sm">
@@ -1086,7 +1088,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
                       {formatMoney(amount)} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
                     <div className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400" style={{ width: `${pct}%` }} />
                   </div>
                 </div>

@@ -194,17 +194,17 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   const inputClass =
-    'w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+    'w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors">
+    <div className="min-h-screen bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800">
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75">
         <button type="button" onClick={onNavigateToLanding} className="flex items-center gap-2.5 text-left">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg">
             <Car className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-lg tracking-tight text-slate-900 dark:text-white">
+          <span className="font-extrabold font-display text-lg tracking-tight text-slate-900 dark:text-white">
             Kigali<span className="accent-text">Fleet</span>
           </span>
         </button>
@@ -235,15 +235,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </div>
       </header>
 
-      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800">
+      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75">
         <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
       </div>
 
       {/* Main Center Card */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md space-y-5">
-          <div className="text-center space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <div className="text-center space-y-2">
+            <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
               {tr(authMode === 'signin' ? 'Sign in to Live Account' : 'Create Live Account')}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -256,17 +256,17 @@ export const LoginView: React.FC<LoginViewProps> = ({
           </div>
 
           {/* Segmented Auth Mode Tabs */}
-          <div className="grid grid-cols-2 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-lg">
+          <div className="grid grid-cols-2 bg-slate-200/70 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => {
                 setAuthMode('signin');
                 setErrorMessage(null);
               }}
-              className={`py-2 text-sm rounded-md transition-all ${
+              className={`py-2 text-sm rounded-lg transition-all ${
                 authMode === 'signin'
-                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-bold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
               }`}
             >
               Sign in
@@ -277,10 +277,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 setAuthMode('signup');
                 setErrorMessage(null);
               }}
-              className={`py-2 text-sm rounded-md transition-all ${
+              className={`py-2 text-sm rounded-lg transition-all ${
                 authMode === 'signup'
-                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-bold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
               }`}
             >
               Create account
@@ -294,7 +294,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleQuickRoleSelect(publicDemoUsers[0])}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
                 >
                   <span>{tr('Open Free Demo Sandbox')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           {authMode === 'signin' && (
             <form
               onSubmit={handleManualLogin}
-              className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-4"
+              className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-4"
             >
               {onLoginWithGoogle && (
                 <button
@@ -331,7 +331,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       setIsLoading(false);
                     }
                   }}
-                  className="w-full py-2.5 px-4 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                  className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors disabled:opacity-50"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -344,9 +344,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               )}
 
               <div className="relative flex items-center justify-center">
-                <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
-                <span className="bg-white dark:bg-[#111827] px-3 text-[13px] text-slate-400">or</span>
-                <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
+                <div className="border-t border-slate-200 dark:border-slate-700/75 w-full" />
+                <span className="bg-white dark:bg-[#1a2438] px-3 text-[13px] text-slate-400">or</span>
+                <div className="border-t border-slate-200 dark:border-slate-700/75 w-full" />
               </div>
 
               <div>
@@ -408,7 +408,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           {authMode === 'signup' && (
             <form
               onSubmit={handleManualSignUp}
-              className="p-6 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-4"
+              className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-4"
             >
               {onLoginWithGoogle && (
                 <button
@@ -426,7 +426,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       setIsLoading(false);
                     }
                   }}
-                  className="w-full py-2.5 px-4 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                  className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors disabled:opacity-50"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -526,10 +526,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
           )}
 
           {/* Free Demo Sandbox Explorer */}
-          <div className="p-5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 kf-card space-y-3">
+          <div className="p-5 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3">
             <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-semibold text-slate-900 dark:text-white">{tr('Explore Free Demo Sandbox')}</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 whitespace-nowrap">
+              <span className="font-bold text-slate-900 dark:text-white">{tr('Explore Free Demo Sandbox')}</span>
+              <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                 {tr('No Account Needed')}
               </span>
             </div>
@@ -545,10 +545,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     key={u.id}
                     type="button"
                     onClick={() => handleQuickRoleSelect(u)}
-                    className={`w-full px-3.5 py-2.5 rounded-lg text-left flex items-center justify-between transition-colors ${
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-left flex items-center justify-between transition-colors ${
                       isCurrent
                         ? 'accent-tint border accent-border'
-                        : 'bg-slate-50/80 dark:bg-slate-800/40 border border-transparent hover:border-slate-200 dark:hover:border-slate-700'
+                        : 'bg-slate-50/80 dark:bg-[#151e30] border border-transparent hover:border-slate-200 dark:hover:border-slate-700'
                     }`}
                   >
                     <div className="min-w-0">
@@ -566,7 +566,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </div>
       </main>
 
-      <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827]">
+      <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30]">
         © 2026 KigaliFleet · Kigali, Rwanda
       </footer>
     </div>

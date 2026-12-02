@@ -61,7 +61,9 @@ interface PublicStorefrontViewProps {
   companySettings?: CompanySettings;
   onCompleteClientBooking: (
     booking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>
-  ) => { success: boolean; booking?: Booking; error?: string };
+  ) =>
+    | Promise<{ success: boolean; booking?: Booking; error?: string }>
+    | { success: boolean; booking?: Booking; error?: string };
   onSubmitSupportTicket?: (
     ticketData: Omit<SupportTicket, 'id' | 'ticket_ref' | 'status' | 'created_at'>
   ) => SupportTicket | void;
@@ -365,8 +367,8 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleConfirmReservation = () => {
-    if (!selectedVehicle) return;
+  const handleConfirmReservation = async () => {
+    if (!selectedVehicle || isSubmittingBooking) return;
     setIsSubmittingBooking(true);
     setSubmissionError(null);
 
@@ -390,37 +392,44 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         ? `Kigali -> ${safariPark}`
         : `${pickupLocation} -> ${returnLocation}`;
 
-    const res = onCompleteClientBooking({
-      client_name: isCorporateBooking ? `${clientName} (${organization})` : clientName,
-      client_email: clientEmail,
-      client_phone: clientPhone,
-      vehicle_id: selectedVehicle.id,
-      driver_id: availableDriver ? availableDriver.id : '',
-      start_date: startDate,
-      end_date: endDate,
-      total_rwf: grandTotalRwf,
-      destination: effectiveDestination,
-      flight_number: serviceType === 'airport' ? `${flightAirline} ${flightNumber}` : undefined,
-      flight_status: serviceType === 'airport' ? 'Scheduled' : undefined,
-      status: 'Confirmed',
-      payment_status: paymentOption === 'deposit' ? 'Deposit Paid (MoMo)' : 'Fully Paid',
-      payment_method: paymentMethod,
-      notes: `${serviceType.toUpperCase()} | Extras: ${addonWifiHotspot ? 'Wi-Fi ' : ''}${
-        addonChildSeat ? 'ChildSeat ' : ''
-      }${isSafariPeak ? 'PeakSafari ' : ''}| Ref: ${refCode} | ${specialRequests}`,
-    });
+    try {
+      const res = await onCompleteClientBooking({
+        company_id: selectedVehicle.company_id || currentCompany?.id,
+        client_name: isCorporateBooking ? `${clientName} (${organization})` : clientName,
+        client_email: clientEmail,
+        client_phone: clientPhone,
+        vehicle_id: selectedVehicle.id,
+        driver_id: availableDriver?.id ? availableDriver.id : 'unassigned',
+        start_date: startDate,
+        end_date: endDate,
+        total_rwf: grandTotalRwf,
+        destination: effectiveDestination,
+        flight_number: serviceType === 'airport' ? `${flightAirline} ${flightNumber}` : undefined,
+        flight_status: serviceType === 'airport' ? 'Scheduled' : undefined,
+        status: 'Confirmed',
+        source: 'Storefront',
+        payment_status: paymentOption === 'deposit' ? 'Deposit Paid (MoMo)' : 'Fully Paid',
+        payment_method: paymentMethod,
+        notes: `${serviceType.toUpperCase()} | Extras: ${addonWifiHotspot ? 'Wi-Fi ' : ''}${
+          addonChildSeat ? 'ChildSeat ' : ''
+        }${isSafariPeak ? 'PeakSafari ' : ''}| Ref: ${refCode} | ${specialRequests}`.slice(0, 490),
+      });
 
-    setTimeout(() => {
-      setIsSubmittingBooking(false);
       if (res.success && res.booking) {
         setConfirmedBooking(res.booking);
         setBookingReferenceId(refCode);
         setCurrentView('confirmation');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
-        setSubmissionError(res.error || 'Could not finish booking. Please try again.');
+        setSubmissionError(res.error || 'Could not finish booking. Please pick different dates and try again.');
       }
-    }, 600);
+    } catch (err) {
+      setSubmissionError(
+        err instanceof Error ? err.message : 'Could not finish booking. Please try again.'
+      );
+    } finally {
+      setIsSubmittingBooking(false);
+    }
   };
 
   const lookupBookingByRefAndPhone = (refInput: string, phoneInput: string) => {
@@ -507,22 +516,22 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   };
 
   const inputClass =
-    'w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+    'w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
   const cardClass =
-    'bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card';
+    'bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card';
   const subBoxClass =
-    'bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-xl';
+    'bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/75 rounded-xl';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
-      {/* Top Dark Trust & Locale Utility Bar */}
-      <div className="bg-slate-900 dark:bg-[#070a11] text-slate-200 border-b border-slate-800 px-4 sm:px-6 py-2 text-[13px] w-full print:hidden">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f6f9fb] dark:bg-[#111927] text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
+      {/* Top Trust & Locale Utility Bar */}
+      <div className="bg-emerald-50/90 dark:bg-[#151e30] text-slate-700 dark:text-slate-200 border-b border-emerald-200/70 dark:border-slate-700/75 px-4 sm:px-6 py-2 text-[13px] w-full print:hidden">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 w-full">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
             <span className="inline-flex items-center gap-1.5 truncate">
-              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Phone className="w-3.5 h-3.5 accent-text shrink-0" />
               <span>{tr('Call 24/7:')}</span>
-              <strong className="font-mono font-semibold text-white">{companyPhone}</strong>
+              <strong className="font-mono font-semibold text-slate-900 dark:text-white">{companyPhone}</strong>
             </span>
             <a
               href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
@@ -530,12 +539,12 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               )}`}
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 text-slate-200 hover:underline truncate"
+              className="hidden sm:inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:underline truncate"
             >
               <span>WhatsApp:</span>
-              <strong className="font-mono font-semibold text-white">{whatsappDisplay}</strong>
+              <strong className="font-mono font-semibold text-slate-900 dark:text-white">{whatsappDisplay}</strong>
             </a>
-            <span className="hidden lg:inline-flex items-center gap-1 text-slate-400 truncate">
+            <span className="hidden lg:inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>{tr('Kigali Airport & Remera Office')}</span>
             </span>
@@ -546,17 +555,17 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
       </div>
 
       {/* Main Navigation Header (Pinned at top while scrolling) */}
-      <header className="bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
+      <header className="bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           <button
             type="button"
             onClick={() => navigateStorefrontView('home')}
             className="flex items-center gap-2.5 text-left text-slate-900 dark:text-white min-w-0 shrink"
           >
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg shrink-0">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center accent-bg shrink-0">
               <Car className="w-4 h-4" />
             </div>
-            <span className="text-base font-semibold tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
+            <span className="text-base font-extrabold font-display tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
               {companyDisplayName}
             </span>
           </button>
@@ -677,7 +686,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* Sticky Quick Navigation Strip for Phone & Small Tablet */}
         <nav
           aria-label="Quick storefront navigation"
-          className="lg:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-800 mt-2.5 pt-1.5"
+          className="lg:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-700/75 mt-2.5 pt-1.5"
         >
           {[
             { id: 'home' as StorefrontViewMode, label: tr('Home') },
@@ -705,7 +714,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         </nav>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-col gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 pb-2">
+          <div className="lg:hidden mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/75 flex flex-col gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 pb-2">
             {[
               { label: 'Home', action: () => setCurrentView('home'), active: currentView === 'home' },
               {
@@ -756,9 +765,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* VIEW 1: HOMEPAGE */}
         {currentView === 'home' && (
           <div className="space-y-10 pb-16">
-            <section className="bg-white dark:bg-[#111827] border-b border-slate-200/80 dark:border-slate-800 py-7 sm:py-10 px-4 sm:px-6">
+            <section className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 py-8 sm:py-12 px-4 sm:px-6">
               <div className="max-w-5xl mx-auto text-center space-y-4">
-                <div className="inline-flex items-center gap-2 text-sm font-semibold accent-text">
+                <div className="inline-flex items-center gap-2 text-sm font-bold accent-text">
                   <span>
                     {t({
                       EN: 'Licensed Rwanda Car Rental',
@@ -770,7 +779,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <span>{tr('Airport Pickup')}</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white leading-tight max-w-3xl mx-auto">
+                <h1 className="kf-page-title text-3xl sm:text-5xl text-slate-900 dark:text-white max-w-3xl mx-auto">
                   {t({
                     EN: 'Rent the Right Car in Rwanda.',
                     RW: 'Kodesha Imodoka Ikubereye mu Rwanda.',
@@ -778,7 +787,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   })}
                 </h1>
 
-                <p className="text-base text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                <p className="text-base text-slate-500 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
                   {heroTagline}
                 </p>
 
@@ -800,7 +809,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setCurrentView('vehicles')}
-                    className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {tr('Cars & Prices')} ({visibleVehicles.length})
                   </button>
@@ -843,7 +852,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   ].map((item) => (
                     <div
                       key={item.step}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/70 dark:border-slate-800 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200"
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/75 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200"
                     >
                       <span className="font-mono font-semibold accent-text shrink-0">{item.step}</span>
                       <span className="font-medium truncate">{item.label}</span>
@@ -851,7 +860,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   ))}
                 </div>
 
-                <div className="pt-3 flex flex-wrap items-center justify-center gap-5 sm:gap-8 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 max-w-4xl mx-auto">
+                <div className="pt-3 flex flex-wrap items-center justify-center gap-5 sm:gap-8 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/75 max-w-4xl mx-auto">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{tr('Zero Double Bookings')}</span>
@@ -911,7 +920,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         onClick={() => setServiceType(tab.id)}
                         className={`p-2.5 rounded-md text-sm flex items-center justify-center gap-2 transition-all ${
                           active
-                            ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                            ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -1143,7 +1152,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
                     <span>
                       {formatHumanDateRange(startDate, endDate, { includeYear: true })} (
@@ -1180,7 +1189,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       FR: 'Explorez voitures et photos réelles avant de réserver',
                     })}
                   </span>
-                  <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                  <h2 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">
                     {t({
                       EN: 'Browse Available Fleet & Cabin Photos',
                       RW: 'Imodoka Ziboneka n’Amafoto y’Imbere',
@@ -1225,7 +1234,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
                         active
                           ? 'accent-bg border-transparent'
-                          : 'bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          : 'bg-white dark:bg-[#151e30] border-slate-200 dark:border-slate-700/75 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
                       {tab.label} ({count})
@@ -1261,12 +1270,12 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                             accentColor={activeThemeColor}
                             onImageClick={() => setQuickDetailVehicle(vehicle)}
                             topLeftSlot={
-                              <span className="text-[12px] font-mono font-semibold text-white bg-slate-900/80 px-2 py-0.5 rounded-md">
+                              <span className="text-[12px] font-mono font-semibold text-white bg-slate-800/85 px-2 py-0.5 rounded-md">
                                 {vehicle.plate_number}
                               </span>
                             }
                             topRightSlot={
-                              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2 py-0.5 rounded-md bg-slate-900/80 text-white">
+                              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2 py-0.5 rounded-md bg-slate-800/85 text-white">
                                 <span
                                   className={`w-2 h-2 rounded-full ${
                                     isAvailable ? 'bg-emerald-400' : 'bg-rose-400'
@@ -1276,7 +1285,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               </span>
                             }
                             bottomLeftSlot={
-                              <span className="text-[12px] text-slate-100 font-normal bg-slate-950/60 px-2 py-0.5 rounded">
+                              <span className="text-[12px] text-slate-100 font-normal bg-slate-800/75 px-2 py-0.5 rounded">
                                 {vehicle.category} · {vehicle.year || 2023}
                               </span>
                             }
@@ -1320,7 +1329,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="px-4 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div className="px-4 py-3.5 border-t border-slate-100 dark:border-slate-700/75 flex items-center justify-between gap-2">
                         <div>
                           <span className="text-[13px] text-slate-500 dark:text-slate-400 block">
                             {tr('Per day:')}
@@ -1334,7 +1343,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setQuickDetailVehicle(vehicle)}
-                            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
                             {tr('Photos & Info')}
                           </button>
@@ -1362,7 +1371,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
               <div>
                 <span className="text-sm font-semibold accent-text">Ways to Travel</span>
-                <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">What We Offer</h2>
+                <h2 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">What We Offer</h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1403,7 +1412,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             {/* Why Book Here + Testimonials + 4 Steps + Quick Check Booking */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
               <div className={`${cardClass} overflow-hidden`}>
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-700/75 grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1436,7 +1445,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </div>
 
                 {/* 3 Traveler Quotes */}
-                <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-700/75">
                   {[
                     {
                       name: 'Dr. Arthur Mugabo',
@@ -1470,7 +1479,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </div>
 
                 {/* 4 Numbered Steps */}
-                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 dark:border-slate-700/75">
                   {[
                     { n: '1', title: 'Pick trip type', text: 'Self-drive, driver, airport pickup, or safari.' },
                     { n: '2', title: 'Pick a car', text: 'Check photos, seats, and open dates.' },
@@ -1500,7 +1509,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     );
                     setCurrentView('track');
                   }}
-                  className="p-5 bg-slate-50/80 dark:bg-[#0f172a] flex flex-col sm:flex-row sm:items-end gap-3"
+                  className="p-5 bg-slate-50/80 dark:bg-[#151e30] flex flex-col sm:flex-row sm:items-end gap-3"
                 >
                   <div className="flex-1">
                     <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -1539,7 +1548,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             {/* Quick Questions */}
             <section className="max-w-4xl mx-auto px-4 space-y-4">
               <div className="flex items-center justify-between pb-1">
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Common Questions</h2>
+                <h2 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">Common Questions</h2>
                 <button
                   type="button"
                   onClick={() => setCurrentView('faq')}
@@ -1622,7 +1631,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSearchEditOpen(!isSearchEditOpen)}
-                className="px-3.5 py-2 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center gap-2 self-start md:self-auto"
+                className="px-3.5 py-2 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center gap-2 self-start md:self-auto"
               >
                 <SlidersHorizontal className="w-4 h-4 accent-text" />
                 <span>{isSearchEditOpen ? 'Close Edit' : 'Change Dates or Place'}</span>
@@ -1677,7 +1686,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     />
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/75">
                   <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">
                     Total Days: <strong className="text-slate-900 dark:text-white">{days} Days</strong>
                   </span>
@@ -1708,7 +1717,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   type="button"
                   onClick={() => setCatalogViewMode('list')}
                   className={`p-1.5 rounded-md text-sm ${
-                    catalogViewMode === 'list' ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                    catalogViewMode === 'list' ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
                   }`}
                   aria-label="List view"
                 >
@@ -1718,7 +1727,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   type="button"
                   onClick={() => setCatalogViewMode('grid')}
                   className={`p-1.5 rounded-md text-sm ${
-                    catalogViewMode === 'grid' ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                    catalogViewMode === 'grid' ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
                   }`}
                   aria-label="Grid view"
                 >
@@ -1731,11 +1740,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <div className={`${cardClass} flex flex-col lg:flex-row items-stretch overflow-hidden`}>
               {/* Filter Sidebar */}
               <aside
-                className={`w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-5 ${
+                className={`w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-700/75 p-4 sm:p-5 space-y-5 ${
                   mobileFiltersOpen ? 'block' : 'hidden lg:block'
                 }`}
               >
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-2.5">
                   <span className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Filter className="w-4 h-4 accent-text" />
                     <span>{tr('Filters')}</span>
@@ -1758,7 +1767,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     className={`px-2.5 py-1 rounded-md text-[13px] font-semibold border ${
                       filterAutomaticOnly
                         ? 'accent-bg border-transparent'
-                        : 'bg-slate-50 dark:bg-[#0f172a] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        : 'bg-slate-50 dark:bg-[#151e30] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
                     {filterAutomaticOnly ? 'On' : 'Off'}
@@ -1817,7 +1826,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         onClick={() => setFilterMinPassengers(opt.value)}
                         className={`py-1.5 text-center font-mono rounded-md transition-all ${
                           filterMinPassengers === opt.value
-                            ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                            ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
@@ -1859,7 +1868,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         onClick={() => setFilterFuel(fuel)}
                         className={`py-1.5 rounded-md transition-all ${
                           filterFuel === fuel
-                            ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                            ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
@@ -1872,7 +1881,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
               {/* Results Column */}
               <div className="flex-1 min-w-0 flex flex-col">
-                <div className="px-4 sm:px-5 py-3 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#0f172a]">
+                <div className="px-4 sm:px-5 py-3 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#151e30]">
                   <div className="text-sm text-slate-500 dark:text-slate-400">
                     Showing <strong className="font-semibold text-slate-900 dark:text-white">{filteredVehicles.length}</strong> of{' '}
                     {visibleVehicles.length} cars · Prices for{' '}
@@ -1893,7 +1902,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           RW: 'Shaka imodoka cyangwa pulaki...',
                           FR: 'Rechercher voiture, plaque...',
                         })}
-                        className="w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-7 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500"
+                        className="w-full bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-7 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-slate-400 dark:focus:border-slate-500"
                       />
                       {vehicleSearchQuery && (
                         <button
@@ -1912,7 +1921,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         type="button"
                         onClick={() => setCatalogViewMode('list')}
                         className={`px-3 py-1 rounded-md text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          catalogViewMode === 'list' ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                          catalogViewMode === 'list' ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         <List className="w-4 h-4" />
@@ -1922,7 +1931,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         type="button"
                         onClick={() => setCatalogViewMode('grid')}
                         className={`px-3 py-1 rounded-md text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          catalogViewMode === 'grid' ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                          catalogViewMode === 'grid' ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         <LayoutGrid className="w-4 h-4" />
@@ -1933,7 +1942,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
-                      className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 outline-none"
+                      className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 outline-none"
                     >
                       <option value="price-asc">Lowest Price First</option>
                       <option value="price-desc">Highest Price First</option>
@@ -2007,7 +2016,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               </p>
                             </div>
 
-                            <div className="md:w-48 shrink-0 flex flex-row md:flex-col items-center md:items-end justify-between gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
+                            <div className="md:w-48 shrink-0 flex flex-row md:flex-col items-center md:items-end justify-between gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-700/75">
                               <div className="md:text-right">
                                 <div className="font-mono font-semibold text-xl text-slate-900 dark:text-white tabular-nums">
                                   {formatMoney(tripTotalRwf)}
@@ -2053,7 +2062,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         return (
                           <div
                             key={vehicle.id}
-                            className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-[#0f172a] overflow-hidden flex flex-col justify-between kf-card"
+                            className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl bg-white dark:bg-[#151e30] overflow-hidden flex flex-col justify-between kf-card"
                           >
                             <div>
                               <div className="p-2 pb-0">
@@ -2066,12 +2075,12 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                   accentColor={activeThemeColor}
                                   onImageClick={() => setQuickDetailVehicle(vehicle)}
                                   topLeftSlot={
-                                    <span className="text-[12px] font-mono font-semibold bg-slate-900/80 px-2 py-0.5 rounded-md text-white">
+                                    <span className="text-[12px] font-mono font-semibold bg-slate-800/85 px-2 py-0.5 rounded-md text-white">
                                       {vehicle.plate_number}
                                     </span>
                                   }
                                   topRightSlot={
-                                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2 py-0.5 rounded-md bg-slate-900/80 text-white">
+                                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2 py-0.5 rounded-md bg-slate-800/85 text-white">
                                       <span
                                         className={`w-2 h-2 rounded-full ${
                                           isAvailable ? 'bg-emerald-400' : 'bg-rose-400'
@@ -2094,7 +2103,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                   {getVehicleCustomerSummary(vehicle)}
                                 </p>
 
-                                <div className="grid grid-cols-2 gap-2 text-[13px] text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
+                                <div className="grid grid-cols-2 gap-2 text-[13px] text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-700/75">
                                   <div className="flex items-center gap-1.5">
                                     <Users className="w-3.5 h-3.5 accent-text shrink-0" />
                                     <span>
@@ -2119,7 +2128,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                            <div className="p-4 border-t border-slate-100 dark:border-slate-700/75 space-y-3">
                               <div className="flex items-baseline justify-between">
                                 <div>
                                   <span className="text-[13px] text-slate-500 dark:text-slate-400 block">
@@ -2143,7 +2152,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setQuickDetailVehicle(vehicle)}
-                                  className="w-2/5 py-2 rounded-lg text-[13px] font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                                  className="w-2/5 py-2 rounded-lg text-[13px] font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                                 >
                                   {tr('Photos & Info')}
                                 </button>
@@ -2223,7 +2232,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setQuickDetailVehicle(null)}
-                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       {tr('Close')}
                     </button>
@@ -2354,7 +2363,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-6">
                 <div className={`${cardClass} p-5 sm:p-6 space-y-5`}>
-                  <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700/75 pb-3">
                     <span className="font-mono font-semibold accent-text">{selectedVehicle.plate_number}</span>
                     <span>
                       {selectedVehicle.category} · {selectedVehicle.year || 2023}
@@ -2369,7 +2378,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   />
 
                   <div className="space-y-1.5">
-                    <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">
+                    <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">
                       {selectedVehicle.model_name}
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -2423,7 +2432,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700/75">
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                       {tr('What This Car Has')}
                     </h4>
@@ -2452,11 +2461,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
               <div>
                 <div className={`${cardClass} p-5 space-y-4 sticky top-20`}>
-                  <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="border-b border-slate-100 dark:border-slate-700/75 pb-3">
                     <span className="text-[13px] text-slate-500 dark:text-slate-400 block">
                       {tr('Price per day')}
                     </span>
-                    <span className="text-2xl font-semibold text-slate-900 dark:text-white font-mono tabular-nums">
+                    <span className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white font-mono tabular-nums">
                       {formatMoney(selectedVehicle.daily_rate_rwf)}
                     </span>
                   </div>
@@ -2476,7 +2485,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       <span>+ 18% {tr('VAT tax:')}</span>
                       <span>+{formatMoney(vatRwf)}</span>
                     </div>
-                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex justify-between font-semibold text-base">
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/75 flex justify-between font-semibold text-base">
                       <span>{tr('Total:')}</span>
                       <span className="accent-text">{formatMoney(grandTotalRwf)}</span>
                     </div>
@@ -2498,7 +2507,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         {/* VIEW 4: 5-STEP BOOKING */}
         {currentView === 'book' && selectedVehicle && (
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-700/75 pb-4">
               <div className="flex items-center gap-3.5">
                 <img
                   src={getVehicleImageUrl(selectedVehicle)}
@@ -2518,7 +2527,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <ArrowLeft className="w-4 h-4" />
                     <span>Pick another car</span>
                   </button>
-                  <h1 className="text-xl font-semibold text-slate-900 dark:text-white">
+                  <h1 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">
                     Book {selectedVehicle.model_name}
                   </h1>
                 </div>
@@ -2560,7 +2569,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       onClick={() => setServiceType(st)}
                       className={`py-2 rounded-md text-sm transition-all ${
                         serviceType === st
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs'
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -2608,7 +2617,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-end">
                   <button
                     type="button"
                     onClick={() => setBookingStep(2)}
@@ -2627,7 +2636,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </h2>
 
                 <div className="space-y-2.5 text-sm">
-                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 cursor-pointer">
+                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 cursor-pointer">
                     <div className="flex items-start gap-3">
                       <input
                         type="checkbox"
@@ -2645,7 +2654,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <span className="font-mono font-semibold tabular-nums">+{formatMoney(15000)}/day</span>
                   </label>
 
-                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 cursor-pointer">
+                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 cursor-pointer">
                     <div className="flex items-start gap-3">
                       <input
                         type="checkbox"
@@ -2663,7 +2672,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <span className="font-mono font-semibold tabular-nums">+{formatMoney(7500)}/day</span>
                   </label>
 
-                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 cursor-pointer">
+                  <label className="flex items-start justify-between p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 cursor-pointer">
                     <div className="flex items-start gap-3">
                       <input
                         type="checkbox"
@@ -2680,7 +2689,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </label>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-between">
                   <button
                     type="button"
                     onClick={() => setBookingStep(1)}
@@ -2710,7 +2719,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       type="button"
                       onClick={() => setIsCorporateBooking(false)}
                       className={`px-3 py-1 rounded-md text-sm transition-all ${
-                        !isCorporateBooking ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                        !isCorporateBooking ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       Personal
@@ -2719,7 +2728,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       type="button"
                       onClick={() => setIsCorporateBooking(true)}
                       className={`px-3 py-1 rounded-md text-sm transition-all ${
-                        isCorporateBooking ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white font-semibold shadow-xs' : 'text-slate-500 dark:text-slate-400'
+                        isCorporateBooking ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       Company / NGO
@@ -2816,7 +2825,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   />
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-between">
                   <button
                     type="button"
                     onClick={() => setBookingStep(2)}
@@ -2882,7 +2891,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </span>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-between">
                   <button
                     type="button"
                     onClick={() => setBookingStep(3)}
@@ -2957,7 +2966,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     className={`p-4 rounded-xl border cursor-pointer transition-colors ${
                       paymentOption === 'deposit'
                         ? 'accent-tint accent-border'
-                        : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800'
+                        : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-700/75'
                     }`}
                   >
                     <input
@@ -2980,7 +2989,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     className={`p-4 rounded-xl border cursor-pointer transition-colors ${
                       paymentOption === 'full'
                         ? 'accent-tint accent-border'
-                        : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800'
+                        : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-700/75'
                     }`}
                   >
                     <input
@@ -3046,7 +3055,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between">
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-between">
                   <button
                     type="button"
                     onClick={() => setBookingStep(4)}
@@ -3079,7 +3088,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
             <div className="p-6 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 text-center space-y-2.5">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
-              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Your Car Is Booked!</h1>
+              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Your Car Is Booked!</h1>
               <div className="font-mono text-sm font-semibold accent-text">
                 Booking code: #{bookingReferenceId || confirmedBooking.id}
               </div>
@@ -3120,7 +3129,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentView('voucher')}
-                className="w-full sm:w-1/2 py-2.5 rounded-lg bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="w-full sm:w-1/2 py-2.5 rounded-lg bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Booking Pass</span>
@@ -3166,7 +3175,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <div className="p-6 sm:p-8 rounded-xl bg-white text-slate-900 border border-slate-200 kf-card space-y-5">
               <div className="flex items-start justify-between border-b border-slate-200 pb-4">
                 <div>
-                  <h1 className="text-xl font-semibold text-slate-900">{companyDisplayName}</h1>
+                  <h1 className="kf-page-title text-2xl sm:text-3xl text-slate-900">{companyDisplayName}</h1>
                   <div className="text-sm text-slate-500 mt-0.5">Licensed Car Rental · Safety Checked</div>
                   <div className="text-sm text-slate-500">Kigali Airport & Remera Office, Rwanda</div>
                 </div>
@@ -3233,7 +3242,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
             <div className={`${cardClass} p-6 space-y-5`}>
               <div>
-                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white flex items-center gap-2">
                   <Search className="w-5 h-5 accent-text" />
                   <span>Check Your Booking</span>
                 </h1>
@@ -3296,7 +3305,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-sm bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  <div className="grid grid-cols-2 gap-3 text-sm bg-white dark:bg-[#1a2438] p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75">
                     <div>
                       <span className="text-slate-500 dark:text-slate-400 block text-[13px]">Dates:</span>
                       <span className="font-semibold">
@@ -3330,7 +3339,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                         setConfirmedBooking(trackedBooking);
                         setCurrentView('voucher');
                       }}
-                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-100 font-semibold text-sm border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
+                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 font-semibold text-sm border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
                     >
                       <Printer className="w-4 h-4" />
                       <span>Open Booking Pass</span>
@@ -3347,7 +3356,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
             <div className={`${cardClass} p-6 space-y-5 text-sm`}>
               <div>
-                <h1 className="text-2xl font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white flex items-center gap-2">
                   <Building className="w-5 h-5 accent-text" />
                   <span>Ask for a Group Price</span>
                 </h1>
@@ -3539,7 +3548,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
               <div className={`md:col-span-2 ${cardClass} p-6 space-y-5 text-sm`}>
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                  <h2 className="kf-page-title text-2xl sm:text-3xl text-slate-900 dark:text-white">
                     Send Us a Help Message
                   </h2>
                   <p className="text-slate-500 dark:text-slate-400 mt-1">
@@ -3559,7 +3568,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setTicketSubmittedId(null)}
-                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 font-semibold text-sm border border-slate-200 dark:border-slate-700"
+                      className="px-4 py-2 rounded-lg bg-white dark:bg-[#151e30] text-slate-800 dark:text-slate-100 font-semibold text-sm border border-slate-200 dark:border-slate-700"
                     >
                       Send Another Message
                     </button>
@@ -3681,7 +3690,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             </button>
 
             <div className={`${cardClass} p-6 sm:p-8 space-y-5`}>
-              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Simple Rental Rules</h1>
+              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Simple Rental Rules</h1>
 
               <div className="space-y-4 text-slate-600 dark:text-slate-300">
                 <div>
@@ -3730,7 +3739,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             </button>
 
             <div className={`${cardClass} p-6 sm:p-8 space-y-5`}>
-              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Cancel & Refund Rules</h1>
+              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Cancel & Refund Rules</h1>
 
               <div className={`${subBoxClass} p-4 space-y-2.5 font-mono`}>
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
@@ -3749,7 +3758,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
               <form
                 onSubmit={handleSubmitCancellation}
-                className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800"
+                className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-700/75"
               >
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">Ask to Cancel a Booking</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3815,7 +3824,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back Home</span>
               </button>
-              <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Common Questions</h1>
+              <h1 className="kf-page-title text-[26px] sm:text-[32px] text-slate-900 dark:text-white">Common Questions</h1>
 
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -3888,7 +3897,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         )}
       </main>
 
-      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] py-10 px-4 sm:px-6 text-sm print:hidden">
+      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] py-10 px-4 sm:px-6 text-sm print:hidden">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
@@ -4018,7 +4027,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto pt-6 mt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 dark:text-slate-400">
+        <div className="max-w-7xl mx-auto pt-6 mt-6 border-t border-slate-100 dark:border-slate-700/75 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 dark:text-slate-400">
           <span>© 2026 {companyDisplayName}. All rights reserved.</span>
           <button
             type="button"

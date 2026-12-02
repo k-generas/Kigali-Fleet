@@ -1,14 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
+  Check,
+  Copy,
   Database,
+  ExternalLink,
   Lock,
   Plus,
   RefreshCw,
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   UserPlus,
+  Webhook,
 } from 'lucide-react';
 import { ModalShell } from '../ModalShell';
 import {
@@ -19,6 +25,7 @@ import {
   PlatformIntegration,
   PlatformSettings,
   SecurityIncident,
+  ServerIntegrationEnvStatus,
   SuperAdminSubRole,
   SystemErrorLog,
 } from '../../types';
@@ -27,6 +34,17 @@ import { canModifyPlatformAdmin, isSuperAdminEmail } from '../../utils/auth';
 import { useI18n } from '../../utils/i18n';
 import { ReasonActionModal, getStatusDotColor, getStatusStyles } from './SuperAdminShared';
 import { formatHumanDate, formatHumanDateTime } from '../../utils/dates';
+import { INTEGRATION_SPEC_REGISTRY } from '../../utils/integrationSpecs';
+
+export interface IntegrationTestResult {
+  ok?: boolean;
+  status: PlatformIntegration['status'];
+  latencyMs: number;
+  message?: string;
+  missingEnvVars?: string[];
+  endpointTested?: string;
+  httpStatus?: number;
+}
 
 interface SuperAdminPlatformGovernanceProps {
   mode: 'integrations' | 'health' | 'security' | 'audit' | 'content' | 'settings' | 'admins';
@@ -43,7 +61,21 @@ interface SuperAdminPlatformGovernanceProps {
   isFirebaseConnected: boolean;
   currentTheme: ColorTheme;
   onToggleIntegration: (integrationId: string, reason: string) => void;
-  onTestIntegration: (integrationId: string) => Promise<{ status: PlatformIntegration['status']; latencyMs: number }>;
+  onUpdateIntegrationConfig?: (
+    integrationId: string,
+    updates: {
+      environment?: 'sandbox' | 'production';
+      config?: Record<string, string | number | boolean>;
+      endpoint_label?: string;
+    },
+    reason: string
+  ) => void;
+  onFetchServerEnvStatus?: () => Promise<{
+    integrations: ServerIntegrationEnvStatus[];
+    recentWebhooks: { provider: string; receivedAt: string; summary: string }[];
+    error?: string;
+  }>;
+  onTestIntegration: (integrationId: string) => Promise<IntegrationTestResult>;
   onRetryJob: (jobId: string) => void;
   onResolveSystemError: (errorId: string) => void;
   onResolveSecurityIncident: (incidentId: string, status: SecurityIncident['status'], notes: string) => void;
@@ -84,6 +116,8 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
   isFirebaseConnected,
   currentTheme,
   onToggleIntegration,
+  onUpdateIntegrationConfig,
+  onFetchServerEnvStatus,
   onTestIntegration,
   onRetryJob,
   onResolveSystemError,
@@ -95,6 +129,20 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
 }) => {
   const { tr } = useI18n();
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, IntegrationTestResult>>({});
+  const [serverEnvMap, setServerEnvMap] = useState<Record<string, ServerIntegrationEnvStatus>>({});
+  const [recentWebhooks, setRecentWebhooks] = useState<{ provider: string; receivedAt: string; summary: string }[]>([]);
+  const [serverStatusLoading, setServerStatusLoading] = useState(false);
+  const [serverStatusNotice, setServerStatusNotice] = useState<string | null>(null);
+  const [integrationFilter, setIntegrationFilter] = useState<string>('All');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [configuringIntegration, setConfiguringIntegration] = useState<PlatformIntegration | null>(null);
+  const [configDraftEnv, setConfigDraftEnv] = useState<'sandbox' | 'production'>('sandbox');
+  const [configDraftValues, setConfigDraftValues] = useState<Record<string, string | number | boolean>>({});
+  const [configReason, setConfigReason] = useState('');
+  const [docsIntegration, setDocsIntegration] = useState<PlatformIntegration | null>(null);
+
   const [auditSearch, setAuditSearch] = useState('');
   const [auditEntityFilter, setAuditEntityFilter] = useState('all');
 
@@ -118,6 +166,30 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
     execute: (reason: string) => void;
   } | null>(null);
 
+  const loadServerEnvStatus = async () => {
+    if (!onFetchServerEnvStatus) return;
+    setServerStatusLoading(true);
+    const res = await onFetchServerEnvStatus();
+    if (res.integrations.length > 0) {
+      const nextMap: Record<string, ServerIntegrationEnvStatus> = {};
+      res.integrations.forEach((entry) => {
+        nextMap[entry.id] = entry;
+      });
+      setServerEnvMap(nextMap);
+      setServerStatusNotice(null);
+    } else if (res.error) {
+      setServerStatusNotice(res.error);
+    }
+    setRecentWebhooks(res.recentWebhooks || []);
+    setServerStatusLoading(false);
+  };
+
+  useEffect(() => {
+    if (mode === 'integrations' && onFetchServerEnvStatus) {
+      void loadServerEnvStatus();
+    }
+  }, [mode]);
+
   const filteredAudits = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
     return auditLogs.filter((log) => {
@@ -133,89 +205,555 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
     });
   }, [auditLogs, auditSearch, auditEntityFilter]);
 
-  // MODULE 13: CONNECTED TOOLS
+  // MODULE 13: CONNECTED TOOLS & API CONTROL CENTER
   if (mode === 'integrations') {
+    const categories = ['All', 'Payments', 'Messaging', 'Compliance', 'Aviation', 'Database'];
+    const filteredIntegrations =
+      integrationFilter === 'All'
+        ? integrations
+        : integrations.filter((item) => item.category === integrationFilter);
+
+    const openConfigModal = (item: PlatformIntegration) => {
+      const spec = INTEGRATION_SPEC_REGISTRY[item.id];
+      setConfiguringIntegration(item);
+      setConfigDraftEnv(item.environment || 'sandbox');
+      setConfigDraftValues({ ...(spec?.defaultConfig || {}), ...(item.config || {}) });
+      setConfigReason('');
+    };
+
+    const handleCopyEnvKeys = async (item: PlatformIntegration, vars: string[]) => {
+      if (vars.length === 0 || typeof navigator === 'undefined' || !navigator.clipboard) return;
+      try {
+        await navigator.clipboard.writeText(vars.map((k) => `${k}=`).join('\n'));
+        setCopiedId(item.id);
+        setTimeout(() => setCopiedId(null), 1600);
+      } catch {
+        // ignore clipboard permission issues
+      }
+    };
+
     return (
-      <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            {tr('Connected tools')}
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {tr('Secret keys stay hidden. Test any tool below or turn it on or off with a saved reason.')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {integrations.map((item) => (
-            <div
-              key={item.id}
-              className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 space-y-3 text-sm"
+      <div className="space-y-5">
+        {/* Control Header & Category Filter */}
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {tr('API Control Center')}
+              </h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                {tr('Turn provider APIs on or off, switch Sandbox vs Production, verify server .env keys, and run live probes.')}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={serverStatusLoading}
+              onClick={() => void loadServerEnvStatus()}
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{item.name}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {item.category} · {item.provider}
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
-                  <span className={`w-2 h-2 rounded-full ${getStatusDotColor(item.status)}`} />
-                  <span>{item.status}</span>
-                </span>
-              </div>
+              <RefreshCw className={`w-3.5 h-3.5 ${serverStatusLoading ? 'animate-spin' : ''}`} />
+              <span>{serverStatusLoading ? tr('Checking server...') : tr('Refresh server status')}</span>
+            </button>
+          </div>
 
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 font-mono text-xs space-y-1 text-slate-700 dark:text-slate-300">
-                <div>Address: {item.endpoint_label}</div>
-                <div>Key: {item.masked_key}</div>
-                <div>
-                  Speed: {item.latency_ms ? `${item.latency_ms}ms` : 'N/A'} · Checked:{' '}
-                  {formatHumanDateTime(item.last_checked_at)}
-                </div>
-              </div>
-
-              {item.recent_errors.length > 0 && (
-                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-xs text-amber-800 dark:text-amber-400">
-                  Last problem: {item.recent_errors[0]}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-700/75">
+            <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto max-w-full">
+              {categories.map((cat) => (
                 <button
-                  disabled={testingId === item.id}
-                  onClick={async () => {
-                    setTestingId(item.id);
-                    await onTestIntegration(item.id);
-                    setTestingId(null);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${testingId === item.id ? 'animate-spin' : ''}`} />
-                  <span>{testingId === item.id ? tr('Checking...') : tr('Test now')}</span>
-                </button>
-
-                <button
-                  onClick={() =>
-                    setPendingAction({
-                      title: `${item.is_enabled ? tr('Turn off') : tr('Turn on')} ${item.name}`,
-                      description: `${tr('Service')}: ${item.provider}`,
-                      confirmLabel: item.is_enabled ? tr('Turn off') : tr('Turn on'),
-                      danger: item.is_enabled,
-                      execute: (reason) => onToggleIntegration(item.id, reason),
-                    })
-                  }
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                    item.is_enabled
-                      ? 'border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
-                      : 'border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
+                  key={cat}
+                  type="button"
+                  onClick={() => setIntegrationFilter(cat)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    integrationFilter === cat
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  {item.is_enabled ? tr('Turn off') : tr('Turn on')}
+                  {tr(cat)}
                 </button>
+              ))}
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {integrations.filter((i) => i.is_enabled).length} of {integrations.length} active
+            </div>
+          </div>
+
+          {serverStatusNotice && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-600 dark:text-slate-300">
+              {serverStatusNotice}
+            </div>
+          )}
+        </div>
+
+        {/* Provider Cards */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {filteredIntegrations.map((item) => {
+            const spec = INTEGRATION_SPEC_REGISTRY[item.id];
+            const envStatus = serverEnvMap[item.id];
+            const envVars = item.required_env_vars?.length
+              ? item.required_env_vars
+              : spec?.requiredEnvVars || [];
+            const docsUrl = item.docs_url || spec?.docsUrl;
+            const webhookPath = item.webhook_path || spec?.webhookPath;
+            const envMode = item.environment || 'sandbox';
+            const lastTest = testResults[item.id];
+
+            return (
+              <div
+                key={item.id}
+                className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4 text-sm flex flex-col justify-between"
+              >
+                <div className="space-y-3.5">
+                  {/* Card Header (No Pill Clutter) */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {item.name}
+                      </h4>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span>{item.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{item.provider}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono font-medium text-slate-700 dark:text-slate-300">
+                          {envMode === 'production' ? 'Production' : 'Sandbox'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-xs font-medium text-slate-700 dark:text-slate-200">
+                      <span className={`w-2 h-2 rounded-full ${getStatusDotColor(item.status)}`} />
+                      <span>{item.is_enabled ? item.status : 'Disabled'}</span>
+                    </span>
+                  </div>
+
+                  {/* Endpoint & Telemetry Line (Whitespace + Hairline Dividers, No Nested Card) */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400 shrink-0">Endpoint</span>
+                      <span className="font-mono text-slate-800 dark:text-slate-200 truncate text-right">
+                        {item.endpoint_label}
+                      </span>
+                    </div>
+                    {webhookPath && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 dark:text-slate-400 shrink-0">Webhook</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300 truncate text-right">
+                          {webhookPath}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 tabular-nums">
+                      <span className="text-slate-500 dark:text-slate-400">Latency · Checked</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300">
+                        {item.latency_ms ? `${item.latency_ms}ms` : '—'} · {formatHumanDateTime(item.last_checked_at)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Server Env Secret Readiness */}
+                  {envVars.length > 0 && (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                          Server .env keys ({envStatus ? (envStatus.envConfigured ? 'All set' : 'Missing keys') : 'Pending check'})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyEnvKeys(item, envVars)}
+                          className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedId === item.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="text-emerald-600">Copied keys</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy keys</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        {envVars.map((varName) => {
+                          const entry = envStatus?.vars?.find((v) => v.name === varName);
+                          return (
+                            <div key={varName} className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-mono text-slate-700 dark:text-slate-300 truncate">{varName}</span>
+                              {entry ? (
+                                <span
+                                  className={`font-mono font-medium whitespace-nowrap ${
+                                    entry.isSet
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-amber-600 dark:text-amber-400'
+                                  }`}
+                                >
+                                  {entry.isSet ? 'SET' : 'MISSING'}
+                                </span>
+                              ) : (
+                                <span className="font-mono text-slate-400">UNCHECKED</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Active Non-Secret Operational Params */}
+                  {item.config && Object.keys(item.config).length > 0 && (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">Settings: </span>
+                      <span className="font-mono">
+                        {Object.entries(item.config)
+                          .map(([k, v]) => `${k}=${String(v)}`)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Live Probe Result or Recent Error */}
+                  {lastTest && (
+                    <div
+                      className={`p-2.5 rounded-lg text-xs border ${
+                        lastTest.ok
+                          ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      <div className="font-semibold">
+                        {lastTest.ok ? 'Probe passed' : 'Probe notice'}
+                        {lastTest.httpStatus ? ` (HTTP ${lastTest.httpStatus})` : ''}
+                        {lastTest.latencyMs ? ` · ${lastTest.latencyMs}ms` : ''}
+                      </div>
+                      {lastTest.message && <div className="mt-0.5">{lastTest.message}</div>}
+                    </div>
+                  )}
+
+                  {!lastTest && item.recent_errors.length > 0 && (
+                    <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-xs text-amber-800 dark:text-amber-400">
+                      Last notice: {item.recent_errors[0]}
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/75">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openConfigModal(item)}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>{tr('Configure')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDocsIntegration(item)}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{tr('API Spec')}</span>
+                    </button>
+
+                    {docsUrl && (
+                      <a
+                        href={docsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-medium accent-text hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      >
+                        <span>Docs</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={testingId === item.id}
+                      onClick={async () => {
+                        setTestingId(item.id);
+                        const result = await onTestIntegration(item.id);
+                        setTestResults((prev) => ({ ...prev, [item.id]: result }));
+                        setTestingId(null);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${testingId === item.id ? 'animate-spin' : ''}`} />
+                      <span>{testingId === item.id ? tr('Testing...') : tr('Test live')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingAction({
+                          title: `${item.is_enabled ? tr('Turn off') : tr('Turn on')} ${item.name}`,
+                          description: `${tr('Service')}: ${item.provider}`,
+                          confirmLabel: item.is_enabled ? tr('Turn off') : tr('Turn on'),
+                          danger: item.is_enabled,
+                          execute: (reason) => onToggleIntegration(item.id, reason),
+                        })
+                      }
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        item.is_enabled
+                          ? 'border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
+                          : 'border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
+                      }`}
+                    >
+                      {item.is_enabled ? tr('Turn off') : tr('Turn on')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Incoming Webhook Activity Log */}
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Webhook className="w-4 h-4 accent-text" />
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {tr('Recent incoming webhooks')}
+              </h4>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+              /api/webhooks/ussd · /momo · /flutterwave
+            </span>
+          </div>
+          {recentWebhooks.length === 0 ? (
+            <div className="p-5 text-xs text-slate-500 dark:text-slate-400">
+              No webhook callbacks recorded in this server session yet. Events from MTN MoMo, Flutterwave, and Africa&apos;s Talking USSD appear here automatically.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-700/50 text-xs">
+              {recentWebhooks.map((evt, idx) => (
+                <div key={`${evt.receivedAt}-${idx}`} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 shrink-0">
+                      {evt.provider}
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300 truncate">{evt.summary}</span>
+                  </div>
+                  <span className="font-mono text-slate-400 tabular-nums shrink-0">
+                    {formatHumanDateTime(evt.receivedAt)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Non-Secret Integration Config Modal */}
+        <ModalShell
+          isOpen={!!configuringIntegration}
+          onClose={() => setConfiguringIntegration(null)}
+          maxWidthClass="max-w-lg"
+          asForm
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!configuringIntegration || configReason.trim().length < 5) return;
+            onUpdateIntegrationConfig?.(
+              configuringIntegration.id,
+              {
+                environment: configDraftEnv,
+                config: configDraftValues,
+              },
+              configReason.trim()
+            );
+            setConfiguringIntegration(null);
+          }}
+          title={configuringIntegration ? `Configure ${configuringIntegration.name}` : 'Configure API'}
+          subtitle="Secrets stay strictly in server .env files. Adjust environment mode and operational defaults below."
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfiguringIntegration(null)}
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer"
+              >
+                Save configuration
+              </button>
+            </div>
+          }
+        >
+          {configuringIntegration && (
+            <div className="space-y-4 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                  Environment mode
+                </label>
+                <div className="grid grid-cols-2 bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl gap-1">
+                  {(['sandbox', 'production'] as const).map((envOpt) => (
+                    <button
+                      key={envOpt}
+                      type="button"
+                      onClick={() => setConfigDraftEnv(envOpt)}
+                      className={`py-2 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                        configDraftEnv === envOpt
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      {envOpt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(INTEGRATION_SPEC_REGISTRY[configuringIntegration.id]?.configFields || []).map((field) => (
+                <div key={field.key}>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                    {field.label}
+                  </label>
+                  {field.type === 'select' && field.options ? (
+                    <select
+                      value={String(configDraftValues[field.key] ?? '')}
+                      onChange={(e) =>
+                        setConfigDraftValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      }
+                      className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-sm outline-none"
+                    >
+                      {field.options.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={field.type === 'number' ? 'number' : 'text'}
+                      placeholder={field.placeholder}
+                      value={String(configDraftValues[field.key] ?? '')}
+                      onChange={(e) =>
+                        setConfigDraftValues((prev) => ({
+                          ...prev,
+                          [field.key]: field.type === 'number' ? Number(e.target.value) : e.target.value,
+                        }))
+                      }
+                      className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-sm font-mono outline-none"
+                    />
+                  )}
+                  {field.helper && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{field.helper}</p>
+                  )}
+                </div>
+              ))}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Reason for change (saved to Change History) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={5}
+                  value={configReason}
+                  onChange={(e) => setConfigReason(e.target.value)}
+                  placeholder="e.g. Switching MTN MoMo to sandbox test wallet..."
+                  className="w-full bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 rounded-xl p-2.5 text-sm outline-none"
+                />
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </ModalShell>
+
+        {/* API Spec & Official Docs Modal */}
+        <ModalShell
+          isOpen={!!docsIntegration}
+          onClose={() => setDocsIntegration(null)}
+          maxWidthClass="max-w-lg"
+          title={docsIntegration ? `${docsIntegration.name} — API Spec` : 'API Spec'}
+          footer={
+            <div className="flex items-center justify-between gap-2 w-full">
+              {docsIntegration && (docsIntegration.docs_url || INTEGRATION_SPEC_REGISTRY[docsIntegration.id]?.docsUrl) ? (
+                <a
+                  href={docsIntegration.docs_url || INTEGRATION_SPEC_REGISTRY[docsIntegration.id]?.docsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold accent-bg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <span>Open Official Docs</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setDocsIntegration(null)}
+                className="px-4 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          }
+        >
+          {docsIntegration && (() => {
+            const spec = INTEGRATION_SPEC_REGISTRY[docsIntegration.id];
+            const required = spec?.requiredEnvVars || docsIntegration.required_env_vars || [];
+            return (
+              <div className="space-y-3.5 text-xs">
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Summary</div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {docsIntegration.api_spec_summary || 'Provider gateway managed via KigaliFleet server proxy.'}
+                  </p>
+                </div>
+                {spec && (
+                  <>
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/75 space-y-1.5">
+                      <div>
+                        <span className="text-slate-500 dark:text-slate-400">Authentication: </span>
+                        <span className="font-mono text-slate-900 dark:text-slate-100">{spec.authScheme}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 dark:text-slate-400">Sandbox endpoint: </span>
+                        <span className="font-mono text-slate-900 dark:text-slate-100 break-all">{spec.sandboxEndpoint}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 dark:text-slate-400">Production endpoint: </span>
+                        <span className="font-mono text-slate-900 dark:text-slate-100 break-all">{spec.productionEndpoint}</span>
+                      </div>
+                      {spec.webhookPath && (
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">Callback webhook: </span>
+                          <span className="font-mono text-slate-900 dark:text-slate-100">{spec.webhookPath}</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/75">
+                  <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1.5">
+                    Server environment variables (never entered in browser UI)
+                  </div>
+                  {required.length === 0 ? (
+                    <div className="text-slate-500 dark:text-slate-400">Configured via firebase-applet-config.json.</div>
+                  ) : (
+                    <ul className="space-y-1 font-mono text-slate-700 dark:text-slate-300">
+                      {required.map((k) => (
+                        <li key={k}>{k}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+        </ModalShell>
 
         <ReasonActionModal
           isOpen={!!pendingAction}
@@ -239,7 +777,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
     return (
       <div className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
               <span>{tr('Live data save')}</span>
               <Database className="w-4 h-4" />
@@ -256,29 +794,29 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Stopped tasks')}</div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-1.5">
               {backgroundJobs.filter((j) => j.status === 'Failed').length} / {backgroundJobs.length}
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
               <span>{tr('Open errors')}</span>
               <AlertTriangle className="w-4 h-4 text-amber-500" />
             </div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1.5">
+            <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-1.5">
               {systemErrors.filter((e) => !e.resolved).length}
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 font-semibold text-base text-slate-900 dark:text-slate-100">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-700/75 font-semibold text-base text-slate-900 dark:text-slate-100">
             {tr('Automatic tasks')}
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/50 text-sm">
             {backgroundJobs.map((job) => (
               <div key={job.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -296,7 +834,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   </span>
                   <button
                     onClick={() => onRetryJob(job.id)}
-                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {tr('Run again')}
                   </button>
@@ -306,11 +844,11 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 font-semibold text-base text-slate-900 dark:text-slate-100">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-700/75 font-semibold text-base text-slate-900 dark:text-slate-100">
             {tr('System errors')}
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/50 text-sm">
             {systemErrors.map((err) => (
               <div key={err.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -330,7 +868,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 ) : (
                   <button
                     onClick={() => onResolveSystemError(err.id)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {tr('Mark fixed')}
                   </button>
@@ -347,7 +885,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
   if (mode === 'security') {
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {tr('Safety alerts')}
           </h3>
@@ -360,7 +898,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           {securityIncidents.map((inc) => (
             <div
               key={inc.id}
-              className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 space-y-2.5 text-sm"
+              className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-2.5 text-sm"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -383,7 +921,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 {inc.source_ip && <span>From: {inc.source_ip}</span>}
               </div>
               {inc.resolution_notes && (
-                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs">
+                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs">
                   How fixed: {inc.resolution_notes}
                 </div>
               )}
@@ -394,7 +932,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                       onClick={() =>
                         onResolveSecurityIncident(inc.id, 'Investigating', 'Team is checking this alert.')
                       }
-                      className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold"
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Checking now
                     </button>
@@ -408,7 +946,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                         execute: (notes) => onResolveSecurityIncident(inc.id, 'Resolved', notes),
                       })
                     }
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Mark fixed
                   </button>
@@ -438,7 +976,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
   if (mode === 'audit') {
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -456,13 +994,13 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
                 placeholder={tr('Search person, code, or item...')}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-sm rounded-lg pl-9 pr-3 py-2 outline-none"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-sm rounded-xl pl-9 pr-3 py-2 outline-none"
               />
             </div>
             <select
               value={auditEntityFilter}
               onChange={(e) => setAuditEntityFilter(e.target.value)}
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-sm rounded-lg px-3 py-2 outline-none"
+              className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-sm rounded-xl px-3 py-2 outline-none"
             >
               <option value="all">{tr('All records')} ({auditLogs.length})</option>
               {['Company', 'User', 'Subscription', 'Plan', 'SaasPayment', 'Booking', 'SupportTicket', 'Security', 'Settings', 'PlatformAdmin'].map(
@@ -476,10 +1014,10 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">{tr('Time & code')}</th>
                 <th className="py-3 px-4">{tr('Changed by')}</th>
                 <th className="py-3 px-4">{tr('What changed')}</th>
@@ -487,7 +1025,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 <th className="py-3 px-4">{tr('Reason')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
               {filteredAudits.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="py-3 px-4 font-mono text-xs tabular-nums">
@@ -528,7 +1066,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
   if (mode === 'content') {
     return (
       <div className="space-y-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {tr('Notices & rules')}
@@ -552,7 +1090,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 updated_at: new Date().toISOString(),
               })
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold accent-bg"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>{tr('Add notice')}</span>
@@ -563,7 +1101,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           {contentItems.map((item) => (
             <div
               key={item.id}
-              className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 space-y-2.5 text-sm"
+              className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-2.5 text-sm"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -577,13 +1115,13 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 </span>
               </div>
               <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{item.body}</p>
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-700/75 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span>
                   Starts {formatHumanDate(item.effective_date)} · By {item.updated_by}
                 </span>
                 <button
                   onClick={() => setEditingContent(item)}
-                  className="font-semibold accent-text hover:underline text-xs"
+                  className="font-semibold accent-text hover:underline text-xs cursor-pointer"
                 >
                   Edit / publish
                 </button>
@@ -614,11 +1152,11 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
               <button
                 type="button"
                 onClick={() => setEditingContent(null)}
-                className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
                 Save notice
               </button>
             </div>
@@ -632,7 +1170,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   <select
                     value={editingContent.type}
                     onChange={(e) => setEditingContent({ ...editingContent, type: e.target.value as any })}
-                    className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                    className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
                   >
                     <option value="Announcement">News notice</option>
                     <option value="Maintenance Banner">Pause banner</option>
@@ -647,7 +1185,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   <select
                     value={editingContent.status}
                     onChange={(e) => setEditingContent({ ...editingContent, status: e.target.value as any })}
-                    className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                    className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
                   >
                     <option value="Draft">Draft</option>
                     <option value="Published">Live</option>
@@ -662,7 +1200,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="text"
                   value={editingContent.title}
                   onChange={(e) => setEditingContent({ ...editingContent, title: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
                   required
                 />
               </div>
@@ -673,7 +1211,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                     type="text"
                     value={editingContent.version}
                     onChange={(e) => setEditingContent({ ...editingContent, version: e.target.value })}
-                    className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                    className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                   />
                 </div>
                 <div>
@@ -682,7 +1220,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                     type="date"
                     value={editingContent.effective_date}
                     onChange={(e) => setEditingContent({ ...editingContent, effective_date: e.target.value })}
-                    className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                    className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                   />
                 </div>
               </div>
@@ -692,7 +1230,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   rows={4}
                   value={editingContent.body}
                   onChange={(e) => setEditingContent({ ...editingContent, body: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
                   required
                 />
               </div>
@@ -716,8 +1254,8 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
         className="space-y-5 text-sm"
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700/75 pb-3">
               <Settings className="w-4 h-4 accent-text" />
               <span>{tr('Signup & company rules')}</span>
             </h3>
@@ -728,7 +1266,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="text"
                   value={draftSettings.platform_name}
                   onChange={(e) => setDraftSettings({ ...draftSettings, platform_name: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
                 />
               </div>
               <div>
@@ -737,7 +1275,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="email"
                   value={draftSettings.support_email}
                   onChange={(e) => setDraftSettings({ ...draftSettings, support_email: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
             </div>
@@ -748,7 +1286,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="number"
                   value={draftSettings.default_trial_days}
                   onChange={(e) => setDraftSettings({ ...draftSettings, default_trial_days: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
               <div>
@@ -757,7 +1295,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="number"
                   value={draftSettings.grace_period_days}
                   onChange={(e) => setDraftSettings({ ...draftSettings, grace_period_days: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
               <div>
@@ -768,7 +1306,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   onChange={(e) =>
                     setDraftSettings({ ...draftSettings, auto_suspend_after_grace_days: Number(e.target.value) })
                   }
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
             </div>
@@ -780,6 +1318,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   onChange={(e) =>
                     setDraftSettings({ ...draftSettings, require_company_approval: e.target.checked })
                   }
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
                 />
                 <span>Admin must approve each new company first</span>
               </label>
@@ -790,14 +1329,15 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   onChange={(e) =>
                     setDraftSettings({ ...draftSettings, allow_public_self_registration: e.target.checked })
                   }
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
                 />
                 <span>Let new companies sign up on their own</span>
               </label>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700/75 pb-3">
               {tr('MoMo code & site pause mode')}
             </h3>
             <div className="grid grid-cols-3 gap-3">
@@ -807,7 +1347,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="text"
                   value={draftSettings.momo_merchant_code}
                   onChange={(e) => setDraftSettings({ ...draftSettings, momo_merchant_code: e.target.value })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
               <div>
@@ -816,7 +1356,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="number"
                   value={draftSettings.vat_rate_pct}
                   onChange={(e) => setDraftSettings({ ...draftSettings, vat_rate_pct: Number(e.target.value) })}
-                  className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                  className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
                 />
               </div>
             </div>
@@ -826,7 +1366,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 type="text"
                 value={draftSettings.rra_saas_tin}
                 onChange={(e) => setDraftSettings({ ...draftSettings, rra_saas_tin: e.target.value })}
-                className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+                className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
               />
             </div>
 
@@ -836,6 +1376,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                   type="checkbox"
                   checked={draftSettings.maintenance_mode}
                   onChange={(e) => setDraftSettings({ ...draftSettings, maintenance_mode: e.target.checked })}
+                  className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
                 />
                 <span>{tr('Pause website for repairs')}</span>
               </label>
@@ -843,22 +1384,22 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 type="text"
                 value={draftSettings.maintenance_message}
                 onChange={(e) => setDraftSettings({ ...draftSettings, maintenance_message: e.target.value })}
-                className="w-full bg-white dark:bg-[#0f172a] border border-rose-200 dark:border-rose-500/30 rounded-lg p-2.5"
+                className="w-full bg-white dark:bg-[#151e30] border border-rose-200 dark:border-rose-500/30 rounded-xl p-2.5"
               />
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <input
             type="text"
             value={settingsReason}
             onChange={(e) => setSettingsReason(e.target.value)}
             placeholder={tr('Write why you changed these rules (at least 5 letters)...')}
-            className="flex-1 bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 outline-none"
+            className="flex-1 bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 outline-none"
             required
           />
-          <button type="submit" className="px-5 py-2.5 rounded-lg font-semibold whitespace-nowrap accent-bg">
+          <button type="submit" className="px-5 py-2.5 rounded-xl font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer">
             {tr('Save rules')}
           </button>
         </div>
@@ -869,7 +1410,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
   // MODULE 20: ADMIN TEAM
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 accent-text" />
@@ -884,7 +1425,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             setIsAddAdminOpen(true);
             setAdminFeedback(null);
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 accent-bg cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
           <span>{tr('Add helper')}</span>
@@ -903,10 +1444,10 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
         </div>
       )}
 
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-x-auto">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-x-auto">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <tr className="bg-slate-50/90 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <th className="py-3 px-4">{tr('Name & email')}</th>
               <th className="py-3 px-4">{tr('Role')}</th>
               <th className="py-3 px-4">{tr('Pages allowed')}</th>
@@ -914,7 +1455,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
               <th className="py-3 px-4 text-right">{tr('Actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-900 dark:text-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-100">
             {platformAdmins.map((adm) => {
               const isMasterOwner = isSuperAdminEmail(adm.email);
               const permKeys = Object.keys(adm.permissions || {});
@@ -968,7 +1509,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                               },
                             });
                           }}
-                          className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"
+                          className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs"
                         >
                           <option value="platform_admin">{tr('General admin')}</option>
                           <option value="finance_admin">{tr('Money admin')}</option>
@@ -996,7 +1537,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                               },
                             })
                           }
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold whitespace-nowrap"
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {adm.status === 'Active' ? tr('Pause') : tr('Turn on')}
                         </button>
@@ -1044,11 +1585,11 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             <button
               type="button"
               onClick={() => setIsAddAdminOpen(false)}
-              className="px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 font-medium whitespace-nowrap shrink-0 cursor-pointer"
             >
               {tr('Cancel')}
             </button>
-            <button type="submit" className="px-4 py-2 rounded-lg font-semibold accent-bg cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-xl font-semibold accent-bg whitespace-nowrap shrink-0 cursor-pointer">
               {tr('Add helper')}
             </button>
           </div>
@@ -1060,7 +1601,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             type="text"
             value={newAdminName}
             onChange={(e) => setNewAdminName(e.target.value)}
-            className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+            className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
             required
           />
         </div>
@@ -1071,7 +1612,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
               type="email"
               value={newAdminEmail}
               onChange={(e) => setNewAdminEmail(e.target.value)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+              className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
               required
             />
           </div>
@@ -1081,7 +1622,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
               type="text"
               value={newAdminPhone}
               onChange={(e) => setNewAdminPhone(e.target.value)}
-              className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 font-mono"
+              className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
               required
             />
           </div>
@@ -1091,7 +1632,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           <select
             value={newAdminRole}
             onChange={(e) => setNewAdminRole(e.target.value as SuperAdminSubRole)}
-            className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+            className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
           >
             <option value="platform_admin">{tr('General admin')}</option>
             <option value="finance_admin">{tr('Money admin')}</option>
@@ -1107,7 +1648,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
             value={newAdminReason}
             onChange={(e) => setNewAdminReason(e.target.value)}
             placeholder={tr('e.g. Helping check payments and support.')}
-            className="w-full bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg p-2.5"
+            className="w-full bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
             required
           />
         </div>

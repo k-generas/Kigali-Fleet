@@ -47,10 +47,10 @@ export const TiersView: React.FC<TiersViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Plans')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Pick a monthly plan that fits the number of cars you own.')} · {tr('Your cars')}:{' '}
             <strong className="font-mono font-semibold text-slate-900 dark:text-white">{vehiclesCount}</strong>
           </p>
@@ -58,7 +58,7 @@ export const TiersView: React.FC<TiersViewProps> = ({
       </div>
 
       {upgradeNotification && (
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-sm flex items-center gap-2.5">
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-sm flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{upgradeNotification}</span>
         </div>
@@ -73,27 +73,27 @@ export const TiersView: React.FC<TiersViewProps> = ({
           return (
             <div
               key={tier.id}
-              className={`rounded-xl border p-6 flex flex-col justify-between kf-card transition-all ${
+              className={`rounded-2xl border p-6 flex flex-col justify-between kf-card transition-all ${
                 isCurrent
-                  ? 'bg-white dark:bg-[#111827] accent-border ring-1 ring-inset'
-                  : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800'
+                  ? 'bg-white dark:bg-[#1a2438] accent-border ring-1 ring-inset'
+                  : 'bg-white dark:bg-[#1a2438] border-slate-200/80 dark:border-slate-700/75'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-lg font-bold text-slate-900 dark:text-white">
                     {tr(tier.name)}
                   </h4>
                   {isCurrent && (
-                    <span className="accent-tint accent-text px-2 py-0.5 rounded-md text-xs font-medium">
+                    <span className="accent-tint accent-text px-2.5 py-0.5 rounded-md text-xs font-semibold">
                       {tr('Your plan')}
                     </span>
                   )}
                 </div>
 
-                <div className="text-2xl font-semibold font-mono text-slate-900 dark:text-white mt-3 tabular-nums">
+                <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-3">
                   {formatMoney(tier.monthly_fee_rwf)}{' '}
-                  <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-medium font-sans text-slate-500 dark:text-slate-400">
                     / {tr('per month')}
                   </span>
                 </div>
@@ -102,7 +102,7 @@ export const TiersView: React.FC<TiersViewProps> = ({
                   {tr(PLAIN_TIER_DESC[tier.id] || tier.target_fleet_size)}
                 </p>
 
-                <div className="mt-4 px-3 py-2 rounded-lg bg-slate-50/90 dark:bg-slate-800/40 text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] text-xs font-semibold text-slate-900 dark:text-white">
                   {tier.max_vehicles >= 999
                     ? tr('Unlimited cars')
                     : `${tr('Up to')} ${tier.max_vehicles} ${tr('cars')}`}
@@ -123,9 +123,9 @@ export const TiersView: React.FC<TiersViewProps> = ({
                   type="button"
                   onClick={() => handleSelect(tier)}
                   disabled={isCurrent}
-                  className={`w-full py-2.5 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  className={`w-full py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
                     isCurrent
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
+                      ? 'bg-slate-100 dark:bg-[#151e30] text-slate-500 dark:text-slate-400 cursor-default'
                       : isOverCapacity
                       ? 'border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       : 'accent-bg hover:opacity-95 shadow-xs'

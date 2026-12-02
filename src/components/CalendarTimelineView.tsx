@@ -378,10 +378,10 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             Trip calendar
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Visual fleet schedule for {monthName} · {fleetMetrics.activeTodayCount}/{fleetMetrics.totalVehicles} cars out today
           </p>
         </div>
@@ -390,14 +390,14 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
           <button
             type="button"
             onClick={() => setIsBlockVehicleModalOpen(true)}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs whitespace-nowrap"
           >
             {tr('Block a Car')}
           </button>
           <button
             type="button"
             onClick={() => onOpenBookingForVehicle(vehicles[0]?.id || '', windowStartStr)}
-            className="px-4 py-2 rounded-lg text-sm font-medium accent-bg hover:opacity-95 shadow-xs"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold accent-bg hover:opacity-95 shadow-xs whitespace-nowrap"
           >
             + {tr('New Booking')}
           </button>
@@ -405,9 +405,9 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       </div>
 
       {/* Main Calendar Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Control Bar */}
-        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
               <button
@@ -465,7 +465,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               {tr('Today')}
             </button>
 
-            <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg gap-0.5">
+            <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl gap-0.5">
               {[
                 { id: 'week' as const, label: tr('7d') },
                 { id: 'first_half' as const, label: '1–15' },
@@ -476,9 +476,9 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                   key={r.id}
                   type="button"
                   onClick={() => setRangeMode(r.id)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                     rangeMode === r.id
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -496,7 +496,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 placeholder={tr('Search car or plate...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-44 sm:w-56 bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg pl-9 pr-7 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="w-44 sm:w-56 bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-7 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
               {searchQuery && (
                 <button
@@ -515,7 +515,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 showFilters || activeFiltersCount > 0
                   ? 'border-slate-400 dark:border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
               aria-expanded={showFilters}
             >
@@ -530,13 +530,13 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
 
         {/* Collapsible Filters Drawer */}
         {showFilters && (
-          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 space-y-3 text-sm">
+          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/70 dark:bg-slate-800/30 space-y-3 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <select
                 value={selectedCarId}
                 onChange={(e) => setSelectedCarId(e.target.value)}
                 aria-label={tr('Select car')}
-                className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
+                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
               >
                 <option value="all">{tr('All Cars')} ({vehicles.length})</option>
                 {vehicles.map((v) => {
@@ -553,7 +553,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
+                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
               >
                 <option value="All">{tr('All Types')} ({vehicles.length})</option>
                 <option value="LandCruiser">Land Cruiser 4x4</option>
@@ -566,7 +566,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               <select
                 value={viewMode}
                 onChange={(e) => setViewMode(e.target.value as 'Fleet' | 'Booked')}
-                className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
+                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
               >
                 <option value="Fleet">{tr('All Cars')}</option>
                 <option value="Booked">{tr('Booked Only')}</option>
@@ -588,8 +588,8 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                     onClick={() => setStatusFilter(active ? 'All' : item.key)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs ${
                       active
-                        ? 'border-slate-400 dark:border-slate-500 font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-[#0f172a]'
+                        ? 'border-slate-400 dark:border-slate-500 font-semibold bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-[#151e30]'
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full ${item.dot}`} />
@@ -631,7 +631,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 bg-slate-50/40 dark:bg-slate-900/30">
+          <div className="px-5 py-2.5 border-b border-slate-100 dark:border-slate-700/75 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#151e30]/70">
             <span>
               Booked {fleetMetrics.fleetUtilPct}% in {shortMonthName}. Zero scheduling conflicts detected.
             </span>
@@ -643,7 +643,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
 
         {/* Selected Car Focus Header */}
         {selectedCar && (
-          <div className="px-5 py-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="px-5 py-2.5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/80 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
               <span className="font-semibold text-slate-900 dark:text-white">
                 {getVehicleNickname(selectedCar).nickname}
@@ -667,9 +667,9 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
         <div className="overflow-x-auto">
           <div className="min-w-[740px]">
             {/* Day Columns Header */}
-            <div className="flex border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
+            <div className="flex border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-slate-800/30">
               {!selectedCar && (
-                <div className="w-[180px] sm:w-[200px] shrink-0 px-4 py-2.5 border-r border-slate-200/80 dark:border-slate-800 font-medium text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
+                <div className="w-[180px] sm:w-[200px] shrink-0 px-4 py-2.5 border-r border-slate-200/80 dark:border-slate-700/75 font-medium text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
                   <span>{filteredVehicles.length} Cars</span>
                   <span className="text-slate-400 font-normal">Tap car</span>
                 </div>
@@ -682,7 +682,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 {visibleDaysList.map((d) => (
                   <div
                     key={d.dateStr}
-                    className={`py-2 text-center border-l border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center ${
+                    className={`py-2 text-center border-l border-slate-100 dark:border-slate-700/75 flex flex-col items-center justify-center ${
                       d.isWeekend ? 'bg-slate-100/60 dark:bg-slate-800/40' : ''
                     }`}
                   >
@@ -721,7 +721,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
                 {filteredVehicles.map((vehicle) => {
                   const { nickname } = getVehicleNickname(vehicle);
                   const stats = vehicleStats.get(vehicle.id) || { daysBooked: 0, ratePct: 0 };
@@ -750,7 +750,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedCarId(vehicle.id)}
-                          className="w-[180px] sm:w-[200px] shrink-0 px-4 py-2.5 border-r border-slate-200/80 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 text-left transition-colors"
+                          className="w-[180px] sm:w-[200px] shrink-0 px-4 py-2.5 border-r border-slate-200/80 dark:border-slate-700/75 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 text-left transition-colors"
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
@@ -775,7 +775,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                           <div
                             key={d.dateStr}
                             onClick={() => onOpenBookingForVehicle(vehicle.id, d.dateStr)}
-                            className={`h-full border-l border-slate-100 dark:border-slate-800 relative cursor-pointer hover:bg-blue-50/50 dark:hover:bg-blue-500/10 group/cell transition-colors ${
+                            className={`h-full border-l border-slate-100 dark:border-slate-700/75 relative cursor-pointer hover:bg-blue-50/50 dark:hover:bg-blue-500/10 group/cell transition-colors ${
                               d.isWeekend ? 'bg-slate-50/70 dark:bg-slate-800/20' : ''
                             }`}
                             title={`Book ${vehicle.model_name} on ${formatHumanDate(d.dateStr)}`}
@@ -903,7 +903,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
         </div>
 
         {/* Bottom Legend */}
-        <div className="px-5 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="px-5 py-3 border-t border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-5">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -1047,7 +1047,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               <select
                 value={selectedBooking.driver_id}
                 onChange={(e) => handleReassignDriver(selectedBooking.id, e.target.value)}
-                className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
               >
                 <option value="">-- {tr('No Driver')} ({tr('Self-Drive')}) --</option>
                 {drivers.map((drv) => {
@@ -1113,7 +1113,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               <select
                 value={blockSelectedVehicleId}
                 onChange={(e) => setBlockSelectedVehicleId(e.target.value)}
-                className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
               >
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -1128,7 +1128,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               <select
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
-                className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
               >
                 <option value="Police Safety Check">{tr('Police Safety Check')}</option>
                 <option value="Oil & Filter Service">{tr('Oil & Filter Service')}</option>
@@ -1146,7 +1146,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 placeholder="e.g. Remera Inspection / Toyota Garage"
                 value={blockNotes}
                 onChange={(e) => setBlockNotes(e.target.value)}
-                className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
               />
             </div>
 

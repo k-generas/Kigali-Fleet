@@ -53,12 +53,20 @@ service cloud.firestore {
       return isVerifiedUser() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     function currentUserCompanyId() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.company_id;
+      return currentUserDoc().company_id;
     }
 
     function isSameCompany(companyId) {
       return userDocExists() && companyId is string && companyId.size() > 0 && currentUserCompanyId() == companyId;
+    }
+
+    function isCompanyManagerOrOwner(companyId) {
+      return isSameCompany(companyId) && currentUserDoc().role in ['owner', 'manager'];
     }
 
     function isValidId(id) {
@@ -189,6 +197,16 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'created_at', 50);
     }
 
+    function isValidVehicleLock(data) {
+      return data.keys().hasAll(['vehicle_id', 'company_id', 'slots']) &&
+        data.keys().hasOnly(['vehicle_id', 'company_id', 'slots', 'updated_at']) &&
+        isValidId(data.vehicle_id) &&
+        isValidId(data.company_id) &&
+        data.slots is map &&
+        data.slots.size() <= 250 &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
     function isValidCompany(data) {
       return data.keys().hasAll(['name', 'slug', 'tin_number', 'phone', 'email', 'tier_id']) &&
         data.keys().hasOnly([
@@ -222,6 +240,42 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'created_at', 50);
     }
 
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['company_id', 'turnaround_buffer_hours', 'maintenance_auto_lock', 'sms_sender_id']) &&
+        data.keys().hasOnly([
+          'company_id', 'turnaround_buffer_hours', 'maintenance_auto_lock',
+          'controle_technique_alert_days', 'max_driver_hours_per_day',
+          'sms_sender_id', 'sms_default_language', 'auto_flight_delay_alerts',
+          'customer_booking_sms', 'cancellation_refund_policy',
+          'storefront_tagline', 'storefront_instant_booking',
+          'storefront_deposit_percent', 'storefront_whatsapp',
+          'storefront_published_vehicles', 'updated_at'
+        ]) &&
+        isValidId(data.company_id) &&
+        data.turnaround_buffer_hours is number && data.turnaround_buffer_hours >= 0 &&
+        data.maintenance_auto_lock is bool &&
+        isBoundedString(data.sms_sender_id, 32) &&
+        isOptionalNumber(data, 'controle_technique_alert_days') &&
+        isOptionalNumber(data, 'max_driver_hours_per_day') &&
+        isOptionalBoundedString(data, 'sms_default_language', 10) &&
+        isOptionalBool(data, 'auto_flight_delay_alerts') &&
+        isOptionalBool(data, 'customer_booking_sms') &&
+        isOptionalBoundedString(data, 'cancellation_refund_policy', 50) &&
+        isOptionalBoundedString(data, 'storefront_tagline', 300) &&
+        isOptionalBool(data, 'storefront_instant_booking') &&
+        isOptionalNumber(data, 'storefront_deposit_percent') &&
+        isOptionalBoundedString(data, 'storefront_whatsapp', 50) &&
+        (!('storefront_published_vehicles' in data) || (
+          data.storefront_published_vehicles is list &&
+          data.storefront_published_vehicles.size() <= 200 &&
+          (data.storefront_published_vehicles.size() == 0 || (
+            data.storefront_published_vehicles[0] is string &&
+            data.storefront_published_vehicles[0].size() <= 128
+          ))
+        )) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['name', 'email', 'role', 'company_id']) &&
         data.keys().hasOnly([
@@ -243,6 +297,25 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'recovery_requested_at', 50) &&
         isOptionalBoundedString(data, 'suspension_reason', 500) &&
         isOptionalBoundedString(data, 'created_at', 50);
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['id', 'company_id', 'name', 'email', 'role', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'company_name', 'name', 'email', 'phone',
+          'role', 'status', 'invited_by', 'created_at', 'accepted_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.name, 200) &&
+        isBoundedString(data.email, 200) &&
+        data.role in ['owner', 'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist'] &&
+        data.status in ['Pending', 'Accepted', 'Revoked'] &&
+        isOptionalBoundedString(data, 'company_name', 200) &&
+        isOptionalBoundedString(data, 'phone', 50) &&
+        isOptionalBoundedString(data, 'invited_by', 200) &&
+        isOptionalBoundedString(data, 'created_at', 50) &&
+        isOptionalBoundedString(data, 'accepted_at', 50);
     }
 
     function isValidCustomer(data) {
@@ -274,8 +347,9 @@ service cloud.firestore {
       return data.keys().hasAll(['booking_id', 'customer_name', 'amount_rwf', 'expected_amount_rwf', 'payment_method', 'date', 'status']) &&
         data.keys().hasOnly([
           'id', 'company_id', 'booking_id', 'customer_name', 'customer_phone', 'organization',
-          'amount_rwf', 'expected_amount_rwf', 'payment_method', 'momo_tx_id',
-          'ebm_receipt_number', 'date', 'status', 'notes', 'created_at'
+          'amount_rwf', 'expected_amount_rwf', 'payment_method', 'momo_tx_id', 'provider_ref',
+          'ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data',
+          'date', 'status', 'notes', 'created_at'
         ]) &&
         isValidId(data.booking_id) &&
         isBoundedString(data.customer_name, 200) &&
@@ -289,7 +363,11 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'customer_phone', 50) &&
         isOptionalBoundedString(data, 'organization', 200) &&
         isOptionalBoundedString(data, 'momo_tx_id', 128) &&
+        isOptionalBoundedString(data, 'provider_ref', 128) &&
         isOptionalBoundedString(data, 'ebm_receipt_number', 128) &&
+        isOptionalBoundedString(data, 'ebm_sdc_id', 128) &&
+        isOptionalBoundedString(data, 'ebm_rcpt_sign', 200) &&
+        isOptionalBoundedString(data, 'ebm_qr_data', 500) &&
         isOptionalBoundedString(data, 'notes', 500) &&
         isOptionalBoundedString(data, 'created_at', 50);
     }
@@ -597,8 +675,43 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'updated_at', 50);
     }
 
+    function isValidPlatformIntegration(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'provider', 'status', 'is_enabled']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'provider', 'status', 'is_enabled',
+          'environment', 'masked_key', 'endpoint_label', 'docs_url',
+          'api_spec_summary', 'webhook_path', 'required_env_vars', 'config',
+          'last_checked_at', 'latency_ms', 'recent_errors'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.name, 200) &&
+        data.category in ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database'] &&
+        isBoundedString(data.provider, 160) &&
+        data.status in ['Connected', 'Degraded', 'Disconnected'] &&
+        data.is_enabled is bool &&
+        (!('environment' in data) || data.environment in ['sandbox', 'production']) &&
+        isOptionalBoundedString(data, 'masked_key', 120) &&
+        isOptionalBoundedString(data, 'endpoint_label', 240) &&
+        isOptionalBoundedString(data, 'docs_url', 300) &&
+        isOptionalBoundedString(data, 'api_spec_summary', 500) &&
+        isOptionalBoundedString(data, 'webhook_path', 200) &&
+        (!('required_env_vars' in data) || (
+          data.required_env_vars is list &&
+          data.required_env_vars.size() <= 12 &&
+          (data.required_env_vars.size() == 0 || data.required_env_vars[0] is string)
+        )) &&
+        (!('config' in data) || (data.config is map && data.config.size() <= 20)) &&
+        isOptionalBoundedString(data, 'last_checked_at', 50) &&
+        isOptionalNumber(data, 'latency_ms') &&
+        (!('recent_errors' in data) || (
+          data.recent_errors is list &&
+          data.recent_errors.size() <= 10 &&
+          (data.recent_errors.size() == 0 || data.recent_errors[0] is string)
+        ));
+    }
+
     // =========================================================================
-    // Collection Security Rules (20 Active Paths)
+    // Collection Security Rules (23 Active Paths)
     // =========================================================================
 
     // 1. Vehicles (Public Storefront Catalog + Tenant-Isolated Fleet Management)
@@ -633,14 +746,16 @@ service cloud.firestore {
       );
     }
 
-    // 2. Drivers (Tenant-Isolated Chauffeur Roster)
+    // 2. Drivers (Tenant-Isolated Chauffeur Roster + Available Storefront Assignment)
     match /drivers/{driverId} {
       allow get: if isValidId(driverId) && (
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id)) ||
         existing().status == 'Available'
       );
-      allow list: if isMasterOwner() || resource.data.company_id is string;
+      allow list: if isMasterOwner() ||
+        (isVerifiedUser() && isSameCompany(resource.data.company_id)) ||
+        (resource.data.company_id is string && resource.data.status == 'Available');
       allow create: if isVerifiedUser() && isValidId(driverId) && isValidDriver(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && isSameCompany(incoming().company_id))
@@ -665,15 +780,27 @@ service cloud.firestore {
       );
     }
 
-    // 3. Bookings (Public Storefront Reservations + Tenant-Isolated Dispatch Lifecycle)
+    // 3. Bookings (Atomic Vehicle-Locked Reservations + Tenant-Isolated Dispatch)
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && (
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id)) ||
         (isSignedIn() && existing().client_email == request.auth.token.email)
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
-      allow create: if isValidId(bookingId) && isValidBooking(incoming());
+      allow list: if isMasterOwner() || (
+        isVerifiedUser() && (
+          isSameCompany(resource.data.company_id) ||
+          resource.data.client_email == request.auth.token.email
+        )
+      );
+      allow create: if isValidId(bookingId) && isValidBooking(incoming()) &&
+        ('company_id' in incoming()) && isValidId(incoming().company_id) &&
+        exists(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)) &&
+        get(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)).data.company_id == incoming().company_id &&
+        existsAfter(/databases/$(database)/documents/vehicle_locks/$(incoming().vehicle_id)) && (
+          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(incoming().company_id))) ||
+          (incoming().status in ['Confirmed', 'Pending Dispatch'] && ('source' in incoming()) && incoming().source == 'Storefront')
+        );
       allow update: if isVerifiedUser() && isValidId(bookingId) && isValidBooking(incoming()) && (
         isSuperAdmin() ||
         (('company_id' in existing()) && isSameCompany(existing().company_id) &&
@@ -700,6 +827,35 @@ service cloud.firestore {
       );
     }
 
+    // 3b. Vehicle Locks (PII-Free Atomic Double-Booking Guards)
+    match /vehicle_locks/{vehicleId} {
+      allow get: if isValidId(vehicleId);
+      allow list: if isMasterOwner() || resource.data.company_id is string;
+      allow create: if isValidId(vehicleId) && isValidVehicleLock(incoming()) &&
+        incoming().vehicle_id == vehicleId &&
+        exists(/databases/$(database)/documents/vehicles/$(vehicleId)) &&
+        get(/databases/$(database)/documents/vehicles/$(vehicleId)).data.company_id == incoming().company_id &&
+        (
+          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(incoming().company_id))) ||
+          incoming().slots.size() <= 1
+        );
+      allow update: if isValidId(vehicleId) && isValidVehicleLock(incoming()) &&
+        incoming().vehicle_id == vehicleId &&
+        incoming().company_id == existing().company_id &&
+        exists(/databases/$(database)/documents/vehicles/$(vehicleId)) && (
+          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(existing().company_id))) ||
+          (
+            incoming().slots.diff(existing().slots).removedKeys().size() == 0 &&
+            incoming().slots.diff(existing().slots).changedKeys().size() == 0 &&
+            incoming().slots.diff(existing().slots).addedKeys().size() == 1
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(vehicleId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
+      );
+    }
+
     // 4. Companies (Public Tenant Branding + Tenant Owner / Superadmin Control)
     match /companies/{companyId} {
       allow get: if isValidId(companyId);
@@ -717,25 +873,38 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() && isValidId(companyId);
     }
 
+    // 4b. Company Settings (Persisted Operational Rules & Public Booking Website Settings)
+    match /company_settings/{companyId} {
+      allow get: if isValidId(companyId);
+      allow list: if isMasterOwner();
+      allow create, update: if isVerifiedUser() && isValidId(companyId) && isValidCompanySettings(incoming()) &&
+        incoming().company_id == companyId && (
+          isSuperAdmin() ||
+          isSameCompany(companyId)
+        );
+      allow delete: if isSuperAdmin() && isValidId(companyId);
+    }
+
     // 5. Users (PII-Isolated Staff & User Directory + Anti-Privilege-Escalation)
     match /users/{userId} {
       allow get: if isValidId(userId) && (
         isSuperAdmin() ||
         isOwner(userId) ||
-        (isVerifiedUser() && existing().email == request.auth.token.email)
+        (isVerifiedUser() && existing().email == request.auth.token.email) ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
       );
       allow list: if isMasterOwner() || (
         isVerifiedUser() && (
           resource.data.email == request.auth.token.email ||
-          resource.data.id == request.auth.uid
+          resource.data.id == request.auth.uid ||
+          isSameCompany(resource.data.company_id)
         )
       );
       allow create: if isValidId(userId) && isValidUser(incoming()) && (
         isSuperAdmin() ||
         (isVerifiedUser() && incoming().role != 'superadmin' && (
           (isOwner(userId) && incoming().email == request.auth.token.email) ||
-          (isSameCompany(incoming().company_id) &&
-            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner')
+          isCompanyManagerOrOwner(incoming().company_id)
         ))
       );
       allow update: if isVerifiedUser() && isValidId(userId) && isValidUser(incoming()) && (
@@ -745,8 +914,7 @@ service cloud.firestore {
           incoming().company_id == existing().company_id &&
           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'avatar_url', 'last_login'])
         ) ||
-        (isSameCompany(existing().company_id) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner' &&
+        (isCompanyManagerOrOwner(existing().company_id) &&
           existing().role != 'superadmin' &&
           incoming().role != 'superadmin' &&
           incoming().company_id == existing().company_id &&
@@ -757,9 +925,40 @@ service cloud.firestore {
         isSuperAdmin() ||
         (userId != request.auth.uid &&
           'company_id' in existing() &&
-          isSameCompany(existing().company_id) &&
-          existing().role != 'superadmin' &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner')
+          isCompanyManagerOrOwner(existing().company_id) &&
+          existing().role != 'superadmin')
+      );
+    }
+
+    // 5b. Staff Invites (Email-Linked Team Invitations)
+    match /staff_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isSuperAdmin() ||
+        isSameCompany(existing().company_id) ||
+        (isVerifiedUser() && existing().email == request.auth.token.email)
+      );
+      allow list: if isMasterOwner() || (
+        isVerifiedUser() && (
+          isSameCompany(resource.data.company_id) ||
+          resource.data.email == request.auth.token.email
+        )
+      );
+      allow create: if isVerifiedUser() && isValidId(inviteId) && isValidStaffInvite(incoming()) &&
+        incoming().status == 'Pending' &&
+        (isSuperAdmin() || isCompanyManagerOrOwner(incoming().company_id));
+      allow update: if isVerifiedUser() && isValidId(inviteId) && isValidStaffInvite(incoming()) && (
+        isSuperAdmin() ||
+        (isCompanyManagerOrOwner(existing().company_id) && incoming().company_id == existing().company_id) ||
+        (existing().email == request.auth.token.email &&
+          existing().status == 'Pending' &&
+          incoming().status == 'Accepted' &&
+          incoming().company_id == existing().company_id &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'accepted_at']))
+      );
+      allow delete: if isVerifiedUser() && isValidId(inviteId) && (
+        isSuperAdmin() ||
+        isCompanyManagerOrOwner(existing().company_id)
       );
     }
 
@@ -769,7 +968,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(customerId) && isValidCustomer(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && isSameCompany(incoming().company_id))
@@ -798,7 +997,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
         exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) && (
           isSuperAdmin() ||
@@ -809,8 +1008,9 @@ service cloud.firestore {
         (('company_id' in existing()) && isSameCompany(existing().company_id) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           existing().status != 'Refunded' && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['ebm_receipt_number']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amount_rwf', 'momo_tx_id', 'ebm_receipt_number', 'notes'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amount_rwf', 'momo_tx_id', 'provider_ref', 'ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data', 'notes'])
           )
         )
       );
@@ -823,7 +1023,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(maintenanceId) && isValidMaintenanceRecord(incoming()) &&
         exists(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)) && (
           isSuperAdmin() ||
@@ -850,7 +1050,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(expenseId) && isValidExpense(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && isSameCompany(incoming().company_id))
@@ -876,7 +1076,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(handoverId) && isValidHandover(incoming()) &&
         exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) && (
           isSuperAdmin() ||
@@ -892,7 +1092,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(taskId) && isValidTask(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && isSameCompany(incoming().company_id))
@@ -916,7 +1116,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(logId) && isValidActivityLog(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && isSameCompany(incoming().company_id))
@@ -949,7 +1149,7 @@ service cloud.firestore {
         isSuperAdmin() ||
         ('company_id' in existing() && isSameCompany(existing().company_id))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.company_id is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create, update: if isSuperAdmin() && isValidId(subscriptionId) && isValidCompanySubscription(incoming());
       allow delete: if isMasterOwner() && isValidId(subscriptionId);
     }
@@ -985,6 +1185,15 @@ service cloud.firestore {
       allow list: if isMasterOwner();
       allow create, update: if isSuperAdmin() && isValidId(settingId) && isValidPlatformSettings(incoming());
       allow delete: if false;
+    }
+
+    // 19b. Platform Integrations (Non-Secret Gateway Configs Controlled by Superadmin)
+    match /platform_integrations/{integrationId} {
+      allow get: if isValidId(integrationId) && isVerifiedUser();
+      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.category is string);
+      allow create, update: if isSuperAdmin() && isValidId(integrationId) && isValidPlatformIntegration(incoming()) &&
+        incoming().id == integrationId;
+      allow delete: if isMasterOwner() && isValidId(integrationId);
     }
 
     // 20. Health Check Probe

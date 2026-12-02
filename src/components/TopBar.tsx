@@ -32,7 +32,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 px-4 lg:px-8 py-3 transition-colors">
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 text-slate-900 dark:text-slate-100 px-4 lg:px-8 py-3 transition-colors">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 lg:gap-8">
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-8 h-8 rounded-lg accent-bg flex items-center justify-center font-semibold text-sm shadow-xs">
@@ -70,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={onOpenStorefront}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-700/50 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors whitespace-nowrap"
           >
             <Share2 className="w-4 h-4 accent-text" />
             <span>{tr('Share Link')}</span>
@@ -95,7 +95,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      <div className="md:hidden grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
+      <div className="md:hidden grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2 pb-1 border-t border-slate-100 dark:border-slate-700/75 mt-2">
         {navItems.map((item) => (
           <button
             key={item.id}

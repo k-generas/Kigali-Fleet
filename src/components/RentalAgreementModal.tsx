@@ -92,7 +92,7 @@ Fuel Rule: Return with the same fuel level.
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
           >
             {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? tr('Copied') : tr('Copy')}</span>
@@ -101,7 +101,7 @@ Fuel Rule: Return with the same fuel level.
           <button
             type="button"
             onClick={handlePrint}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg accent-bg text-sm font-medium hover:opacity-95 transition-opacity"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl accent-bg text-sm font-semibold hover:opacity-95 transition-opacity"
           >
             <Printer className="w-4 h-4" />
             <span>{tr('Print Agreement')}</span>
@@ -120,14 +120,14 @@ Fuel Rule: Return with the same fuel level.
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 font-medium text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 font-semibold text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
             >
               {tr('Close')}
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="px-4 py-2 rounded-lg font-medium text-sm accent-bg hover:opacity-95 transition-opacity flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl font-semibold text-sm accent-bg hover:opacity-95 transition-opacity flex items-center gap-1.5"
             >
               <Printer className="w-4 h-4" />
               <span>{tr('Print Agreement')}</span>
@@ -138,7 +138,7 @@ Fuel Rule: Return with the same fuel level.
     >
       {booking && vehicle && (
         <>
-          <div className="border-b border-slate-200 dark:border-slate-800 pb-5 flex flex-col sm:flex-row justify-between items-start gap-4">
+          <div className="border-b border-slate-200 dark:border-slate-700/75 pb-5 flex flex-col sm:flex-row justify-between items-start gap-4">
             <div>
               <div className="flex items-center gap-2 font-semibold text-xl text-slate-900 dark:text-white">
                 <Car className="w-5 h-5 accent-text" />
@@ -163,11 +163,11 @@ Fuel Rule: Return with the same fuel level.
             </div>
           </div>
 
-          <div className="text-center py-3 bg-slate-50/80 dark:bg-slate-800/40 rounded-lg">
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <div className="text-center py-4 bg-slate-50/80 dark:bg-[#151e30] rounded-xl border border-slate-200/70 dark:border-slate-700/75">
+            <h1 className="text-xl font-extrabold font-display text-slate-900 dark:text-white">
               Car Rental Agreement
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Official car hire agreement under Rwanda commercial law
             </p>
           </div>
@@ -316,7 +316,7 @@ Fuel Rule: Return with the same fuel level.
           </div>
 
           {/* Signatures */}
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-6 grid grid-cols-1 sm:grid-cols-2 gap-8 text-sm">
+          <div className="border-t border-slate-200 dark:border-slate-700/75 pt-6 grid grid-cols-1 sm:grid-cols-2 gap-8 text-sm">
             <div className="space-y-6">
               <div>
                 <span className="font-semibold text-slate-900 dark:text-white block">For {companyName}:</span>

@@ -265,26 +265,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {isOpenMobile && (
         <div
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-40 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 bottom-0 left-0 z-50 lg:z-20 w-64 lg:h-screen flex flex-col bg-white dark:bg-[#0f172a] border-r border-slate-200/80 dark:border-slate-800 shrink-0 transition-transform duration-200 ${
+        className={`fixed lg:sticky top-0 bottom-0 left-0 z-50 lg:z-20 w-64 lg:h-screen flex flex-col bg-white dark:bg-[#151e30] border-r border-slate-200/80 dark:border-slate-700/75 shrink-0 transition-transform duration-200 ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center font-semibold text-sm shrink-0 accent-bg shadow-xs">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 accent-bg shadow-xs">
               KF
             </div>
             <div className="min-w-0">
               <div
-                className="text-sm font-semibold text-slate-900 dark:text-white truncate"
+                className="text-[16px] font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate"
                 title={currentCompany?.name || 'KigaliFleet'}
               >
                 {isSuperAdminMode
@@ -293,7 +293,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ? currentCompany.name.split(' ')[0] + ' Fleet'
                   : 'KigaliFleet'}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {currentUser
                   ? `${currentUser.name.split(' ')[0]} · ${tr(PLAIN_ROLE_LABELS[currentUser.role] || currentUser.role)}`
                   : tr('Car Rental App')}
@@ -312,13 +312,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Primary Action */}
         {!isSuperAdminMode && (
-          <div className="px-3.5 pt-3.5 pb-2">
+          <div className="px-3.5 pt-4 pb-2">
             <button
               onClick={() => {
                 onOpenNewBooking();
                 if (isOpenMobile) onCloseMobile();
               }}
-              className="w-full py-2 px-3 rounded-lg font-medium text-sm flex items-center justify-center gap-2 accent-bg hover:opacity-95 transition-opacity cursor-pointer shadow-xs"
+              className="w-full py-2.5 px-3.5 rounded-xl font-bold text-[14px] flex items-center justify-center gap-2 accent-bg hover:opacity-95 transition-opacity cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
               <span>{tr('New Booking')}</span>
@@ -328,11 +328,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation Links */}
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-          <div className="px-2.5 py-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
-            {tr(isSuperAdminMode ? 'Main Admin' : 'Menu')}
+          <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+            {tr(isSuperAdminMode ? 'Main Admin' : 'Workspace')}
           </div>
 
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             {superAdminPrimaryNav.map((item) => {
               const isActive = currentTab === item.id;
               const Icon = item.icon;
@@ -340,26 +340,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors text-left ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14.5px] transition-all text-left cursor-pointer ${
                     isActive
-                      ? 'font-medium accent-tint accent-text'
-                      : 'font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                      ? 'font-bold accent-bg shadow-xs'
+                      : 'font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className="w-4 h-4 shrink-0"
-                      style={isActive ? { color: activeHex } : undefined}
-                    />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
                     <span className="truncate">{tr(item.label)}</span>
                   </div>
 
                   {item.badge && (
                     <span
-                      className={`text-xs font-mono tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+                      className={`text-xs font-mono tabular-nums px-2 py-0.5 rounded-md shrink-0 ${
                         isActive
-                          ? 'bg-white/80 dark:bg-slate-900/60 accent-text font-semibold'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          ? 'bg-white/20 text-current font-bold'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold'
                       }`}
                     >
                       {item.badge}
@@ -371,12 +368,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {isSuperAdminMode && superAdminTenantNav.length > 0 && (
-            <details className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 group" open={currentTab !== 'super-admin' && currentTab !== 'landing'}>
-              <summary className="px-2.5 py-1.5 text-xs font-medium text-slate-400 dark:text-slate-500 cursor-pointer list-none flex items-center justify-between hover:text-slate-900 dark:hover:text-white">
+            <details className="pt-3 border-t border-slate-100 dark:border-slate-700/70 mt-3 group" open={currentTab !== 'super-admin' && currentTab !== 'landing'}>
+              <summary className="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 cursor-pointer list-none flex items-center justify-between hover:text-slate-900 dark:hover:text-white">
                 <span>{currentCompany?.name?.split(' ')[0] || 'Active'}</span>
                 <span className="text-xs font-mono">+</span>
               </summary>
-              <div className="mt-1 space-y-0.5">
+              <div className="mt-1 space-y-1">
                 {superAdminTenantNav.map((item) => {
                   const isActive = currentTab === item.id;
                   const Icon = item.icon;
@@ -384,14 +381,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <button
                       key={item.id}
                       onClick={() => handleNavClick(item.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors text-left ${
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14.5px] transition-all text-left cursor-pointer ${
                         isActive
-                          ? 'font-medium accent-tint accent-text'
-                          : 'font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                          ? 'font-bold accent-bg shadow-xs'
+                          : 'font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon className="w-[18px] h-[18px] shrink-0" />
                         <span className="truncate">{tr(item.label)}</span>
                       </div>
                     </button>
@@ -401,13 +398,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </details>
           )}
 
-          <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-700/70">
             <button
               onClick={() => {
                 onOpenStorefront();
                 if (isOpenMobile) onCloseMobile();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-colors"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-[14px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#1a2438] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
             >
               <Share2 className="w-4 h-4 shrink-0" style={{ color: activeHex }} />
               <span className="truncate">{tr('Share Booking Link')}</span>
@@ -416,14 +413,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Footer Controls */}
-        <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex items-center justify-between gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+        <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-700/70 bg-slate-50/70 dark:bg-[#131b2b] flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
             {tr('Kigali, Rwanda')}
           </span>
 
           <button
             onClick={onResetDemoData}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
             title="Restore sample cars, drivers, and bookings"
           >
             <RotateCcw className="w-3.5 h-3.5" />

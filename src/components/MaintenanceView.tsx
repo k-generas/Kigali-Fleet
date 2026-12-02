@@ -65,7 +65,7 @@ const getServiceLabel = (st: ServiceType) =>
   SERVICE_TYPES.find((item) => item.value === st)?.label || st;
 
 const inputCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   maintenance,
@@ -241,10 +241,10 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Repairs')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Track cars in the garage, repair bills, and block bookings while a car is being fixed.')}
           </p>
         </div>
@@ -257,7 +257,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
             }
             setIsNewModalOpen(true);
           }}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 transition-opacity shrink-0 shadow-xs"
+          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('New repair')}</span>
@@ -266,14 +266,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
 
       {/* 4-Card KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">In garage now</span>
-            <span className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">In garage now</span>
+            <span className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
               <Wrench className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-rose-600 dark:text-rose-400 mt-2.5">
             {stats.inRepairCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -281,14 +281,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Planned')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Planned')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {stats.scheduledRecords}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -296,27 +296,27 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Done')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Done')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {stats.completedRecords}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Completed & released</p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Total garage bills')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Total garage bills')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5">
             {formatMoney(stats.totalSpent)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Recorded parts & labor</p>
@@ -325,9 +325,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
 
       {/* Blocked notice */}
       {stats.inRepairCount > 0 && (
-        <div className="px-5 py-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="px-5 py-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="text-rose-900 dark:text-rose-100 flex items-center gap-2.5">
-            <span className="inline-block w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+            <Wrench className="w-4 h-4 text-rose-500 shrink-0" />
             <span>
               <strong className="font-semibold">
                 {stats.inRepairCount} {stats.inRepairCount === 1 ? 'car is' : 'cars are'} blocked for repairs.
@@ -350,10 +350,10 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
       )}
 
       {/* Repairs Table Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Segmented Tabs & Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
             {statusTabs.map((tab) => {
               const active = statusFilter === tab.value;
               return (
@@ -361,9 +361,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                   key={tab.value}
                   type="button"
                   onClick={() => setStatusFilter(tab.value)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -381,14 +381,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={tr('Search plate, model or garage')}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-3 py-1.5 w-60 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-3 py-1.5 w-60 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
             </div>
 
             <select
               value={serviceTypeFilter}
               onChange={(e) => setServiceTypeFilter(e.target.value)}
-              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="all">{tr('All repair types')}</option>
               {SERVICE_TYPES.map((st) => (
@@ -404,7 +404,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm min-w-[820px]">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">{tr('Car')}</th>
                 <th className="py-3 px-4">{tr('Work')}</th>
                 <th className="py-3 px-4">{tr('Garage')}</th>
@@ -486,9 +486,8 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium ${pillClass}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
-                          <span>{tr(statusLabel)}</span>
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${pillClass}`}>
+                          {tr(statusLabel)}
                         </span>
                       </td>
 
@@ -529,7 +528,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
         </div>
 
         {/* Footer summary */}
-        <div className="px-5 py-3.5 flex flex-wrap justify-between items-center gap-2 text-xs bg-slate-50/80 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800">
+        <div className="px-5 py-3.5 flex flex-wrap justify-between items-center gap-2 text-xs bg-slate-50/80 dark:bg-[#151e30] border-t border-slate-200/80 dark:border-slate-700/75">
           <span className="text-slate-500 dark:text-slate-400">
             {tr('Customers cannot book a car in the garage until you release it.')}
           </span>
@@ -799,7 +798,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
             </div>
           }
         >
-            <div className="bg-slate-50/90 dark:bg-slate-800/40 p-3.5 rounded-lg text-sm">
+            <div className="bg-slate-50/90 dark:bg-[#151e30] p-3.5 rounded-xl text-sm">
               <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between">
                 <span>{completingTicket.vehicle_model}</span>
                 <span className="font-mono text-xs">{completingTicket.vehicle_plate}</span>
@@ -897,7 +896,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           }
         >
 
-            <div className="bg-slate-50/90 dark:bg-slate-800/40 rounded-xl p-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="bg-slate-50/90 dark:bg-[#151e30] rounded-xl p-4 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-400 dark:text-slate-500 block">{tr('Car')}</span>
                 <span className="font-semibold text-slate-900 dark:text-white mt-0.5 block">

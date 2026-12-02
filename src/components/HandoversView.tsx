@@ -27,7 +27,7 @@ interface HandoversViewProps {
 }
 
 const inputCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 export const HandoversView: React.FC<HandoversViewProps> = ({
   handovers,
@@ -182,10 +182,10 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Car checks')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Check fuel, km, and scratches before giving out a car and when it comes back.')}
           </p>
         </div>
@@ -198,7 +198,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                 onOpenAgreement(activeFormBooking, activeFormVehicle);
               }
             }}
-            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs"
+            className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-xs whitespace-nowrap shrink-0"
           >
             {tr('Car paper')}
           </button>
@@ -206,7 +206,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
           <button
             type="button"
             onClick={() => setIsNewInspectionOpen(true)}
-            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{tr('New car check')}</span>
@@ -216,53 +216,53 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
 
       {/* 4-Card KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All checks')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All checks')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <ClipboardCheck className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {handovers.length}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Signed inspection records</p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Cars given out')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Cars given out')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <ArrowUpRight className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-amber-600 dark:text-amber-400 mt-2.5">
             {totalPickups}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Pickup inspections</p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Cars returned')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Cars returned')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <ArrowDownLeft className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {totalReturns}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Return condition checks</p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Safety kits')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Safety kits')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             100%
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">9-point check verified</p>
@@ -270,8 +270,8 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 kf-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-4 kf-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
           {[
             { value: 'all', label: `${tr('All')} (${handovers.length})` },
             { value: 'pickup', label: tr('Car going out') },
@@ -283,9 +283,9 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                 key={tab.value}
                 type="button"
                 onClick={() => setFilterType(tab.value as 'all' | 'pickup' | 'return')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -302,7 +302,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={tr('Search plate, guest, or staff...')}
-            className="w-full sm:w-68 pl-9 pr-3 py-1.5 bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+            className="w-full sm:w-68 pl-9 pr-3 py-1.5 bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
           />
         </div>
       </div>
@@ -317,7 +317,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
           return (
             <div
               key={insp.id}
-              className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card flex flex-col justify-between p-5 space-y-4"
+              className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card flex flex-col justify-between p-5 space-y-4"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -353,7 +353,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                 </div>
 
                 {/* Soft Tonal Spec Well */}
-                <div className="bg-slate-50/90 dark:bg-slate-800/40 rounded-lg p-3.5 grid grid-cols-2 gap-3 text-xs">
+                <div className="bg-slate-50/90 dark:bg-[#151e30] rounded-xl p-3.5 grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-slate-400 dark:text-slate-500 block">{tr('Km reading')}</span>
                     <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
@@ -409,7 +409,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                 ) : null}
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 flex items-center justify-between text-xs">
                 <div className="signature-line text-base text-slate-700 dark:text-slate-200">
                   {insp.client_name}
                 </div>
@@ -426,7 +426,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
         })}
 
         {filteredHandovers.length === 0 && (
-          <div className="col-span-full text-center py-12 bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card space-y-1">
+          <div className="col-span-full text-center py-12 bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card space-y-1">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
               {tr('No car checks yet')}
             </h3>
@@ -573,7 +573,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                 className={`py-2 rounded-md font-mono font-semibold text-xs border transition-colors cursor-pointer ${
                   fuelLevel >= lvl
                     ? 'accent-bg border-transparent'
-                    : 'bg-white dark:bg-[#0f172a] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                    : 'bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                 }`}
               >
                 {lvl}/8
@@ -586,7 +586,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
           <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
             {tr('9-point car check')}
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50/90 dark:bg-slate-800/40 p-3.5 rounded-lg">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50/90 dark:bg-[#151e30] p-3.5 rounded-xl">
             {[
               { key: 'body_scratches_dents', label: 'Body & paint look good' },
               { key: 'windshield_windows', label: 'Glass has no cracks' },
@@ -648,7 +648,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
           </div>
         )}
 
-        <label className="flex items-center gap-2.5 p-3.5 bg-slate-50/90 dark:bg-slate-800/40 rounded-lg cursor-pointer">
+        <label className="flex items-center gap-2.5 p-3.5 bg-slate-50/90 dark:bg-[#151e30] rounded-xl cursor-pointer">
           <input
             type="checkbox"
             required

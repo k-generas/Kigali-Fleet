@@ -13,6 +13,7 @@ interface SMSDispatchModalProps {
   driver: Driver | null;
   vehicle: Vehicle | null;
   onConfirmDispatch: (bookingId: string, language: 'RW' | 'EN') => void;
+  onSendRealSms?: (params: { to: string; message: string }) => Promise<any>;
   currentTheme?: ColorTheme;
 }
 
@@ -23,6 +24,7 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
   driver,
   vehicle,
   onConfirmDispatch,
+  onSendRealSms,
 }) => {
   const { language, tr } = useI18n();
   const [selectedLanguage, setSelectedLanguage] = useState<'RW' | 'EN'>(language === 'EN' ? 'EN' : 'RW');
@@ -48,6 +50,9 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
   const handleSend = () => {
     if (!booking) return;
     onConfirmDispatch(booking.id, selectedLanguage);
+    if (onSendRealSms && driver?.phone && smsData?.messageText) {
+      void onSendRealSms({ to: driver.phone, message: smsData.messageText });
+    }
     setIsSent(true);
     setTimeout(() => {
       setIsSent(false);
@@ -73,7 +78,7 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm rounded-lg text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
+            className="px-4 py-2 text-sm rounded-xl text-slate-700 dark:text-slate-200 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-semibold"
           >
             {tr('Cancel')}
           </button>
@@ -81,7 +86,7 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
             type="button"
             onClick={handleSend}
             disabled={isSent}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-opacity ${
+            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition-opacity ${
               isSent ? 'bg-emerald-600 text-white' : 'accent-bg hover:opacity-95'
             }`}
           >
@@ -150,7 +155,7 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
               <span className="font-medium text-slate-600 dark:text-slate-300">{tr('Text Message')}</span>
               <span className="font-mono accent-text font-medium">{tr('From')}: KIGALIFLEET</span>
             </div>
-            <div className="p-3.5 bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-700/80 rounded-lg text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+            <div className="p-3.5 bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/80 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
               {smsData.messageText}
             </div>
           </div>

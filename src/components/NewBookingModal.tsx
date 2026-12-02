@@ -14,17 +14,16 @@ interface NewBookingModalProps {
   drivers: Driver[];
   existingBookings: Booking[];
   maintenance?: MaintenanceRecord[];
-  onSubmitBooking: (booking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>) => {
-    success: boolean;
-    error?: string;
-  };
+  onSubmitBooking: (booking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>) =>
+    | Promise<{ success: boolean; error?: string }>
+    | { success: boolean; error?: string };
   initialVehicleId?: string;
   initialDate?: string;
   currentTheme?: ColorTheme;
 }
 
 const inputCls =
-  'w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
+  'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
 export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   isOpen,
@@ -53,6 +52,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'MTN Mobile Money' | 'Airtel Money' | 'Bank Transfer' | 'Credit Card'>('MTN Mobile Money');
   const [notes, setNotes] = useState('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isUpcountryAuto = /musanze|akagera|volcanoes|rubavu|nyungwe|kivu|gisenyi|karongi/i.test(destination);
   const [isUpcountry, setIsUpcountry] = useState(isUpcountryAuto);
@@ -100,8 +100,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     maintenance
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setSubmissionError(null);
 
     if (collisionResult.hasCollision) {
@@ -114,28 +115,36 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       return;
     }
 
-    const result = onSubmitBooking({
-      client_name: clientName,
-      client_email: clientEmail || `${clientName.toLowerCase().replace(/\s+/g, '.')}@client.com`,
-      client_phone: clientPhone,
-      vehicle_id: vehicleId,
-      driver_id: driverId,
-      start_date: startDate,
-      end_date: endDate,
-      total_rwf: totalRwf,
-      flight_number: flightNumber || undefined,
-      flight_status: flightNumber ? 'Scheduled' : undefined,
-      destination,
-      status: 'Confirmed',
-      payment_status: 'Deposit Paid (MoMo)',
-      payment_method: paymentMethod,
-      notes,
-    });
+    setIsSubmitting(true);
+    try {
+      const result = await onSubmitBooking({
+        client_name: clientName,
+        client_email: clientEmail || `${clientName.toLowerCase().replace(/\s+/g, '.')}@client.com`,
+        client_phone: clientPhone,
+        vehicle_id: vehicleId,
+        driver_id: driverId || 'unassigned',
+        start_date: startDate,
+        end_date: endDate,
+        total_rwf: totalRwf,
+        flight_number: flightNumber || undefined,
+        flight_status: flightNumber ? 'Scheduled' : undefined,
+        destination,
+        status: 'Confirmed',
+        source: 'Walk-in',
+        payment_status: 'Deposit Paid (MoMo)',
+        payment_method: paymentMethod,
+        notes,
+      });
 
-    if (result.success) {
-      onClose();
-    } else {
-      setSubmissionError(result.error || 'Could not save booking.');
+      if (result.success) {
+        onClose();
+      } else {
+        setSubmissionError(result.error || 'Could not save booking.');
+      }
+    } catch (err) {
+      setSubmissionError(err instanceof Error ? err.message : 'Could not save booking.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -187,7 +196,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               <span className="font-mono tabular-nums">+{formatMoney(vatRwf)}</span>
             </div>
           )}
-          <div className="flex justify-between text-base font-semibold text-slate-900 dark:text-white pt-2 mt-1 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-2 mt-1 border-t border-slate-200/80 dark:border-slate-700/75">
             <span>{tr('Total')}</span>
             <span className="font-mono tabular-nums">{formatMoney(totalRwf)}</span>
           </div>
@@ -196,20 +205,20 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50"
             >
               {tr('Cancel')}
             </button>
             <button
               type="submit"
-              disabled={collisionResult.hasCollision}
-              className={`px-5 py-2 rounded-lg text-sm font-medium transition-opacity ${
-                collisionResult.hasCollision
-                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+              disabled={collisionResult.hasCollision || isSubmitting}
+              className={`px-5 py-2 rounded-xl text-sm font-semibold transition-opacity ${
+                collisionResult.hasCollision || isSubmitting
+                  ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
                   : 'accent-bg hover:opacity-95'
               }`}
             >
-              Create booking
+              {isSubmitting ? tr('Saving booking...') : tr('Create booking')}
             </button>
           </div>
         </div>

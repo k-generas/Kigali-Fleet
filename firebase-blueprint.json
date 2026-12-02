@@ -187,7 +187,11 @@
         "expected_amount_rwf": { "type": "number" },
         "payment_method": { "type": "string", "enum": ["MTN Mobile Money", "Airtel Money", "Bank Transfer", "Credit Card", "Cash on Delivery"] },
         "momo_tx_id": { "type": "string", "maxLength": 128 },
+        "provider_ref": { "type": "string", "maxLength": 128 },
         "ebm_receipt_number": { "type": "string", "maxLength": 128 },
+        "ebm_sdc_id": { "type": "string", "maxLength": 128 },
+        "ebm_rcpt_sign": { "type": "string", "maxLength": 200 },
+        "ebm_qr_data": { "type": "string", "maxLength": 500 },
         "date": { "type": "string", "maxLength": 30 },
         "status": { "type": "string", "enum": ["Paid", "Partially Paid", "Pending", "Overdue", "Refunded"] },
         "notes": { "type": "string", "maxLength": 500 },
@@ -466,6 +470,98 @@
         "updated_at": { "type": "string", "maxLength": 50 }
       },
       "required": ["platform_name", "support_email", "default_currency", "maintenance_mode"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Company operational rules, SMS preferences, and public booking website settings",
+      "type": "object",
+      "properties": {
+        "company_id": { "type": "string", "maxLength": 128 },
+        "turnaround_buffer_hours": { "type": "number" },
+        "maintenance_auto_lock": { "type": "boolean" },
+        "controle_technique_alert_days": { "type": "number" },
+        "max_driver_hours_per_day": { "type": "number" },
+        "sms_sender_id": { "type": "string", "maxLength": 32 },
+        "sms_default_language": { "type": "string", "enum": ["EN/RW", "EN", "RW", "FR"] },
+        "auto_flight_delay_alerts": { "type": "boolean" },
+        "customer_booking_sms": { "type": "boolean" },
+        "cancellation_refund_policy": { "type": "string", "enum": ["Full Refund 24h", "50% Retained", "Non-refundable within 48h"] },
+        "storefront_tagline": { "type": "string", "maxLength": 300 },
+        "storefront_instant_booking": { "type": "boolean" },
+        "storefront_deposit_percent": { "type": "number" },
+        "storefront_whatsapp": { "type": "string", "maxLength": 50 },
+        "storefront_published_vehicles": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "type": "string", "maxLength": 128 }
+        },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["company_id", "turnaround_buffer_hours", "maintenance_auto_lock", "sms_sender_id"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Pending or accepted company team member invitation linked by email",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "company_name": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "role": { "type": "string", "enum": ["owner", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist"] },
+        "status": { "type": "string", "enum": ["Pending", "Accepted", "Revoked"] },
+        "invited_by": { "type": "string", "maxLength": 200 },
+        "created_at": { "type": "string", "maxLength": 50 },
+        "accepted_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "name", "email", "role", "status"]
+    },
+    "VehicleLock": {
+      "title": "VehicleLock",
+      "description": "Atomic date-range reservation lock per vehicle preventing concurrent double bookings without exposing client PII",
+      "type": "object",
+      "properties": {
+        "vehicle_id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "slots": { "type": "object" },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["vehicle_id", "company_id", "slots"]
+    },
+    "PlatformIntegration": {
+      "title": "PlatformIntegration",
+      "description": "Superadmin-governed external API integration configuration (non-secret operational parameters only)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["Payments", "Messaging", "Compliance", "Aviation", "Database"] },
+        "provider": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Connected", "Degraded", "Disconnected"] },
+        "is_enabled": { "type": "boolean" },
+        "environment": { "type": "string", "enum": ["sandbox", "production"] },
+        "masked_key": { "type": "string", "maxLength": 120 },
+        "endpoint_label": { "type": "string", "maxLength": 240 },
+        "docs_url": { "type": "string", "maxLength": 300 },
+        "api_spec_summary": { "type": "string", "maxLength": 500 },
+        "webhook_path": { "type": "string", "maxLength": 200 },
+        "required_env_vars": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "config": { "type": "object" },
+        "last_checked_at": { "type": "string", "maxLength": 50 },
+        "latency_ms": { "type": "number" },
+        "recent_errors": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "required": ["id", "name", "category", "provider", "status", "is_enabled"]
     }
   },
   "firestore": {
@@ -481,13 +577,25 @@
       "schema": "Booking",
       "description": "Rental bookings, reservations and missions"
     },
+    "/vehicle_locks/{vehicleId}": {
+      "schema": "VehicleLock",
+      "description": "Atomic vehicle date-range booking lock registry"
+    },
     "/companies/{companyId}": {
       "schema": "Company",
       "description": "Car rental & tour operator companies"
     },
+    "/company_settings/{companyId}": {
+      "schema": "CompanySettings",
+      "description": "Persisted per-company operational and storefront settings"
+    },
     "/users/{userId}": {
       "schema": "User",
       "description": "App users and employees"
+    },
+    "/staff_invites/{inviteId}": {
+      "schema": "StaffInvite",
+      "description": "Email-based staff invitations claimed automatically on login/signup"
     },
     "/customers/{customerId}": {
       "schema": "Customer",
@@ -544,6 +652,10 @@
     "/platform_settings/{settingId}": {
       "schema": "PlatformSettings",
       "description": "Global platform billing and maintenance configuration"
+    },
+    "/platform_integrations/{integrationId}": {
+      "schema": "PlatformIntegration",
+      "description": "Superadmin API control center configurations (non-secret)"
     }
   }
 }

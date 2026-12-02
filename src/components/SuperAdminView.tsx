@@ -39,6 +39,7 @@ import {
   SaasPaymentRecord,
   SaasPaymentStatus,
   SecurityIncident,
+  ServerIntegrationEnvStatus,
   SubscriptionTier,
   SuperAdminModuleId,
   SuperAdminSubRole,
@@ -53,7 +54,10 @@ import { SuperAdminOverviewAndAnalytics } from './superadmin/SuperAdminOverviewA
 import { SuperAdminTenantsAndUsers } from './superadmin/SuperAdminTenantsAndUsers';
 import { SuperAdminBillingAndPlans } from './superadmin/SuperAdminBillingAndPlans';
 import { SuperAdminOperationsAndSupport } from './superadmin/SuperAdminOperationsAndSupport';
-import { SuperAdminPlatformGovernance } from './superadmin/SuperAdminPlatformGovernance';
+import {
+  IntegrationTestResult,
+  SuperAdminPlatformGovernance,
+} from './superadmin/SuperAdminPlatformGovernance';
 import { useI18n } from '../utils/i18n';
 
 interface SuperAdminViewProps {
@@ -107,9 +111,21 @@ interface SuperAdminViewProps {
   onSaveNotificationTemplate: (template: NotificationTemplate) => void;
   onSendPlatformNotification: (templateId: string, recipient: string, companyName?: string) => void;
   onToggleIntegration: (integrationId: string, reason: string) => void;
-  onTestIntegrationConnection: (
-    integrationId: string
-  ) => Promise<{ status: PlatformIntegration['status']; latencyMs: number }>;
+  onUpdateIntegrationConfig?: (
+    integrationId: string,
+    updates: {
+      environment?: 'sandbox' | 'production';
+      config?: Record<string, string | number | boolean>;
+      endpoint_label?: string;
+    },
+    reason: string
+  ) => void;
+  onFetchServerEnvStatus?: () => Promise<{
+    integrations: ServerIntegrationEnvStatus[];
+    recentWebhooks: { provider: string; receivedAt: string; summary: string }[];
+    error?: string;
+  }>;
+  onTestIntegrationConnection: (integrationId: string) => Promise<IntegrationTestResult>;
   onRetryBackgroundJob: (jobId: string) => void;
   onResolveSystemError: (errorId: string) => void;
   onResolveSecurityIncident: (incidentId: string, status: SecurityIncident['status'], notes: string) => void;
@@ -175,6 +191,8 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   onSaveNotificationTemplate,
   onSendPlatformNotification,
   onToggleIntegration,
+  onUpdateIntegrationConfig,
+  onFetchServerEnvStatus,
   onTestIntegrationConnection,
   onRetryBackgroundJob,
   onResolveSystemError,
@@ -314,8 +332,20 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Page Title */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+            {tr('Platform Control')}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            {tr('Manage companies, plans, payments, connected APIs, and platform safety.')}
+          </p>
+        </div>
+      </div>
+
       {/* Compact Sticky Context & Section Bar */}
-      <div className="sticky top-[64px] z-20 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky top-[64px] z-20 bg-white/95 dark:bg-[#1a2438]/95 backdrop-blur-sm border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
             {tr('Company')}:
@@ -331,7 +361,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               );
             }}
             aria-label="Select company to view"
-            className="min-w-0 flex-1 sm:max-w-[300px] text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50/80 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none"
+            className="min-w-0 flex-1 sm:max-w-[300px] text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 rounded-xl px-3 py-1.5 focus:outline-none"
           >
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
@@ -345,7 +375,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               onClick={() =>
                 onSwitchCompanyContext(defaultTenantId, 'Switched back to main company view.')
               }
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-[#151e30] hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{tr('Reset')}</span>
@@ -362,7 +392,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
             id="admin-mobile-section"
             value={activeModule}
             onChange={(e) => selectModule(e.target.value as SuperAdminModuleId)}
-            className="flex-1 sm:w-56 text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50/80 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none"
+            className="flex-1 sm:w-56 text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50/80 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 rounded-xl px-3 py-1.5 focus:outline-none"
           >
             {navGroups.map((group) => (
               <optgroup key={group.groupLabel} label={tr(group.groupLabel)}>
@@ -380,7 +410,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
 
       {/* Maintenance Mode Banner */}
       {platformSettings.maintenance_mode && (
-        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-sm flex items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
@@ -389,7 +419,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           </div>
           <button
             onClick={() => setActiveModule('settings')}
-            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap text-xs transition-colors"
+            className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap shrink-0 text-xs transition-colors cursor-pointer"
           >
             {tr('Change')}
           </button>
@@ -397,7 +427,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
       )}
 
       {/* Compact Mobile Quick Tabs */}
-      <div className="lg:hidden inline-flex w-full items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg gap-1">
+      <div className="lg:hidden inline-flex w-full items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl gap-1">
         {quickMobileModules
           .filter((qm) => allNavItems.some((item) => item.id === qm.id))
           .map((qm) => {
@@ -406,9 +436,9 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               <button
                 key={qm.id}
                 onClick={() => selectModule(qm.id)}
-                className={`flex-1 px-2 py-2 text-xs rounded-md text-center truncate transition-colors ${
+                className={`flex-1 px-2 py-2 text-xs rounded-lg text-center truncate transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold shadow-xs'
+                    ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                     : 'font-medium text-slate-500 dark:text-slate-400'
                 }`}
               >
@@ -420,7 +450,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
 
       {/* Desktop Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <aside className="hidden lg:block lg:col-span-3 bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-3 space-y-4 sticky top-[132px] max-h-[calc(100vh-9rem)] overflow-y-auto">
+        <aside className="hidden lg:block lg:col-span-3 bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-3 space-y-4 sticky top-[132px] max-h-[calc(100vh-9rem)] overflow-y-auto">
           {navGroups.map((group) => (
             <div key={group.groupLabel} className="space-y-1">
               <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -433,7 +463,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   <button
                     key={item.id}
                     onClick={() => selectModule(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-lg transition-colors ${
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-xl transition-colors cursor-pointer ${
                       isActive
                         ? 'font-semibold accent-tint accent-text'
                         : 'font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
@@ -444,7 +474,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                       <span className="truncate">{tr(item.label)}</span>
                     </span>
                     {item.badge ? (
-                      <span className="px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 font-mono text-xs font-semibold tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 font-mono text-xs font-semibold tabular-nums">
                         {item.badge}
                       </span>
                     ) : null}
@@ -566,6 +596,8 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               isFirebaseConnected={isFirebaseConnected}
               currentTheme={currentTheme}
               onToggleIntegration={onToggleIntegration}
+              onUpdateIntegrationConfig={onUpdateIntegrationConfig}
+              onFetchServerEnvStatus={onFetchServerEnvStatus}
               onTestIntegration={onTestIntegrationConnection}
               onRetryJob={onRetryBackgroundJob}
               onResolveSystemError={onResolveSystemError}

@@ -261,10 +261,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Customers & Groups')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Save people, companies, and tour groups you work with. Track what they paid and what they still owe.')}
           </p>
         </div>
@@ -272,7 +272,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 transition-opacity shrink-0 shadow-xs"
+          className="accent-bg inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shrink-0 shadow-xs whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           <span>{tr('Add Customer')}</span>
@@ -281,14 +281,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('All customers')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('All customers')}</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {summary.totalCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -296,14 +296,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Company accounts')}</span>
-            <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Company accounts')}</span>
+            <span className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
             {summary.groupCount}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -311,14 +311,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Total paid')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Total paid')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {formatMoney(summary.totalPaid)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -326,11 +326,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Still owed')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Still owed')}</span>
             <span
-              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 summary.totalOwed > 0
                   ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400'
                   : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -340,7 +340,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </span>
           </div>
           <div
-            className={`text-2xl font-semibold mt-2 font-mono tabular-nums ${
+            className={`kf-kpi-number text-[24px] sm:text-[28px] mt-2.5 ${
               summary.totalOwed > 0
                 ? 'text-rose-600 dark:text-rose-400'
                 : 'text-emerald-600 dark:text-emerald-400'
@@ -355,9 +355,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       </div>
 
       {/* Main Customers Table Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
             {categoryTabs.map((tab) => {
               const active = selectedCategory === tab.value;
               return (
@@ -365,9 +365,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   key={tab.value}
                   type="button"
                   onClick={() => setSelectedCategory(tab.value)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -378,7 +378,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50/70 dark:bg-[#0f172a]">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50/70 dark:bg-[#151e30]">
               <input
                 type="checkbox"
                 checked={onlyWithBalances}
@@ -395,7 +395,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name, company, phone, or TIN"
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
               {searchQuery && (
                 <button
@@ -415,7 +415,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm min-w-[920px]">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Name & company</th>
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Phone & email</th>
@@ -521,7 +521,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(c)}
-                            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                           >
                             Edit
                           </button>
@@ -597,14 +597,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           }
         >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Total paid</span>
               <span className="text-base font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5 block">
                 {formatMoney(selectedDossierCustomer.total_spent_rwf || 0)}
               </span>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Still owed</span>
               <span
                 className={`text-base font-semibold font-mono tabular-nums mt-0.5 block ${
@@ -617,14 +617,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               </span>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Payment rule</span>
               <span className="font-medium text-slate-900 dark:text-white mt-0.5 block">
                 {getFriendlyTerms(selectedDossierCustomer.credit_terms)}
               </span>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+            <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Discount</span>
               <span className="font-semibold font-mono text-slate-900 dark:text-white tabular-nums mt-0.5 block">
                 {selectedDossierCustomer.discount_rate_pct || 0}%
@@ -632,7 +632,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30] text-sm">
             <div>
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Phone & email</span>
               <span className="text-slate-900 dark:text-white font-medium mt-0.5 block">
@@ -680,11 +680,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </div>
 
             {customerBookings.length === 0 ? (
-              <div className="text-center py-6 text-slate-500 dark:text-slate-400 text-sm bg-slate-50/90 dark:bg-slate-800/40 rounded-xl">
+              <div className="text-center py-6 text-slate-500 dark:text-slate-400 text-sm bg-slate-50/90 dark:bg-[#151e30] rounded-xl">
                 No trips recorded for this customer yet.
               </div>
             ) : (
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/75">
                 {customerBookings.map((b) => {
                   const veh = vehicles.find((v) => v.id === b.vehicle_id);
                   return (
@@ -753,7 +753,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="e.g. Sarah Jenkins"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
 
@@ -762,7 +762,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             <select
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value as CustomerCategory })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="Corporate">Company</option>
               <option value="NGO / Diplomatic">NGO / Embassy</option>
@@ -781,7 +781,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="e.g. Bank of Kigali"
               value={formData.organization}
               onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
 
@@ -792,7 +792,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="e.g. 100293847"
               value={formData.tin_number}
               onChange={(e) => setFormData({ ...formData, tin_number: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -806,7 +806,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="+250 788 000 000"
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
             />
           </div>
 
@@ -817,7 +817,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="name@company.com"
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -833,7 +833,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   credit_terms: e.target.value as 'Immediate MoMo' | 'Net-15' | 'Net-30' | 'Pre-paid 50%',
                 })
               }
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="Immediate MoMo">Pay now (MoMo / Card)</option>
               <option value="Net-15">Pay in 15 days</option>
@@ -851,7 +851,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               placeholder="0"
               value={formData.discount_rate_pct}
               onChange={(e) => setFormData({ ...formData, discount_rate_pct: Number(e.target.value) })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -863,7 +863,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             placeholder="e.g. Kiyovu or Kimihurura"
             value={formData.address}
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
           />
         </div>
 
@@ -874,7 +874,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             placeholder="e.g. Likes Land Cruiser, needs French-speaking driver"
             value={formData.notes}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none resize-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none resize-none focus:border-slate-400"
           />
         </div>
       </ModalShell>
@@ -907,7 +907,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </div>
           }
         >
-          <div className="text-sm text-slate-600 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/40 p-4 rounded-xl space-y-1.5">
+          <div className="text-sm text-slate-600 dark:text-slate-400 bg-slate-50/90 dark:bg-[#151e30] p-4 rounded-xl space-y-1.5">
             <div>
               Customer:{' '}
               <strong className="font-semibold text-slate-900 dark:text-white">
@@ -939,7 +939,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               max={paymentModalCustomer.outstanding_balance_rwf || 99999999}
               value={paymentAmountInput}
               onChange={(e) => setPaymentAmountInput(Number(e.target.value))}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
             />
             {currency === 'USD' && (
               <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-1 block">
@@ -953,7 +953,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value as 'MTN Mobile Money' | 'Bank Transfer')}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="MTN Mobile Money">MTN Mobile Money (MoMo)</option>
               <option value="Bank Transfer">Bank transfer</option>

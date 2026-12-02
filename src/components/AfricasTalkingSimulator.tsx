@@ -20,6 +20,8 @@ interface AfricasTalkingSimulatorProps {
     status: 'On Time' | 'Delayed' | 'Landed' | 'Scheduled',
     delayMinutes?: number
   ) => void;
+  onSendRealSms?: (params: { to: string; message: string }) => Promise<any>;
+  onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
 }
 
 export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = ({
@@ -29,6 +31,8 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
   onDispatchSMS,
   onAdvanceCheckin,
   onUpdateFlightStatus,
+  onSendRealSms,
+  onLookupFlightStatus,
 }) => {
   const { language, tr } = useI18n();
   const activeBookings = bookings.filter((b) => b.status === 'Confirmed' || b.status === 'In Progress');
@@ -37,6 +41,8 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
   const [ussdResponse, setUssdResponse] = useState<string | null>(null);
   const [delayMinutes, setDelayMinutes] = useState(45);
   const [customLanguage, setCustomLanguage] = useState<'AUTO' | 'RW' | 'EN'>('AUTO');
+  const [smsGatewayNotice, setSmsGatewayNotice] = useState<string | null>(null);
+  const [flightCheckNotice, setFlightCheckNotice] = useState<string | null>(null);
 
   const currentBooking = bookings.find((b) => b.id === selectedBookingId) || activeBookings[0] || bookings[0];
   const currentDriver = currentBooking ? drivers.find((d) => d.id === currentBooking.driver_id) : null;
@@ -69,16 +75,62 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
         })
       : null;
 
-  const handleSimulateUSSD = () => {
+  const handleSendDriverSms = async () => {
+    if (!currentBooking) return;
+    const res = onDispatchSMS(currentBooking.id, effectiveLang);
+    if (onSendRealSms && currentDriver?.phone && (res?.messageText || smsPayload?.messageText)) {
+      setSmsGatewayNotice('Sending through SMS gateway...');
+      const gw = await onSendRealSms({
+        to: currentDriver.phone,
+        message: res?.messageText || smsPayload!.messageText,
+      });
+      if (gw?.ok) {
+        setSmsGatewayNotice(
+          gw.mode === 'demo-sandbox'
+            ? 'Sent in Demo Sandbox mode.'
+            : `Gateway accepted SMS${gw.messageId ? ` (ID: ${gw.messageId})` : ''}.`
+        );
+      } else {
+        setSmsGatewayNotice(
+          gw?.missingEnvVars?.length
+            ? `Saved locally (${gw.missingEnvVars.join(', ')} unset on server).`
+            : gw?.error || 'Saved locally.'
+        );
+      }
+    }
+  };
+
+  const handleSimulateUSSD = async () => {
     setUssdResponse('Dialing *134#...');
-    setTimeout(() => {
+    const cleaned = ussdInput.trim();
+    const stepText = cleaned === '*134#' ? '' : cleaned.replace(/^\*134\*/, '').replace(/#$/, '');
+    try {
+      const resp = await fetch('/api/webhooks/ussd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: `sim-${Date.now().toString().slice(-6)}`,
+          phoneNumber: currentDriver?.phone || '+250788123456',
+          serviceCode: '*134#',
+          text: stepText,
+        }),
+      });
+      const menuText = await resp.text();
+      if (currentBooking) {
+        onAdvanceCheckin(currentBooking.id);
+      }
+      setUssdResponse(
+        menuText ||
+          `Murakoze ${currentDriver?.name || 'Driver'}.\nTrip #${currentBooking?.id.slice(-4)} confirmed.`
+      );
+    } catch {
       if (currentBooking) {
         onAdvanceCheckin(currentBooking.id);
         setUssdResponse(
           `Murakoze ${currentDriver?.name || 'Driver'}.\nTrip #${currentBooking.id.slice(-4)} confirmed.\nCar: ${currentVehicle?.plate_number}.\nPickup: Kigali Airport.`
         );
       }
-    }, 400);
+    }
   };
 
   return (
@@ -86,20 +138,20 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Driver Text & Phone Demo')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('Send trip texts to your driver in Kinyarwanda or English, and test how drivers check in with *134# with zero internet.')}
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-sm shrink-0 border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] px-4 py-2.5 rounded-xl kf-card">
+        <div className="flex items-center gap-4 text-sm shrink-0 border border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] px-4 py-2.5 rounded-2xl kf-card">
           <div>
             <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Phone line')}</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">MTN / Airtel Ready</span>
           </div>
-          <div className="h-7 w-px bg-slate-200 dark:bg-slate-800" />
+          <div className="h-7 w-px bg-slate-200 dark:bg-slate-700/75" />
           <div>
             <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Speed')}</span>
             <span className="font-mono font-semibold text-slate-900 dark:text-white">&lt; 3 sec</span>
@@ -108,10 +160,10 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
       </div>
 
       {/* Main Operational Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Active Trip Picker Strip */}
-        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">
+        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5">
             {tr('Pick a trip')}:
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -127,10 +179,10 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                     setSelectedBookingId(b.id);
                     setUssdResponse(null);
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center justify-between gap-2 border transition-colors min-w-0 ${
+                  className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between gap-2 border transition-colors min-w-0 ${
                     isSelected
                       ? 'accent-bg border-transparent shadow-xs'
-                      : 'bg-white dark:bg-[#0f172a] text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      : 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                   }`}
                 >
                   <span className="truncate">{b.client_name}</span>
@@ -142,22 +194,22 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
         </div>
 
         {/* 2-Column Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80 dark:divide-slate-800">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80 dark:divide-slate-700/75">
           {/* Left: SMS & Flight Delay */}
-          <div className="lg:col-span-7 divide-y divide-slate-200/80 dark:divide-slate-800">
+          <div className="lg:col-span-7 divide-y divide-slate-200/80 dark:divide-slate-700/75">
             {/* Send Text to Driver */}
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   {tr('Send text to driver')}
                 </h2>
-                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   {tr('SMS ready')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Driver')}</span>
                   <div className="font-medium text-slate-900 dark:text-white mt-0.5">
                     {currentDriver?.name || tr('Not picked')}
@@ -167,7 +219,7 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40">
+                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Car')}</span>
                   <div className="font-medium text-slate-900 dark:text-white mt-0.5">
                     {currentVehicle?.model_name}
@@ -182,7 +234,7 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                 <label className="block text-slate-600 dark:text-slate-400 text-xs font-medium mb-1.5">
                   {tr('Pick language')}:
                 </label>
-                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg w-full sm:w-auto">
+                <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl w-full sm:w-auto">
                   {[
                     { id: 'AUTO' as const, label: tr('Auto') },
                     { id: 'RW' as const, label: 'Kinyarwanda' },
@@ -192,9 +244,9 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                       key={lang.id}
                       type="button"
                       onClick={() => setCustomLanguage(lang.id)}
-                      className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors flex-1 sm:flex-initial ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex-1 sm:flex-initial ${
                         customLanguage === lang.id
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -208,22 +260,27 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
                   {tr('Message preview')}
                 </div>
-                <div className="p-4 bg-slate-50/90 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono text-slate-900 dark:text-white whitespace-pre-line leading-relaxed">
+                <div className="p-4 bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 rounded-xl text-sm font-mono text-slate-900 dark:text-white whitespace-pre-line leading-relaxed">
                   {smsPayload?.messageText}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="text-sm text-slate-500 dark:text-slate-400">
+                <div className="text-sm text-slate-500 dark:text-slate-400">
                   {tr('Status')}:{' '}
                   <strong className="font-semibold text-slate-900 dark:text-white">
                     {currentBooking?.dispatch_status || tr('Not sent')}
                   </strong>
-                </span>
+                  {smsGatewayNotice && (
+                    <div className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">
+                      {smsGatewayNotice}
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => currentBooking && onDispatchSMS(currentBooking.id, effectiveLang)}
+                  onClick={handleSendDriverSms}
                   className="accent-bg inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg hover:opacity-95 shadow-xs"
                 >
                   <Send className="w-4 h-4" />
@@ -245,7 +302,7 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                 {tr("If a guest's plane is late, the driver gets a text right away with the new pickup time.")}
               </p>
 
-              <div className="p-4 bg-slate-50/90 dark:bg-slate-800/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+              <div className="p-4 bg-slate-50/90 dark:bg-[#151e30] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Flight')}</span>
                   <div className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
@@ -270,7 +327,7 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                   <select
                     value={delayMinutes}
                     onChange={(e) => setDelayMinutes(Number(e.target.value))}
-                    className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-2.5 py-1.5 text-sm font-mono outline-none"
+                    className="bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-2.5 py-1.5 text-sm font-mono outline-none"
                   >
                     <option value={30}>+30 min</option>
                     <option value={45}>+45 min</option>
@@ -288,19 +345,48 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                   <button
                     type="button"
                     onClick={() => currentBooking && onUpdateFlightStatus(currentBooking.id, 'On Time', 0)}
-                    className="px-3.5 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="px-3.5 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60"
                   >
                     {tr('Reset')}
                   </button>
+
+                  {onLookupFlightStatus && currentBooking?.flight_number && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await onLookupFlightStatus(currentBooking.id, currentBooking.flight_number!);
+                        if (res?.ok && res?.found) {
+                          setFlightCheckNotice(
+                            `${res.flightIata}: ${res.mappedStatus}${res.delayMinutes ? ` (+${res.delayMinutes}m)` : ''}`
+                          );
+                        } else {
+                          setFlightCheckNotice(
+                            res?.missingEnvVars?.length
+                              ? `Radar key unset (${res.missingEnvVars.join(', ')}).`
+                              : res?.error || 'Flight radar check unavailable.'
+                          );
+                        }
+                      }}
+                      className="px-3.5 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    >
+                      Check live radar
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {flightCheckNotice && (
+                <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-xs text-blue-800 dark:text-blue-200 font-medium">
+                  {flightCheckNotice}
+                </div>
+              )}
 
               {currentBooking?.flight_status === 'Delayed' && (
                 <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-xl space-y-2 text-sm">
                   <div className="text-rose-700 dark:text-rose-400 font-semibold">
                     {tr('Text sent to driver about late flight')}
                   </div>
-                  <div className="font-mono text-sm text-slate-900 dark:text-white bg-white dark:bg-[#0f172a] p-3.5 rounded-lg border border-rose-100 dark:border-slate-800 whitespace-pre-line">
+                  <div className="font-mono text-sm text-slate-900 dark:text-white bg-white dark:bg-[#151e30] p-3.5 rounded-lg border border-rose-100 dark:border-slate-700/75 whitespace-pre-line">
                     {flightDelayPayload?.messageText}
                   </div>
                 </div>
@@ -311,10 +397,10 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
           {/* Right: Driver Phone (*134#) */}
           <div className="lg:col-span-5 p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 {tr('Driver phone (*134#)')}
               </h2>
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 {tr('No internet needed')}
               </span>
             </div>
@@ -323,20 +409,20 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
               {tr('Drivers dial *134# on any phone to confirm they got the job — no mobile data needed.')}
             </p>
 
-            {/* High-Contrast Offline Phone Screen */}
-            <div className="bg-slate-900 text-slate-100 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs text-slate-400 font-mono border-b border-slate-800 pb-2.5">
+            {/* Clean Offline Phone Screen */}
+            <div className="bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono border-b border-slate-200 dark:border-slate-700/75 pb-2.5">
                 <span>MTN / AIRTEL</span>
-                <span className="text-emerald-400">USSD READY</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">USSD READY</span>
               </div>
 
-              <div className="bg-slate-800/80 rounded-lg p-3.5 text-sm font-mono text-slate-100 min-h-[104px] flex flex-col justify-center whitespace-pre-line leading-relaxed">
+              <div className="bg-white dark:bg-[#1a2438] border border-emerald-200/80 dark:border-emerald-700/40 rounded-xl p-3.5 text-sm font-mono text-emerald-900 dark:text-emerald-200 min-h-[104px] flex flex-col justify-center whitespace-pre-line leading-relaxed">
                 {ussdResponse ? (
                   ussdResponse
                 ) : (
                   <div>
-                    <div className="font-semibold text-emerald-400">{tr('Phone screen ready')}</div>
-                    <div className="mt-1 text-slate-300">
+                    <div className="font-semibold text-emerald-700 dark:text-emerald-400">{tr('Phone screen ready')}</div>
+                    <div className="mt-1 text-slate-600 dark:text-slate-300">
                       {tr('Dial *134# to confirm trip')} #{currentBooking?.id.slice(-4)}.
                     </div>
                   </div>
@@ -348,12 +434,12 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                   type="text"
                   value={ussdInput}
                   onChange={(e) => setUssdInput(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm text-center font-semibold tracking-widest outline-none"
+                  className="w-full bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white font-mono text-sm text-center font-semibold tracking-widest outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleSimulateUSSD}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm inline-flex items-center gap-1.5 shrink-0 transition-colors"
                 >
                   <Phone className="w-4 h-4" />
                   <span>{tr('Dial')}</span>
@@ -387,10 +473,10 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
                       key={item.stage}
                       type="button"
                       onClick={() => currentBooking && onAdvanceCheckin(currentBooking.id, item.stage)}
-                      className={`w-full p-3 rounded-lg text-left border flex items-center justify-between transition-colors ${
+                      className={`w-full p-3 rounded-xl text-left border flex items-center justify-between transition-colors ${
                         active
                           ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800'
+                          : 'bg-white dark:bg-[#151e30] border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
                       }`}
                     >
                       <span>{item.label}</span>

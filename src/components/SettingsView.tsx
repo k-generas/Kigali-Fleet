@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Trash2, ExternalLink, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Trash2, ExternalLink, CheckCircle2, Mail, Clock } from 'lucide-react';
 import { ModalShell } from './ModalShell';
-import { Company, CompanySettings, User, UserRole, SubscriptionTier, Vehicle } from '../types';
+import { Company, CompanySettings, User, UserRole, SubscriptionTier, Vehicle, StaffInvite } from '../types';
 import { ColorTheme } from '../theme';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
 import { useI18n } from '../utils/i18n';
@@ -10,12 +10,14 @@ interface SettingsViewProps {
   currentCompany: Company;
   settings: CompanySettings;
   users: User[];
+  staffInvites?: StaffInvite[];
   currentUser: User;
   tiers: SubscriptionTier[];
   currentTheme: ColorTheme;
   onUpdateCompanyProfile: (profile: Partial<Company>) => void;
   onUpdateCompanySettings: (settings: Partial<CompanySettings>) => void;
   onInviteStaffMember: (staff: Omit<User, 'id'>) => void;
+  onRevokeStaffInvite?: (inviteId: string) => void;
   onUpdateStaffRole: (userId: string, role: UserRole) => void;
   onUpdateStaffStatus: (userId: string, status: 'Active' | 'Invited' | 'Deactivated') => void;
   onDeleteStaffMember: (userId: string) => void;
@@ -28,6 +30,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   currentCompany,
   settings,
   users,
+  staffInvites = [],
   currentUser,
   tiers,
   vehicles = [],
@@ -35,6 +38,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateCompanyProfile,
   onUpdateCompanySettings,
   onInviteStaffMember,
+  onRevokeStaffInvite,
   onUpdateStaffRole,
   onUpdateStaffStatus,
   onDeleteStaffMember,
@@ -89,6 +93,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePhone, setInvitePhone] = useState('+250 788 ');
   const [inviteRole, setInviteRole] = useState<UserRole>('dispatcher');
+
+  useEffect(() => {
+    setCompanyName(currentCompany.name);
+    setTinNumber(currentCompany.tin_number);
+    setBusinessType(currentCompany.business_type);
+    setPhone(currentCompany.phone);
+    setEmail(currentCompany.email);
+    setCity(currentCompany.city);
+  }, [
+    currentCompany.id,
+    currentCompany.name,
+    currentCompany.tin_number,
+    currentCompany.business_type,
+    currentCompany.phone,
+    currentCompany.email,
+    currentCompany.city,
+  ]);
+
+  useEffect(() => {
+    setTurnaroundHours(settings.turnaround_buffer_hours);
+    setMaintenanceAutoLock(settings.maintenance_auto_lock);
+    setCtAlertDays(settings.controle_technique_alert_days);
+    setMaxDriverHours(settings.max_driver_hours_per_day);
+    setStorefrontTagline(
+      settings.storefront_tagline || 'Clean 4x4 cars, friendly drivers, and airport pickups across Rwanda'
+    );
+    setStorefrontInstantBooking(settings.storefront_instant_booking ?? true);
+    setStorefrontDepositPercent(settings.storefront_deposit_percent || 30);
+    setStorefrontWhatsapp(settings.storefront_whatsapp || '+250 788 312 000');
+    setStorefrontPublishedVehicles(settings.storefront_published_vehicles || []);
+    setSenderId(settings.sms_sender_id);
+    setDefaultLanguage(settings.sms_default_language);
+    setAutoFlightAlerts(settings.auto_flight_delay_alerts);
+    setCustomerBookingSms(settings.customer_booking_sms);
+  }, [settings]);
+
+  const pendingInvites = staffInvites.filter((inv) => inv.status === 'Pending');
 
   const triggerSavedToast = () => {
     setShowSavedToast(true);
@@ -168,7 +209,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { id: 'operations', label: 'Booking rules' },
     { id: 'storefront', label: 'Booking website' },
     { id: 'sms', label: 'SMS alerts' },
-    { id: 'employees', label: `Your team (${users.length})` },
+    { id: 'employees', label: `Your team (${users.length + pendingInvites.length})` },
     { id: 'subscription', label: 'Your plan' },
   ] as const;
 
@@ -184,21 +225,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Settings')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {currentCompany.name} · Workspace preferences, website controls, and team access
           </p>
         </div>
       </div>
 
       {/* Settings Layout Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr]">
           <nav
             aria-label="Settings sections"
-            className="border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 p-3 flex md:flex-col gap-1 overflow-x-auto bg-slate-50/60 dark:bg-slate-900/30"
+            className="border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-700/75 p-3 flex md:flex-col gap-1 overflow-x-auto bg-slate-50/70 dark:bg-[#151e30]"
           >
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -207,9 +248,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`text-left px-3.5 py-2 rounded-lg text-sm whitespace-nowrap transition-colors ${
+                  className={`text-left px-3.5 py-2.5 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
-                      ? 'font-medium bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      ? 'font-semibold bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
                   }`}
                 >
@@ -223,7 +264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'profile' && (
             <form onSubmit={handleSaveProfile} className="flex flex-col justify-between min-w-0">
               <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="sm:col-span-2 pb-3 border-b border-slate-200 dark:border-slate-700/75">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Company details')}
                   </h5>
@@ -237,7 +278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="text"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
                     required
                   />
                 </div>
@@ -251,7 +292,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={tinNumber}
                     onChange={(e) => setTinNumber(e.target.value)}
                     placeholder="9-digit TIN"
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none focus:border-emerald-500"
                     required
                   />
                 </div>
@@ -263,7 +304,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={businessType}
                     onChange={(e) => setBusinessType(e.target.value as any)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm outline-none"
                   >
                     <option value="Car Rental">Car rental</option>
                     <option value="Tour Operator">Tour company</option>
@@ -280,7 +321,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
                     required
                   />
                 </div>
@@ -293,7 +334,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none focus:border-emerald-500"
                     required
                   />
                 </div>
@@ -306,19 +347,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400"
+                    className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500"
                     required
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {tr('Shown on guest receipts, contracts and your booking website.')}
                 </span>
                 <button
                   type="submit"
-                  className="accent-bg px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+                  className="accent-bg px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tr('Save changes')}
                 </button>
@@ -330,13 +371,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'operations' && (
             <form onSubmit={handleSaveOperations} className="flex flex-col justify-between min-w-0">
               <div className="p-6 space-y-4">
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="pb-3 border-b border-slate-200 dark:border-slate-700/75">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Car & driver rules')}
                   </h5>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                <div className="divide-y divide-slate-100 dark:divide-slate-700/50 text-sm">
                   <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <div className="font-medium text-slate-900 dark:text-white">
@@ -353,7 +394,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         max="24"
                         value={turnaroundHours}
                         onChange={(e) => setTurnaroundHours(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-center rounded-lg px-2 py-1.5 outline-none"
+                        className="w-20 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono text-center rounded-xl px-2 py-1.5 outline-none"
                       />
                       <span className="text-slate-500 dark:text-slate-400 text-xs">{tr('hours')}</span>
                     </div>
@@ -373,7 +414,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="checkbox"
                         checked={maintenanceAutoLock}
                         onChange={(e) => setMaintenanceAutoLock(e.target.checked)}
-                        className="w-4 h-4 accent-slate-900 dark:accent-white rounded"
+                        className="w-4 h-4 accent-emerald-600 rounded"
                       />
                       <span className="text-sm font-medium text-slate-900 dark:text-white">
                         {maintenanceAutoLock ? tr('On') : tr('Off')}
@@ -397,7 +438,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         max="60"
                         value={ctAlertDays}
                         onChange={(e) => setCtAlertDays(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-center rounded-lg px-2 py-1.5 outline-none"
+                        className="w-20 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono text-center rounded-xl px-2 py-1.5 outline-none"
                       />
                       <span className="text-slate-500 dark:text-slate-400 text-xs">{tr('days before')}</span>
                     </div>
@@ -419,7 +460,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         max="16"
                         value={maxDriverHours}
                         onChange={(e) => setMaxDriverHours(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-center rounded-lg px-2 py-1.5 outline-none"
+                        className="w-20 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono text-center rounded-xl px-2 py-1.5 outline-none"
                       />
                       <span className="text-slate-500 dark:text-slate-400 text-xs">{tr('hours / day')}</span>
                     </div>
@@ -427,13 +468,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {tr('Keep your cars clean between trips and keep drivers safe.')}
                 </span>
                 <button
                   type="submit"
-                  className="accent-bg px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+                  className="accent-bg px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tr('Save rules')}
                 </button>
@@ -445,7 +486,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'storefront' && (
             <form onSubmit={handleSaveStorefront} className="flex flex-col justify-between min-w-0">
               <div className="p-6 space-y-5 text-sm">
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="pb-3 border-b border-slate-200 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-2">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Your booking website')}
                   </h5>
@@ -461,7 +502,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   )}
                 </div>
 
-                <div className="p-4 bg-slate-50/90 dark:bg-slate-800/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 bg-slate-50/90 dark:bg-[#151e30] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <span className="text-xs text-slate-500 dark:text-slate-400 block">
                       {tr('Your website link')}:
@@ -473,11 +514,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const url = `${window.location.origin}${window.location.pathname}?tab=storefront`;
+                      const companyKey = currentCompany?.slug || currentCompany?.id || '';
+                      const companyQuery = companyKey ? `&company=${encodeURIComponent(companyKey)}` : '';
+                      const url = `${window.location.origin}${window.location.pathname}?tab=storefront${companyQuery}`;
                       navigator.clipboard?.writeText(url);
                       triggerSavedToast();
                     }}
-                    className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 font-medium text-xs hover:bg-slate-50 dark:hover:bg-slate-800 self-start sm:self-auto shrink-0"
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-800/70 self-start sm:self-auto shrink-0 cursor-pointer"
                   >
                     {tr('Copy link')}
                   </button>
@@ -492,7 +535,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       rows={2}
                       value={storefrontTagline}
                       onChange={(e) => setStorefrontTagline(e.target.value)}
-                      className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+                      className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
                     />
                   </div>
 
@@ -505,7 +548,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={storefrontWhatsapp}
                       onChange={(e) => setStorefrontWhatsapp(e.target.value)}
                       placeholder="+250 788 312 000"
-                      className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+                      className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
                     />
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {tr('Guests can tap this number to chat with you on WhatsApp.')}
@@ -513,7 +556,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-b border-slate-100 dark:border-slate-800">
+                <div className="divide-y divide-slate-100 dark:divide-slate-700/50 border-t border-b border-slate-100 dark:border-slate-700/75">
                   <div className="py-3.5 flex items-center justify-between gap-4">
                     <div>
                       <div className="font-medium text-slate-900 dark:text-white">
@@ -528,7 +571,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="checkbox"
                         checked={storefrontInstantBooking}
                         onChange={(e) => setStorefrontInstantBooking(e.target.checked)}
-                        className="w-4 h-4 accent-slate-900 dark:accent-white rounded"
+                        className="w-4 h-4 accent-emerald-600 rounded"
                       />
                       <span className="font-medium text-slate-900 dark:text-white">
                         {storefrontInstantBooking ? tr('On') : tr('Off')}
@@ -553,7 +596,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         step="5"
                         value={storefrontDepositPercent}
                         onChange={(e) => setStorefrontDepositPercent(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-center rounded-lg px-2 py-1.5 outline-none"
+                        className="w-20 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono text-center rounded-xl px-2 py-1.5 outline-none"
                       />
                       <span className="text-slate-500 dark:text-slate-400">%</span>
                     </div>
@@ -571,17 +614,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+                    <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl overflow-x-auto">
                       <table className="w-full border-collapse text-sm">
                         <thead>
-                          <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                             <th className="py-2.5 px-3.5">{tr('Car & plate')}</th>
                             <th className="py-2.5 px-3.5">{tr('Type')}</th>
                             <th className="py-2.5 px-3.5 text-right">{tr('Price / day')}</th>
                             <th className="py-2.5 px-3.5 text-right">{tr('Show online')}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                           {vehicles.map((v) => {
                             const isHidden = storefrontPublishedVehicles.includes(v.id);
                             return (
@@ -647,13 +690,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {tr('Let guests see your free cars and book online from their phone.')}
                 </span>
                 <button
                   type="submit"
-                  className="accent-bg px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+                  className="accent-bg px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tr('Save website')}
                 </button>
@@ -665,7 +708,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'sms' && (
             <form onSubmit={handleSaveSms} className="flex flex-col justify-between min-w-0">
               <div className="p-6 space-y-4 text-sm">
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="pb-3 border-b border-slate-200 dark:border-slate-700/75">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Text message (SMS) alerts')}
                   </h5>
@@ -680,7 +723,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="text"
                       value={senderId}
                       onChange={(e) => setSenderId(e.target.value)}
-                      className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+                      className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 font-mono outline-none focus:border-emerald-500"
                       required
                     />
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -695,7 +738,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <select
                       value={defaultLanguage}
                       onChange={(e) => setDefaultLanguage(e.target.value as any)}
-                      className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none"
+                      className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none"
                     >
                       <option value="EN/RW">Kinyarwanda & English</option>
                       <option value="RW">Kinyarwanda Only</option>
@@ -705,7 +748,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
+                <div className="divide-y divide-slate-100 dark:divide-slate-700/50 border-t border-slate-100 dark:border-slate-700/75">
                   <div className="py-3.5 flex items-center justify-between gap-4">
                     <div>
                       <div className="font-medium text-slate-900 dark:text-white">
@@ -720,7 +763,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="checkbox"
                         checked={autoFlightAlerts}
                         onChange={(e) => setAutoFlightAlerts(e.target.checked)}
-                        className="w-4 h-4 accent-slate-900 dark:accent-white rounded"
+                        className="w-4 h-4 accent-emerald-600 rounded"
                       />
                       <span className="font-medium text-slate-900 dark:text-white">
                         {autoFlightAlerts ? tr('On') : tr('Off')}
@@ -742,7 +785,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="checkbox"
                         checked={customerBookingSms}
                         onChange={(e) => setCustomerBookingSms(e.target.checked)}
-                        className="w-4 h-4 accent-slate-900 dark:accent-white rounded"
+                        className="w-4 h-4 accent-emerald-600 rounded"
                       />
                       <span className="font-medium text-slate-900 dark:text-white">
                         {customerBookingSms ? tr('On') : tr('Off')}
@@ -752,13 +795,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+              <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {tr('Send automatic text messages to drivers and guests—works on any simple phone.')}
                 </span>
                 <button
                   type="submit"
-                  className="accent-bg px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+                  className="accent-bg px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tr('Save alerts')}
                 </button>
@@ -769,7 +812,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* 5. Team & Staff */}
           {activeTab === 'employees' && (
             <div className="min-w-0">
-              <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Your team')}
@@ -781,7 +824,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsInviteModalOpen(true)}
-                  className="accent-bg px-3.5 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+                  className="accent-bg px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tr('Add team member')}
                 </button>
@@ -790,7 +833,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm min-w-[640px]">
                   <thead>
-                    <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                       <th className="py-3 px-4">{tr('Name')}</th>
                       <th className="py-3 px-4">{tr('Phone & email')}</th>
                       <th className="py-3 px-4">{tr('Role')}</th>
@@ -798,7 +841,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <th className="py-3 px-4 text-right">{tr('Actions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
                     {users.map((u) => {
                       const isCurrent = u.id === currentUser.id;
                       const isPaused = u.status === 'Deactivated';
@@ -821,7 +864,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               value={u.role}
                               disabled={isCurrent}
                               onChange={(e) => onUpdateStaffRole(u.id, e.target.value as UserRole)}
-                              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer disabled:opacity-60"
+                              className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white text-xs rounded-xl px-2.5 py-1.5 outline-none cursor-pointer disabled:opacity-60"
                             >
                               <option value="owner">Owner</option>
                               <option value="manager">Manager</option>
@@ -866,13 +909,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {pendingInvites.length > 0 && (
+                <div className="border-t border-slate-200/80 dark:border-slate-700/75 px-6 py-4 space-y-3 bg-slate-50/50 dark:bg-[#151e30]/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{tr('Pending invitations')} ({pendingInvites.length})</span>
+                    </div>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {tr('Automatically linked when your colleague signs in or creates an account with this email.')}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-200/70 dark:divide-slate-700/50 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30]">
+                    {pendingInvites.map((inv) => (
+                      <div key={inv.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                            <Mail className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-white truncate">{inv.name}</div>
+                            <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {inv.email} {inv.phone ? `· ${inv.phone}` : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="text-xs font-medium capitalize text-slate-700 dark:text-slate-200">
+                            {inv.role}
+                          </span>
+                          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                            {tr('Waiting for sign-up')}
+                          </span>
+                          {onRevokeStaffInvite && (
+                            <button
+                              type="button"
+                              onClick={() => onRevokeStaffInvite(inv.id)}
+                              className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline"
+                            >
+                              {tr('Revoke')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* 6. Your Plan */}
           {activeTab === 'subscription' && (
             <div className="min-w-0 p-6 space-y-5">
-              <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">
                     {tr('Your current plan')}
@@ -885,7 +977,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h5>
                 </div>
                 <div className="text-right">
-                  <div className="text-lg font-semibold font-mono text-slate-900 dark:text-white tabular-nums">
+                  <div className="kf-kpi-number text-lg text-slate-900 dark:text-white">
                     {formatMoney(currentTierObj.monthly_fee_rwf)}{' '}
                     <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">
                       / {tr('month')}
@@ -900,10 +992,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return (
                     <div
                       key={t.id}
-                      className={`p-5 rounded-xl border flex flex-col justify-between transition-all ${
+                      className={`p-5 rounded-2xl border flex flex-col justify-between transition-all ${
                         isSelected
-                          ? 'bg-slate-50/70 dark:bg-slate-800/30 accent-border shadow-xs'
-                          : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800'
+                          ? 'bg-slate-50/70 dark:bg-[#151e30] accent-border shadow-xs'
+                          : 'bg-white dark:bg-[#1a2438] border-slate-200/80 dark:border-slate-700/75'
                       }`}
                     >
                       <div>
@@ -917,7 +1009,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-xl font-semibold font-mono text-slate-900 dark:text-white mt-1.5 tabular-nums">
+                        <div className="kf-kpi-number text-2xl text-slate-900 dark:text-white mt-2">
                           {formatMoney(t.monthly_fee_rwf)}
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -939,7 +1031,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onSelectTier(t.id);
                             triggerSavedToast();
                           }}
-                          className="w-full py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                          className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/75 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                         >
                           {tr('Choose')} {t.name}
                         </button>
@@ -947,7 +1039,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <button
                           type="button"
                           disabled
-                          className="w-full py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 cursor-default"
+                          className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-[#151e30] text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-default"
                         >
                           {tr('Current plan')}
                         </button>
@@ -974,13 +1066,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setIsInviteModalOpen(false)}
-              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/75 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {tr('Cancel')}
             </button>
             <button
               type="submit"
-              className="accent-bg px-4 py-2 rounded-lg font-medium shadow-xs cursor-pointer"
+              className="accent-bg px-4 py-2.5 rounded-xl font-semibold shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               {tr('Send invite')}
             </button>
@@ -996,7 +1088,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             value={inviteName}
             onChange={(e) => setInviteName(e.target.value)}
             placeholder="e.g. Jean-Luc Habineza"
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
             required
           />
         </div>
@@ -1010,7 +1102,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="name@company.rw"
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
             required
           />
         </div>
@@ -1023,7 +1115,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             type="text"
             value={invitePhone}
             onChange={(e) => setInvitePhone(e.target.value)}
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 font-mono outline-none focus:border-emerald-500"
             required
           />
         </div>
@@ -1035,7 +1127,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <select
             value={inviteRole}
             onChange={(e) => setInviteRole(e.target.value as UserRole)}
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none"
           >
             <option value="dispatcher">Trip coordinator (Daily trips & drivers)</option>
             <option value="manager">Manager (Cars, drivers & bookings)</option>

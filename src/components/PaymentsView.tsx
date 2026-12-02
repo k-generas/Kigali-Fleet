@@ -26,6 +26,24 @@ interface PaymentsViewProps {
   onAddPayment: (payment: Omit<PaymentRecord, 'id' | 'created_at'>) => void;
   onUpdatePaymentStatus: (id: string, status: PaymentRecordStatus, amountPaid?: number) => void;
   onGenerateEBM: (paymentId: string) => string | null;
+  onInitiateMoMo?: (params: {
+    paymentId: string;
+    bookingId: string;
+    amountRwf: number;
+    phone: string;
+    payerMessage?: string;
+  }) => Promise<any>;
+  onCheckMoMoStatus?: (referenceId: string) => Promise<any>;
+  onInitiateFlutterwaveMoMo?: (params: {
+    paymentId: string;
+    bookingId: string;
+    amountRwf: number;
+    phone: string;
+    email?: string;
+    fullname: string;
+    network?: 'MTN' | 'AIRTEL';
+  }) => Promise<any>;
+  onSubmitRealEbm?: (paymentId: string) => Promise<any>;
 }
 
 export function getMethodBadge(method: PaymentMethod) {
@@ -100,6 +118,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   onAddPayment,
   onUpdatePaymentStatus,
   onGenerateEBM,
+  onInitiateMoMo,
+  onCheckMoMoStatus,
+  onInitiateFlutterwaveMoMo,
+  onSubmitRealEbm,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
 
@@ -109,8 +131,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
   const [momoModalPayment, setMomoModalPayment] = useState<PaymentRecord | null>(null);
-  const [momoPinInput, setMomoPinInput] = useState('');
+  const [momoPhoneInput, setMomoPhoneInput] = useState('');
+  const [momoGateway, setMomoGateway] = useState<'mtn-direct' | 'flutterwave'>('mtn-direct');
+  const [momoNetwork, setMomoNetwork] = useState<'MTN' | 'AIRTEL'>('MTN');
+  const [momoRefId, setMomoRefId] = useState<string | null>(null);
+  const [momoSending, setMomoSending] = useState(false);
   const [momoNotice, setMomoNotice] = useState<string | null>(null);
+  const [ebmSubmittingId, setEbmSubmittingId] = useState<string | null>(null);
+  const [paymentActionNotice, setPaymentActionNotice] = useState<string | null>(null);
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -204,21 +232,119 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
   const handleOpenMoMoPrompt = (payment: PaymentRecord) => {
     setMomoModalPayment(payment);
-    setMomoPinInput('');
+    setMomoPhoneInput(payment.customer_phone || '+250 788 123 456');
+    setMomoGateway('mtn-direct');
+    setMomoNetwork(payment.payment_method === 'Airtel Money' ? 'AIRTEL' : 'MTN');
+    setMomoRefId(payment.provider_ref || null);
     setMomoNotice(null);
+  };
+
+  const handleSendMoMoRequest = async () => {
+    if (!momoModalPayment) return;
+    const unpaid = Math.max(100, (momoModalPayment.expected_amount_rwf || 0) - (momoModalPayment.amount_rwf || 0));
+    const chargeAmount = unpaid > 0 ? unpaid : momoModalPayment.expected_amount_rwf;
+    setMomoSending(true);
+    setMomoNotice('Sending mobile money request...');
+
+    try {
+      if (momoGateway === 'flutterwave' && onInitiateFlutterwaveMoMo) {
+        const res = await onInitiateFlutterwaveMoMo({
+          paymentId: momoModalPayment.id,
+          bookingId: momoModalPayment.booking_id,
+          amountRwf: chargeAmount,
+          phone: momoPhoneInput,
+          fullname: momoModalPayment.customer_name,
+          network: momoNetwork,
+        });
+        if (res?.ok) {
+          if (res.txRef) setMomoRefId(res.txRef);
+          setMomoNotice(
+            res.mode === 'demo-sandbox'
+              ? `Demo Sandbox reference ${res.txRef}. Click Mark as paid to simulate settlement.`
+              : `Flutterwave ${momoNetwork} MoMo request sent (Ref: ${res.txRef || 'pending'}). Ask guest to confirm on phone.`
+          );
+        } else {
+          setMomoNotice(
+            res?.missingEnvVars?.length
+              ? `Flutterwave server keys not configured (${res.missingEnvVars.join(', ')}). Use Mark as paid for offline confirmation.`
+              : res?.error || 'Could not initiate Flutterwave MoMo request.'
+          );
+        }
+      } else if (onInitiateMoMo) {
+        const res = await onInitiateMoMo({
+          paymentId: momoModalPayment.id,
+          bookingId: momoModalPayment.booking_id,
+          amountRwf: chargeAmount,
+          phone: momoPhoneInput,
+          payerMessage: `KigaliFleet #${momoModalPayment.booking_id}`,
+        });
+        if (res?.ok) {
+          if (res.referenceId) setMomoRefId(res.referenceId);
+          setMomoNotice(
+            res.mode === 'demo-sandbox'
+              ? `Demo Sandbox reference ${res.referenceId}. Click Mark as paid to finish.`
+              : `MTN MoMo RequestToPay accepted (Ref: ${res.referenceId}). Customer should approve *182*8*1#.`
+          );
+        } else {
+          setMomoNotice(
+            res?.missingEnvVars?.length
+              ? `MTN MoMo keys missing on server (${res.missingEnvVars.join(', ')}). Configure in API Control Center or reconcile manually.`
+              : res?.error || 'Could not initiate MTN MoMo request.'
+          );
+        }
+      } else {
+        setMomoNotice('Ready for manual confirmation (*182*8*1#).');
+      }
+    } finally {
+      setMomoSending(false);
+    }
+  };
+
+  const handlePollMoMoStatus = async () => {
+    if (!momoModalPayment || !momoRefId || !onCheckMoMoStatus) return;
+    setMomoSending(true);
+    try {
+      const res = await onCheckMoMoStatus(momoRefId);
+      if (res?.status === 'SUCCESSFUL') {
+        onUpdatePaymentStatus(momoModalPayment.id, 'Paid', momoModalPayment.expected_amount_rwf);
+        setMomoNotice('Confirmed paid via MTN MoMo (' + momoRefId + ').');
+        setTimeout(() => {
+          setMomoModalPayment(null);
+          setMomoNotice(null);
+        }, 1200);
+      } else {
+        setMomoNotice(`MTN MoMo status for ${momoRefId}: ${res?.status || res?.error || 'PENDING'}`);
+      }
+    } finally {
+      setMomoSending(false);
+    }
   };
 
   const handleConfirmMoMoPayment = () => {
     if (!momoModalPayment) return;
-    setMomoNotice('Sending payment request to phone (*182*8*1#)...');
+    onUpdatePaymentStatus(momoModalPayment.id, 'Paid', momoModalPayment.expected_amount_rwf);
+    setMomoNotice('Paid! Received ' + formatMoney(momoModalPayment.expected_amount_rwf) + ' via Mobile Money.');
     setTimeout(() => {
-      onUpdatePaymentStatus(momoModalPayment.id, 'Paid', momoModalPayment.expected_amount_rwf);
-      setMomoNotice('Paid! Received ' + formatMoney(momoModalPayment.expected_amount_rwf) + ' via MTN MoMo.');
-      setTimeout(() => {
-        setMomoModalPayment(null);
-        setMomoNotice(null);
-      }, 1400);
-    }, 700);
+      setMomoModalPayment(null);
+      setMomoNotice(null);
+    }, 1000);
+  };
+
+  const handleCreateEbmReceipt = async (paymentId: string) => {
+    if (!onSubmitRealEbm) {
+      onGenerateEBM(paymentId);
+      return;
+    }
+    setEbmSubmittingId(paymentId);
+    try {
+      const res = await onSubmitRealEbm(paymentId);
+      if (res?.message) {
+        setPaymentActionNotice(res.message);
+        setTimeout(() => setPaymentActionNotice(null), 5000);
+      }
+    } finally {
+      setEbmSubmittingId(null);
+    }
   };
 
   const methodTabs = [
@@ -233,10 +359,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
             {tr('Payments & Money')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {tr('See all money paid by guests, send MTN MoMo payment requests, and print receipts.')}
           </p>
         </div>
@@ -245,7 +371,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           <button
             type="button"
             onClick={handleDownloadList}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Download list</span>
@@ -254,7 +380,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           <button
             type="button"
             onClick={() => setIsAddPaymentOpen(true)}
-            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium hover:opacity-95 shadow-xs"
+            className="accent-bg inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 shadow-xs whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add payment</span>
@@ -262,16 +388,29 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         </div>
       </div>
 
+      {paymentActionNotice && (
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 px-4 py-2.5 rounded-xl text-sm flex items-center justify-between gap-3">
+          <span>{paymentActionNotice}</span>
+          <button
+            type="button"
+            onClick={() => setPaymentActionNotice(null)}
+            className="text-xs font-medium hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money received')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Money received')}</span>
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-emerald-600 dark:text-emerald-400 mt-2.5">
             {formatMoney(totals.totalCollected)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -279,14 +418,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Mobile money')}</span>
-            <span className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Mobile money')}</span>
+            <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Smartphone className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 font-mono tabular-nums">
+          <div className="kf-kpi-number text-[24px] sm:text-[28px] text-slate-900 dark:text-white mt-2.5">
             {formatMoney(totals.momoTotal)}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
@@ -294,11 +433,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr('Still unpaid')}</span>
             <span
-              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 totals.totalUnpaid > 0
                   ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400'
                   : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -308,7 +447,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             </span>
           </div>
           <div
-            className={`text-2xl font-semibold mt-2 font-mono tabular-nums ${
+            className={`kf-kpi-number text-[24px] sm:text-[28px] mt-2.5 ${
               totals.totalUnpaid > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
             }`}
           >
@@ -319,15 +458,15 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Paid receipts</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Paid receipts</span>
+            <span className="w-9 h-9 rounded-xl accent-tint accent-text flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
-            {totals.paidCount} <span className="text-sm font-normal text-slate-400">/ {payments.length}</span>
+          <div className="kf-kpi-number text-[26px] sm:text-[32px] text-slate-900 dark:text-white mt-2.5">
+            {totals.paidCount} <span className="text-sm font-medium text-slate-400">/ {payments.length}</span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
             Settled in full
@@ -336,9 +475,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       </div>
 
       {/* Main Payments Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden kf-card">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg overflow-x-auto">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl overflow-x-auto">
             {methodTabs.map((meth) => {
               const active = methodFilter === meth.id;
               return (
@@ -346,9 +485,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                   key={meth.id}
                   type="button"
                   onClick={() => setMethodFilter(meth.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -366,7 +505,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                 placeholder="Search guest, booking # or receipt"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#0f172a] focus:border-slate-400 dark:focus:border-slate-500"
+                className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg pl-9 pr-8 py-1.5 w-64 outline-none focus:bg-white dark:focus:bg-[#151e30] focus:border-slate-400 dark:focus:border-slate-500"
               />
               {searchQuery && (
                 <button
@@ -383,7 +522,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+              className="bg-slate-50/70 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-1.5 outline-none cursor-pointer"
             >
               <option value="All">All statuses</option>
               <option value="Paid">Paid</option>
@@ -398,7 +537,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm min-w-[900px]">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200 dark:border-slate-700/75 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Receipt & date</th>
                 <th className="py-3 px-4">Guest</th>
                 <th className="py-3 px-4">Paid by</th>
@@ -479,10 +618,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => onGenerateEBM(p.id)}
-                              className="accent-text text-xs font-medium hover:underline"
+                              disabled={ebmSubmittingId === p.id}
+                              onClick={() => handleCreateEbmReceipt(p.id)}
+                              className="accent-text text-xs font-medium hover:underline disabled:opacity-50"
                             >
-                              + Make receipt
+                              {ebmSubmittingId === p.id ? 'Creating...' : '+ Make receipt'}
                             </button>
                           )}
 
@@ -490,7 +630,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedReceipt(p)}
-                              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                             >
                               Print
                             </button>
@@ -594,6 +734,16 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                   MoMo code: <strong className="font-semibold">{selectedReceipt.momo_tx_id}</strong>
                 </div>
               )}
+              {selectedReceipt.ebm_sdc_id && (
+                <div>
+                  SDC ID: <strong className="font-semibold">{selectedReceipt.ebm_sdc_id}</strong>
+                </div>
+              )}
+              {selectedReceipt.ebm_rcpt_sign && (
+                <div className="break-all">
+                  Signature: <strong className="font-semibold">{selectedReceipt.ebm_rcpt_sign}</strong>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1 border-b border-dashed border-slate-300 pb-2.5">
@@ -629,29 +779,49 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         </ModalShell>
       )}
 
-      {/* MTN MoMo Request Modal */}
+      {/* Mobile Money Request Modal */}
       {momoModalPayment && (
         <ModalShell
           isOpen={!!momoModalPayment}
           onClose={() => setMomoModalPayment(null)}
-          maxWidthClass="max-w-sm"
-          title="MTN MoMo payment"
+          maxWidthClass="max-w-md"
+          title="Mobile Money payment"
           footer={
-            <div className="flex items-center justify-end gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setMomoModalPayment(null)}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-3.5 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmMoMoPayment}
-                className="accent-bg px-4 py-2 rounded-lg text-sm font-medium shadow-xs cursor-pointer"
-              >
-                Mark as paid
-              </button>
+              <div className="flex items-center gap-2">
+                {momoRefId && momoGateway === 'mtn-direct' && onCheckMoMoStatus && (
+                  <button
+                    type="button"
+                    disabled={momoSending}
+                    onClick={handlePollMoMoStatus}
+                    className="px-3.5 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  >
+                    Check status
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={momoSending}
+                  onClick={handleSendMoMoRequest}
+                  className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {momoSending ? 'Sending...' : 'Send prompt'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmMoMoPayment}
+                  className="accent-bg px-3.5 py-2 rounded-lg text-sm font-medium shadow-xs cursor-pointer"
+                >
+                  Mark as paid
+                </button>
+              </div>
             </div>
           }
         >
@@ -661,42 +831,82 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             </div>
           )}
 
-          <div className="bg-slate-50/90 dark:bg-slate-800/40 p-4 rounded-xl text-sm text-slate-600 dark:text-slate-400 space-y-1.5">
-            <div>
-              Pay to: <strong className="font-semibold text-slate-900 dark:text-white">KigaliFleet (Code: 049281)</strong>
-            </div>
+          <div className="bg-slate-50/90 dark:bg-[#151e30] p-4 rounded-xl text-sm text-slate-600 dark:text-slate-400 space-y-1.5">
             <div>
               Guest: <strong className="font-semibold text-slate-900 dark:text-white">{momoModalPayment.customer_name}</strong>
             </div>
             <div>
-              Phone:{' '}
-              <strong className="font-semibold text-slate-900 dark:text-white font-mono">
-                {momoModalPayment.customer_phone || '+250 788 123 456'}
-              </strong>
-            </div>
-            <div>
-              Amount:{' '}
+              Balance due:{' '}
               <strong className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
-                {formatMoney(momoModalPayment.expected_amount_rwf)}
+                {formatMoney(Math.max(0, (momoModalPayment.expected_amount_rwf || 0) - (momoModalPayment.amount_rwf || 0)) || momoModalPayment.expected_amount_rwf)}
               </strong>
             </div>
+            {momoRefId && (
+              <div>
+                Gateway ref: <strong className="font-mono text-xs text-slate-900 dark:text-white">{momoRefId}</strong>
+              </div>
+            )}
           </div>
 
-          <div className="bg-slate-50/90 dark:bg-slate-800/40 rounded-xl p-4 text-center space-y-2.5">
-            <span className="text-xs text-slate-500 dark:text-slate-400 block">
-              Message sent to guest phone:
-            </span>
-            <span className="text-sm text-slate-900 dark:text-white font-semibold block">
-              &ldquo;Kwemera kwishyura {formatMoney(momoModalPayment.expected_amount_rwf)} kuri KigaliFleet?&rdquo;
-            </span>
-            <input
-              type="password"
-              maxLength={4}
-              placeholder="PIN (e.g. 1234)"
-              value={momoPinInput}
-              onChange={(e) => setMomoPinInput(e.target.value)}
-              className="w-36 mx-auto text-center bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg p-2 font-mono tracking-widest text-sm outline-none focus:border-slate-400"
-            />
+          <div className="space-y-3 text-sm">
+            <div>
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                Gateway
+              </label>
+              <div className="inline-flex w-full bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMomoGateway('mtn-direct')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                    momoGateway === 'mtn-direct'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  MTN MoMo Direct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMomoGateway('flutterwave')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                    momoGateway === 'flutterwave'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Flutterwave MoMo
+                </button>
+              </div>
+            </div>
+
+            {momoGateway === 'flutterwave' && (
+              <div>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  Mobile network
+                </label>
+                <select
+                  value={momoNetwork}
+                  onChange={(e) => setMomoNetwork(e.target.value as 'MTN' | 'AIRTEL')}
+                  className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
+                >
+                  <option value="MTN">MTN Mobile Money (Rwanda)</option>
+                  <option value="AIRTEL">Airtel Money (Rwanda)</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                Customer phone number
+              </label>
+              <input
+                type="text"
+                value={momoPhoneInput}
+                onChange={(e) => setMomoPhoneInput(e.target.value)}
+                placeholder="+250 788 123 456"
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono text-sm outline-none focus:border-slate-400"
+              />
+            </div>
           </div>
         </ModalShell>
       )}
@@ -743,7 +953,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                 expected_amount_rwf: bk?.total_rwf || formData.expected_amount_rwf,
               });
             }}
-            className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+            className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
           >
             {bookings.map((b) => (
               <option key={b.id} value={b.id}>
@@ -761,7 +971,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               required
               value={formData.customer_name}
               onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
 
@@ -772,7 +982,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               placeholder="e.g. Bank of Kigali"
               value={formData.organization}
               onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -783,7 +993,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             <select
               value={formData.payment_method}
               onChange={(e) => setFormData({ ...formData, payment_method: e.target.value as PaymentMethod })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="MTN Mobile Money">MTN Mobile Money</option>
               <option value="Bank Transfer">Bank transfer</option>
@@ -803,7 +1013,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               min="1000"
               value={formData.amount_rwf}
               onChange={(e) => setFormData({ ...formData, amount_rwf: Number(e.target.value) })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none focus:border-slate-400"
             />
             {currency === 'USD' && (
               <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-1 block">
@@ -819,7 +1029,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             <select
               value={formData.status}
               onChange={(e) => setFormData({ ...formData, status: e.target.value as PaymentRecordStatus })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
             >
               <option value="Paid">Paid in full</option>
               <option value="Partially Paid">Partly paid</option>
@@ -834,7 +1044,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               placeholder="e.g. MOMO-992819"
               value={formData.momo_tx_id}
               onChange={(e) => setFormData({ ...formData, momo_tx_id: e.target.value })}
-              className="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
             />
           </div>
         </div>

@@ -129,15 +129,62 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const hasAttentionItems = !isDriverView && attentionCount > 0;
 
+  const [showOnboarding, setShowOnboarding] = useState(true);
+
+  const setupSteps = [
+    {
+      id: 'cars',
+      step: 'Step 1',
+      title: tr('Add your cars'),
+      desc: tr('Publish fleet cars, plates & daily rates.'),
+      done: vehicles.length > 0,
+      action: () => onNavigateTab?.('vehicles'),
+    },
+    {
+      id: 'drivers',
+      step: 'Step 2',
+      title: tr('Register drivers'),
+      desc: tr('Add phone numbers for instant SMS trips.'),
+      done: drivers.length > 0,
+      action: () => onNavigateTab?.('drivers'),
+    },
+    {
+      id: 'booking',
+      step: 'Step 3',
+      title: tr('Record first trip'),
+      desc: tr('Reserve a vehicle with collision protection.'),
+      done: bookings.length > 0,
+      action: () => onOpenNewBooking(),
+    },
+    {
+      id: 'settings',
+      step: 'Step 4',
+      title: tr('Company & MoMo setup'),
+      desc: tr('Verify TIN, payment number & SMS rules.'),
+      done: Boolean(currentCompany?.tin_number && currentCompany?.phone),
+      action: () => onNavigateTab?.('settings'),
+    },
+    {
+      id: 'storefront',
+      step: 'Step 5',
+      title: tr('Share booking link'),
+      desc: tr('Let tourists and firms book online 24/7.'),
+      done: bookings.some((b) => b.id.startsWith('BK-WEB')) || vehicles.length >= 4,
+      action: () => onOpenStorefront(),
+    },
+  ];
+  const completedStepsCount = setupSteps.filter((s) => s.done).length;
+  const setupProgressPct = Math.round((completedStepsCount / setupSteps.length) * 100);
+
   return (
     <div className="space-y-6">
       {/* Page Title Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            {isDriverView ? tr('Your Trips Today') : tr('Dashboard')}
+          <h1 className="kf-page-title text-[28px] sm:text-[34px] text-slate-900 dark:text-white">
+            {isDriverView ? tr('Your Trips Today') : tr('Fleet Overview')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[15px] text-slate-500 dark:text-slate-400 mt-1">
             {currentCompany ? currentCompany.name : 'KigaliFleet'} ·{' '}
             {isDriverView
               ? tr('See your pickup times, guest names, and airport flight updates.')
@@ -149,7 +196,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={onOpenStorefront}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
+            className="px-4 py-2.5 text-sm font-semibold rounded-xl bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
           >
             <span>{tr('Booking Website')}</span>
             <ExternalLink className="w-4 h-4 text-slate-400" />
@@ -159,208 +206,257 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onOpenNewBooking}
-              className="px-4 py-2 text-sm font-medium rounded-lg accent-bg hover:opacity-95 transition-opacity inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
+              className="px-4 py-2.5 text-sm font-bold rounded-xl accent-bg hover:opacity-95 transition-opacity inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
             >
-              <span>+ {tr('New Booking')}</span>
+              <Plus className="w-4 h-4" />
+              <span>{tr('New Booking')}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Quick Start Bar for < 5-Second Clarity */}
-      {!isDriverView && (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl px-4 py-3 kf-card flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300">
-            <strong className="font-semibold text-slate-900 dark:text-white">
-              {t({
-                EN: 'Quick Start:',
-                RW: 'Tangira Vuba:',
-                FR: 'Accès rapide :',
-              })}
-            </strong>{' '}
-            {t({
-              EN: 'Add a trip, update car photos, message drivers via SMS, or open your customer booking link.',
-              RW: 'Andika urugendo, ongeramo amafoto y’imodoka, ohereza SMS ku bashoferi, cyangwa ufungure urubuga rw’abakiriya.',
-              FR: 'Créez un trajet, mettez à jour les photos, envoyez un SMS au chauffeur ou ouvrez votre lien client.',
-            })}
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-0.5 sm:pb-0">
-            <button
-              type="button"
-              onClick={onOpenNewBooking}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold accent-tint accent-text hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{tr('New Booking')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('vehicles')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Car className="w-3.5 h-3.5 accent-text" />
-              <span>
-                {t({
-                  EN: 'Cars & Photos',
-                  RW: 'Imodoka & Amafoto',
-                  FR: 'Voitures & Photos',
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('dispatch')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5 accent-text" />
-              <span>
-                {t({
-                  EN: 'Send Driver SMS',
-                  RW: 'Ohereza SMS Umushoferi',
-                  FR: 'SMS Chauffeur',
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.('calendar')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Calendar className="w-3.5 h-3.5 accent-text" />
-              <span>{tr('Trip Calendar')}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 1. 4-Card Modern KPI Grid */}
+      {/* 1. 4-Card Modern KPI Grid (Big Bold Figures + Soft Pastel Icon Tiles) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div
           onClick={() => onNavigateTab?.('vehicles')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 sm:p-6 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-all flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Cars on Trips')}</span>
-            <span className="w-9 h-9 rounded-lg accent-tint accent-text flex items-center justify-center shrink-0">
-              <Car className="w-4 h-4" />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <Car className="w-5 h-5" />
+                </span>
+                <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  {tr('Cars on Trips')}
+                </span>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+
+            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+              {bookedVehicles.length}{' '}
+              <span className="text-base font-semibold text-slate-400 dark:text-slate-400">
+                / {vehicles.length} ({fleetUtilizationRate}%)
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 pt-3 border-b-2 border-sky-500/70 pb-1.5 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>
+              {availableVehicles.length} {tr('free')} · {maintenanceVehicles.length} {tr('Repairs').toLowerCase()}
             </span>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
-            {bookedVehicles.length}{' '}
-            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">
-              of {vehicles.length} ({fleetUtilizationRate}%)
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-            {availableVehicles.length} {tr('free')} · {maintenanceVehicles.length} {tr('Repairs').toLowerCase()}
-          </p>
         </div>
 
         <div
           onClick={() => onNavigateTab?.('reports')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border-2 border-emerald-400/70 dark:border-emerald-500/50 rounded-2xl p-5 sm:p-6 kf-card cursor-pointer hover:border-emerald-500 transition-all flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Money Earned')}</span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <DollarSign className="w-4 h-4" />
-            </span>
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <DollarSign className="w-5 h-5" />
+                </span>
+                <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  {tr('Money Earned')}
+                </span>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-emerald-500 shrink-0" />
+            </div>
+
+            <div className="kf-kpi-number text-[26px] sm:text-[30px] text-slate-900 dark:text-white mt-4 truncate">
+              {formatMoney(totalRevenueRwf)}
+            </div>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white font-mono mt-2 tabular-nums">
-            {formatMoney(totalRevenueRwf)}
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex items-center justify-between">
+
+          <div className="mt-3 pt-3 border-b-2 border-emerald-500 pb-1.5 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>
-              <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                 {formatMoney(depositPaidRwf)}
               </span>{' '}
               {tr('Paid').toLowerCase()}
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
-          </p>
+          </div>
         </div>
 
         <div
           onClick={() => onNavigateTab?.('drivers')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 sm:p-6 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-all flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{tr('Drivers Ready')}</span>
-            <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
-            </span>
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </span>
+                <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  {tr('Drivers Ready')}
+                </span>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+
+            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+              {availableDrivers.length}{' '}
+              <span className="text-base font-semibold text-slate-400 dark:text-slate-400">/ {drivers.length}</span>
+            </div>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
-            {availableDrivers.length}{' '}
-            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">of {drivers.length}</span>
+
+          <div className="mt-3 pt-3 border-b-2 border-violet-500/70 pb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            {onTripDrivers.length} {tr('driving')} · {offDutyDrivers.length} {tr('off duty')}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-            {onTripDrivers.length} driving · {offDutyDrivers.length} off duty
-          </p>
         </div>
 
         <div
           onClick={() => onNavigateTab?.(maintenanceVehicles.length > 0 ? 'maintenance' : 'vehicles')}
-          className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 sm:p-6 kf-card cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-all flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {tr('Needs attention')}
-            </span>
-            <span
-              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                attentionCount > 0
-                  ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                  : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-              }`}
-            >
-              {attentionCount > 0 ? (
-                <AlertTriangle className="w-4 h-4" />
-              ) : (
-                <ShieldCheck className="w-4 h-4" />
-              )}
-            </span>
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    attentionCount > 0
+                      ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                      : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {attentionCount > 0 ? (
+                    <AlertTriangle className="w-5 h-5" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5" />
+                  )}
+                </span>
+                <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">
+                  {tr('Needs attention')}
+                </span>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+
+            <div className="kf-kpi-number text-[28px] sm:text-[32px] text-slate-900 dark:text-white mt-4">
+              {attentionCount}{' '}
+              <span className="text-base font-semibold text-slate-400 dark:text-slate-400">
+                {attentionCount === 1 ? tr('item') : tr('items')}
+              </span>
+            </div>
           </div>
-          <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-2 tabular-nums">
-            {attentionCount}{' '}
-            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">
-              {attentionCount === 1 ? 'item' : 'items'}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+
+          <div
+            className={`mt-3 pt-3 border-b-2 pb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 ${
+              attentionCount > 0 ? 'border-rose-500/75' : 'border-emerald-500/75'
+            }`}
+          >
             {attentionCount > 0
-              ? 'Repairs, flights, drivers & papers'
-              : 'All fleet checks & flights normal'}
-          </p>
+              ? tr('Repairs, flights, drivers & papers')
+              : tr('All fleet checks & flights normal')}
+          </div>
         </div>
       </div>
 
+      {/* Guided Fleet Setup Progress Card */}
+      {!isDriverView && showOnboarding && (
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 sm:p-6 kf-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 rounded-lg">
+                  {tr('Fleet Setup')}
+                </span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  {completedStepsCount} {tr('of')} {setupSteps.length} {tr('Steps Complete')}
+                </span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-2">
+                {tr('Set up your fleet workspace for automated bookings & MoMo')}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="w-36 sm:w-44 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full accent-bg transition-all duration-300"
+                  style={{ width: `${setupProgressPct}%` }}
+                />
+              </div>
+              <span className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {setupProgressPct}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowOnboarding(false)}
+                className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {tr('Hide')}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {setupSteps.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                className={`text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  item.done
+                    ? 'bg-emerald-50/55 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30'
+                    : 'bg-slate-50/70 dark:bg-[#151e30] border-slate-200/80 dark:border-slate-700/75 hover:border-emerald-400 dark:hover:border-emerald-500/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    {item.step}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                      item.done
+                        ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {item.done ? tr('Ready') : tr('Pending')}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 2. Needs Attention Panel */}
       {hasAttentionItems && (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 {tr('Needs attention')}
               </h2>
             </div>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {attentionCount} action{attentionCount === 1 ? '' : 's'}
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
             {maintenanceVehicles.map((v) => (
               <div
                 key={`maint-${v.id}`}
-                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
               >
                 <span className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
                   <span>
-                    <strong className="font-semibold text-slate-900 dark:text-white">
+                    <strong className="font-bold text-slate-900 dark:text-white">
                       {v.model_name} ({v.plate_number})
                     </strong>{' '}
                     is in the garage. Nobody can book it.
@@ -369,7 +465,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('maintenance')}
-                  className="px-3 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors cursor-pointer"
                 >
                   See repairs
                 </button>
@@ -379,12 +475,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {delayedFlightBookings.map((bk) => (
               <div
                 key={`flight-${bk.id}`}
-                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
               >
                 <span className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
                   <span>
-                    <strong className="font-semibold text-slate-900 dark:text-white">
+                    <strong className="font-bold text-slate-900 dark:text-white">
                       Flight {bk.flight_number}
                     </strong>{' '}
                     is {bk.flight_delay_minutes || 35} minutes late. {bk.client_name} is waiting at pickup.
@@ -393,7 +489,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectBookingForDispatch(bk.id)}
-                  className="px-3 py-1 rounded-md text-xs font-medium accent-tint accent-text hover:opacity-90 shrink-0"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold accent-tint accent-text hover:opacity-90 shrink-0 cursor-pointer"
                 >
                   Send SMS
                 </button>
@@ -401,11 +497,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             ))}
 
             {unassignedBookings.length > 0 && (
-              <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+              <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                 <span className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
                   <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                   <span>
-                    <strong className="font-semibold text-slate-900 dark:text-white">
+                    <strong className="font-bold text-slate-900 dark:text-white">
                       {unassignedBookings.length} booking(s)
                     </strong>{' '}
                     still need a driver before the trip starts.
@@ -414,7 +510,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('dispatch')}
-                  className="px-3 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors cursor-pointer"
                 >
                   Pick driver
                 </button>
@@ -424,7 +520,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {complianceAlerts.map((item) => (
               <div
                 key={`comp-${item.vehicle.id}`}
-                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
               >
                 <span className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
                   <span
@@ -437,7 +533,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.('vehicles')}
-                  className="px-3 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors cursor-pointer"
                 >
                   Open car
                 </button>
@@ -449,37 +545,37 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Driver Active Trip View */}
       {isDriverView && (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card p-5 space-y-4">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <div className="flex items-center gap-2 text-base font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <span>Your Next Trip</span>
             </div>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Kigali Airport (KIA)</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Kigali Airport (KIA)</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Guest and route</div>
-              <div className="font-semibold text-slate-900 dark:text-white text-base mt-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Guest and route</div>
+              <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
                 Dr. Sarah Jenkins
               </div>
-              <div className="text-sm mt-1 font-medium accent-text">
+              <div className="text-sm mt-1 font-semibold accent-text">
                 Kigali Airport to Musanze Lodge
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Your car</div>
-              <div className="font-semibold text-slate-900 dark:text-white text-base mt-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Your car</div>
+              <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
                 Toyota Prado TXL
               </div>
               <div className="text-sm text-slate-500 dark:text-slate-400 font-mono mt-1">RAD 450 B</div>
             </div>
 
-            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Flight time</div>
-              <div className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2 text-base mt-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Flight time</div>
+              <div className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2 text-lg mt-1">
                 <Plane className="w-4 h-4" />
                 <span className="font-mono">WB 402 · 35m late</span>
               </div>
@@ -492,7 +588,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onAcknowledgeCheckin('bk-101')}
-                className="px-4 py-2 rounded-lg text-sm font-medium accent-bg hover:opacity-95 inline-flex items-center gap-2 shadow-xs"
+                className="px-4 py-2.5 rounded-xl text-sm font-bold accent-bg hover:opacity-95 inline-flex items-center gap-2 shadow-xs cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>I Am At The Airport</span>
@@ -501,7 +597,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('simulator')}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2"
+                className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer"
               >
                 <Smartphone className="w-4 h-4 accent-text" />
                 <span>Test Driver SMS</span>
@@ -517,10 +613,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       )}
 
       {/* 3. Bookings & Dispatch Table Card */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               {tr('Bookings')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -528,7 +624,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </p>
           </div>
 
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200/60 dark:border-slate-700/60 overflow-x-auto">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 overflow-x-auto">
             {(
               [
                 { id: 'all', label: tr('All') },
@@ -543,9 +639,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilterMode(tab.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -559,7 +655,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-left text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="bg-slate-50/80 dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-5">Guest</th>
                 <th className="py-3 px-4">Car & Driver</th>
                 <th className="py-3 px-4">Dates</th>
@@ -567,7 +663,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <th className="py-3 px-5 text-right">Driver SMS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
               {filteredBookings.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-10 px-5 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -583,10 +679,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   return (
                     <tr
                       key={b.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
                     >
                       <td className="py-3.5 px-5 align-middle">
-                        <div className="font-medium text-slate-900 dark:text-white">{b.client_name}</div>
+                        <div className="font-semibold text-slate-900 dark:text-white">{b.client_name}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{b.destination}</div>
                       </td>
 
@@ -596,10 +692,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             src={thumb}
                             alt={vehicle?.model_name || 'Car'}
                             referrerPolicy="no-referrer"
-                            className="w-11 h-8 rounded-md object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/70 dark:border-slate-700"
+                            className="w-11 h-8 rounded-md object-cover bg-slate-100 dark:bg-[#151e30] shrink-0 border border-slate-200/70 dark:border-slate-700"
                           />
                           <div className="min-w-0">
-                            <div className="text-slate-900 dark:text-white font-medium truncate">
+                            <div className="text-slate-900 dark:text-white font-semibold truncate">
                               {vehicle?.model_name || 'No car yet'}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -628,7 +724,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4 align-middle text-right whitespace-nowrap">
-                        <div className="font-mono font-semibold text-slate-900 dark:text-white">
+                        <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                           {formatRwf(b.total_rwf)}
                         </div>
                         <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">{b.payment_status}</div>
@@ -639,7 +735,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectBookingForDispatch(b.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg accent-bg hover:opacity-95 transition-opacity shadow-xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl accent-bg hover:opacity-95 transition-opacity shadow-xs"
                           >
                             <Send className="w-3.5 h-3.5" />
                             <span>Send SMS</span>
@@ -647,21 +743,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         )}
                         {b.dispatch_status === 'Dispatched (SMS)' && (
                           <div className="inline-flex flex-col items-end gap-1">
-                            <span className="text-xs font-medium text-amber-600 dark:text-amber-400 inline-flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                              <span>SMS sent</span>
+                            <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                              SMS sent
                             </span>
                             <button
                               type="button"
                               onClick={() => onAcknowledgeCheckin(b.id)}
-                              className="text-xs font-medium accent-text hover:underline"
+                              className="text-xs font-semibold accent-text hover:underline"
                             >
                               Mark ready
                             </button>
                           </div>
                         )}
                         {b.dispatch_status === 'Acknowledged by Driver' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
                             <span>Driver ready</span>
                           </span>
@@ -678,64 +773,60 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Bottom Secondary Panels: Airport Flights & Recent Updates */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700/75 flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white font-display">
               Kigali airport flights
             </h2>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Live</span>
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              Schedule feed
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
             <div className="px-5 py-3.5 flex items-center justify-between gap-3">
               <div>
-                <div className="font-medium text-slate-900 dark:text-white">RwandAir WB 402</div>
+                <div className="font-semibold text-slate-900 dark:text-white">RwandAir WB 402</div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Entebbe to Kigali</div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                <span>35m late</span>
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
+                35m late
               </span>
             </div>
 
             <div className="px-5 py-3.5 flex items-center justify-between gap-3">
               <div>
-                <div className="font-medium text-slate-900 dark:text-white">Kenya Airways KQ 448</div>
+                <div className="font-semibold text-slate-900 dark:text-white">Kenya Airways KQ 448</div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Nairobi to Kigali</div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>On time</span>
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                On time
               </span>
             </div>
 
             <div className="px-5 py-3.5 flex items-center justify-between gap-3">
               <div>
-                <div className="font-medium text-slate-900 dark:text-white">Ethiopian ET 807</div>
+                <div className="font-semibold text-slate-900 dark:text-white">Ethiopian ET 807</div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Addis Ababa to Kigali</div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>On time</span>
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                On time
               </span>
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 rounded-xl kf-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent updates</h2>
+        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700/75">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white font-display">Recent updates</h2>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-60 overflow-y-auto text-sm">
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60 max-h-60 overflow-y-auto text-sm">
             {logs.map((log) => (
               <div key={log.id} className="px-5 py-3.5 space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-900 dark:text-white">{log.action}</span>
-                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{log.timestamp}</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{log.action}</span>
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">{log.timestamp}</span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{log.details}</p>
               </div>
