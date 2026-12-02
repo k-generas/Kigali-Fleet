@@ -176,6 +176,29 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </div>
 
+      <div className="px-4 py-3 border-b border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-slate-50/70 dark:bg-[#111927]/60 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('login');
+          }}
+          className="py-3 rounded-xl border-2 border-[#075E54] dark:border-emerald-400/70 bg-white dark:bg-transparent text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer transition-colors"
+        >
+          {tr('Sign In')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onEnterApp();
+          }}
+          className="py-3 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer shadow-xs transition-colors"
+        >
+          {tr('Get Started')}
+        </button>
+      </div>
+
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-2 divide-y divide-slate-100 dark:divide-slate-800">
         <button
           type="button"
@@ -183,7 +206,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onOpenStorefront();
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Online Booking Website')}</span>
           <span className="text-xs font-bold text-[#059669] dark:text-emerald-400">{tr('Live Preview')}</span>
@@ -195,7 +218,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('calendar');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Visual Trip Calendar')}</span>
           <span className="text-xs font-semibold text-slate-400">{tr('No Overlaps')}</span>
@@ -207,7 +230,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('vehicles');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Fleet Cars & Daily Prices')}</span>
           <span className="text-xs font-semibold text-slate-400">{vehicles.length} {tr('Cars')}</span>
@@ -219,7 +242,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('simulator');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Driver SMS Dispatch')}</span>
           <span className="text-xs font-semibold text-slate-400">RW / EN</span>
@@ -231,7 +254,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('bookings');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Bookings & MoMo Payments')}</span>
           <span className="text-xs font-semibold text-[#059669] dark:text-emerald-400">RWF / USD</span>
@@ -243,7 +266,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('dispatch');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Airport Flight Alerts')}</span>
           <span className="text-xs font-semibold text-slate-400">{tr('Kigali Airport')}</span>
@@ -255,7 +278,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('handovers');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Car Checks & Fuel Logs')}</span>
           <span className="text-xs font-semibold text-slate-400">{tr('Handovers')}</span>
@@ -267,7 +290,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('maintenance');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Garage & Repairs Tracking')}</span>
           <span className="text-xs font-semibold text-slate-400">{tr('Safety')}</span>
@@ -279,7 +302,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             setMobileMenuOpen(false);
             onSelectTab('reports');
           }}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Revenue & Tax Reports')}</span>
           <span className="text-xs font-semibold text-slate-400">RRA Ready</span>
@@ -288,7 +311,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         <button
           type="button"
           onClick={() => scrollToSection('how-it-works')}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('How It Works')}</span>
         </button>
@@ -296,7 +319,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         <button
           type="button"
           onClick={() => scrollToSection('try-it')}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Try Double-Booking Check')}</span>
         </button>
@@ -304,7 +327,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         <button
           type="button"
           onClick={() => scrollToSection('prices')}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Monthly Pricing')}</span>
         </button>
@@ -312,12 +335,12 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         <button
           type="button"
           onClick={() => scrollToSection('help')}
-          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
         >
           <span>{tr('Common Questions')}</span>
         </button>
 
-        <div className="py-5 flex items-center justify-between gap-3">
+        <div className="py-4 flex items-center justify-between gap-3">
           <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
           <button
             type="button"
@@ -337,29 +360,6 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             )}
           </button>
         </div>
-      </div>
-
-      <div className="p-4 border-t border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-white dark:bg-[#151e30] shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('login');
-          }}
-          className="py-3.5 rounded-xl border-2 border-[#075E54] dark:border-emerald-500/60 text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer"
-        >
-          {tr('Sign In')}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onEnterApp();
-          }}
-          className="py-3.5 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer"
-        >
-          {tr('Get Started')}
-        </button>
       </div>
     </div>
   ) : null;
