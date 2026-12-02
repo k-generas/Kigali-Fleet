@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Car,
   ShieldCheck,
@@ -88,6 +89,30 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     setLanguage(order[(idx + 1) % order.length]);
   };
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const scrollToSection = (sectionId: string) => {
+    setMobileMenuOpen(false);
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
   const faqs = [
     {
       q: tr('How does it stop double bookings?'),
@@ -114,8 +139,233 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const inputClass =
     'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
+  const mobileDrawerPortal = mobileMenuOpen ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="KigaliFleet features and navigation"
+      className="fixed inset-0 h-[100dvh] max-h-[100dvh] z-[9999] bg-white dark:bg-[#151e30] flex flex-col overflow-hidden lg:hidden"
+    >
+      <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white">
+            <Car className="w-4 h-4" />
+          </div>
+          <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white">
+            Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={cycleLanguage}
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
+            <span>{language}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-2 divide-y divide-slate-100 dark:divide-slate-800">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onOpenStorefront();
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Online Booking Website')}</span>
+          <span className="text-xs font-bold text-[#059669] dark:text-emerald-400">{tr('Live Preview')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('calendar');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Visual Trip Calendar')}</span>
+          <span className="text-xs font-semibold text-slate-400">{tr('No Overlaps')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('vehicles');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Fleet Cars & Daily Prices')}</span>
+          <span className="text-xs font-semibold text-slate-400">{vehicles.length} {tr('Cars')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('simulator');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Driver SMS Dispatch')}</span>
+          <span className="text-xs font-semibold text-slate-400">RW / EN</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('bookings');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Bookings & MoMo Payments')}</span>
+          <span className="text-xs font-semibold text-[#059669] dark:text-emerald-400">RWF / USD</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('dispatch');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Airport Flight Alerts')}</span>
+          <span className="text-xs font-semibold text-slate-400">{tr('Kigali Airport')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('handovers');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Car Checks & Fuel Logs')}</span>
+          <span className="text-xs font-semibold text-slate-400">{tr('Handovers')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('maintenance');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Garage & Repairs Tracking')}</span>
+          <span className="text-xs font-semibold text-slate-400">{tr('Safety')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('reports');
+          }}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Revenue & Tax Reports')}</span>
+          <span className="text-xs font-semibold text-slate-400">RRA Ready</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToSection('how-it-works')}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('How It Works')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToSection('try-it')}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Try Double-Booking Check')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToSection('prices')}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Monthly Pricing')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToSection('help')}
+          className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+        >
+          <span>{tr('Common Questions')}</span>
+        </button>
+
+        <div className="py-5 flex items-center justify-between gap-3">
+          <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
+          <button
+            type="button"
+            onClick={onToggleThemeMode}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            {themeMode === 'dark' ? (
+              <>
+                <Sun className="w-4 h-4 text-amber-400" />
+                <span>{tr('Light')}</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-4 h-4" />
+                <span>{tr('Dark')}</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="p-4 border-t border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-white dark:bg-[#151e30] shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab('login');
+          }}
+          className="py-3.5 rounded-xl border-2 border-[#075E54] dark:border-emerald-500/60 text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer"
+        >
+          {tr('Sign In')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onEnterApp();
+          }}
+          className="py-3.5 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer"
+        >
+          {tr('Get Started')}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
-    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors overflow-x-hidden">
+    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors overflow-x-clip">
       {/* Persistent Top Forest-Teal Announcement Strip */}
       <div className="bg-[#075E54] text-white py-2.5 px-4 text-center text-xs sm:text-sm font-bold border-b border-[#064E46]">
         {t({
@@ -211,130 +461,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </header>
 
-      {/* Clean Full-Screen Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] bg-white dark:bg-[#151e30] flex flex-col lg:hidden">
-          <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white">
-                <Car className="w-4 h-4" />
-              </div>
-              <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white">
-                Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={cycleLanguage}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
-                <span>{language}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
-                aria-label="Close navigation menu"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-5 py-4 divide-y divide-slate-100 dark:divide-slate-800">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenStorefront();
-              }}
-              className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-            >
-              <span>{tr('Online Booking Page')}</span>
-              <span className="text-xs font-bold text-[#059669] dark:text-emerald-400">{tr('Live Preview')}</span>
-            </button>
-
-            <a
-              href="#how-it-works"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
-            >
-              <span>{tr('How It Works')}</span>
-            </a>
-
-            <a
-              href="#try-it"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
-            >
-              <span>{tr('Try Double-Booking Check')}</span>
-            </a>
-
-            <a
-              href="#prices"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
-            >
-              <span>{tr('Monthly Pricing')}</span>
-            </a>
-
-            <a
-              href="#help"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
-            >
-              <span>{tr('Common Questions')}</span>
-            </a>
-
-            <div className="py-5 flex items-center justify-between gap-3">
-              <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-              <button
-                type="button"
-                onClick={onToggleThemeMode}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                {themeMode === 'dark' ? (
-                  <>
-                    <Sun className="w-4 h-4 text-amber-400" />
-                    <span>{tr('Light')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-4 h-4" />
-                    <span>{tr('Dark')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 border-t border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-white dark:bg-[#151e30]">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onSelectTab('login');
-              }}
-              className="py-3.5 rounded-xl border-2 border-[#075E54] dark:border-emerald-500/60 text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer"
-            >
-              {tr('Sign In')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onEnterApp();
-              }}
-              className="py-3.5 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer"
-            >
-              {tr('Get Started')}
-            </button>
-          </div>
-        </div>
-      )}
+      {typeof document !== 'undefined' && mobileDrawerPortal && createPortal(mobileDrawerPortal, document.body)}
 
       {/* 2. Hero Section — Clear, Uncluttered First-Time Value Proposition */}
       <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F7FAF8] to-[#F0F2F5] dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75">
