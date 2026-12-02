@@ -127,7 +127,7 @@ const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Company details, staff access, and business rules',
   },
   'super-admin': {
-    title: 'Admin control',
+    title: 'Platform Control',
     subtitle: 'Manage all companies, plans, money, and safety logs',
   },
   simulator: {
@@ -415,8 +415,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       ? [
           {
             id: 'super-admin',
-            label: 'Admin control',
-            shortLabel: 'Admin',
+            label: 'Platform',
+            shortLabel: 'Platform',
             icon: ShieldCheck,
             roles: ['superadmin'],
           },
@@ -445,7 +445,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     { id: 'storefront', label: tr('Booking website'), hint: tr('Customer online reservation page') },
     { id: 'pricing', label: tr('Plans'), hint: tr('Monthly fleet subscription plans') },
     { id: 'settings', label: tr('Settings'), hint: tr('Company details, staff access, and rules') },
-    ...(isSuper ? [{ id: 'super-admin', label: tr('Admin control'), hint: tr('Platform governance & API keys') }] : []),
+    ...(isSuper ? [{ id: 'super-admin', label: tr('Platform Control'), hint: tr('Platform governance & API keys') }] : []),
   ];
 
   const normalizedSearch = quickSearchQuery.trim().toLowerCase();
@@ -660,7 +660,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700/75">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center font-semibold text-base shrink-0 border border-slate-200 dark:border-slate-700"
+                    className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center font-semibold text-base shrink-0 border border-[#E9EDEF] dark:border-slate-700"
                     style={
                       !showGooglePhoto
                         ? { backgroundColor: `${activeHex}20`, color: activeHex }
@@ -710,9 +710,28 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 </button>
               </div>
 
-              {/* Quick Currency & Language Switcher inside Menu */}
+              {/* Quick Currency, Language & Screen Mode Toggle inside Profile Popover */}
               <div className="flex items-center justify-between gap-2 pb-1">
                 <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
+                <button
+                  type="button"
+                  onClick={onToggleThemeMode}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#151e30] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                  title={themeMode === 'dark' ? tr('Switch to Light mode') : tr('Switch to Dark mode')}
+                  aria-label="Toggle light or dark mode"
+                >
+                  {themeMode === 'dark' ? (
+                    <>
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{tr('Light')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{tr('Dark')}</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Alerts + Theme Shortcuts */}
@@ -1149,8 +1168,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-              <h1 className="text-2xl sm:text-[28px] font-black font-display tracking-tight text-[#111B21] dark:text-white truncate">
-                {tr(currentTabInfo.title)}
+              <h1 className="text-lg sm:text-[26px] font-black font-display tracking-tight text-[#111B21] dark:text-white truncate">
+                {currentTab === 'super-admin' ? (
+                  <>
+                    <span className="sm:hidden">KigaliFleet</span>
+                    <span className="hidden sm:inline">{tr(currentTabInfo.title)}</span>
+                  </>
+                ) : (
+                  tr(currentTabInfo.title)
+                )}
               </h1>
               <span
                 className={`hidden sm:inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 ${
@@ -1168,7 +1194,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: Booking Website, Quick Search (Cmd+K), Theme Toggle, New Booking, Profile */}
+        {/* Right Actions: Quick Search (Cmd+K), Booking Website, New Booking, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <button
             type="button"
@@ -1181,16 +1207,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <kbd className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-400 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
               ⌘K
             </kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleThemeMode}
-            className="p-2 rounded-xl bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-            title={themeMode === 'dark' ? tr('Switch to Light mode') : tr('Switch to Dark mode')}
-            aria-label="Toggle light or dark mode"
-          >
-            {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
 
           <button
@@ -1218,46 +1234,37 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 if (!isUserMenuOpen) updatePopoverPosition();
                 setIsUserMenuOpen(!isUserMenuOpen);
               }}
-              className="relative flex items-center gap-2 px-2 py-1 rounded-xl bg-white dark:bg-[#1a2438] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-              title="Account, Alerts, Theme & Settings"
+              className="relative w-10 h-10 rounded-full p-0.5 bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700 hover:ring-2 hover:ring-[#22C55E]/40 transition-all cursor-pointer flex items-center justify-center shrink-0"
+              title={`${currentUser.name} · Account, Alerts, Theme & Settings`}
               aria-label="Open account menu"
               aria-expanded={isUserMenuOpen}
             >
-              <div className="relative">
-                <div
-                  className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center font-bold text-sm border border-slate-200 dark:border-slate-700"
-                  style={
-                    !showGooglePhoto
-                      ? { backgroundColor: `${activeHex}20`, color: activeHex }
-                      : undefined
-                  }
-                >
-                  {showGooglePhoto ? (
-                    <img
-                      src={currentUser.avatar_url}
-                      alt={currentUser.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarError(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{userInitial}</span>
-                  )}
-                </div>
-                {unreadCount > 0 && (
-                  <span
-                    className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white dark:border-[#1a2438]"
-                    title={`${unreadCount} unread alerts`}
+              <div
+                className="w-full h-full rounded-full overflow-hidden flex items-center justify-center font-bold text-sm"
+                style={
+                  !showGooglePhoto
+                    ? { backgroundColor: `${activeHex}20`, color: activeHex }
+                    : undefined
+                }
+              >
+                {showGooglePhoto ? (
+                  <img
+                    src={currentUser.avatar_url}
+                    alt={currentUser.name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
                   />
+                ) : (
+                  <span>{userInitial}</span>
                 )}
               </div>
-
-              <div className="hidden xl:block text-left">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white leading-tight truncate max-w-[130px]">
-                  {currentUser.name}
-                </div>
-              </div>
-              <ChevronDown className="w-4 h-4 text-slate-400" />
+              {unreadCount > 0 && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white dark:border-[#151e30]"
+                  title={`${unreadCount} unread alerts`}
+                />
+              )}
             </button>
           )}
         </div>

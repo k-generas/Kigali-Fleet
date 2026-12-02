@@ -13,16 +13,17 @@ import {
   Plane,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   DollarSign,
   Menu,
   X,
+  Sun,
+  Moon,
+  Plus,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking } from '../types';
 import { checkBookingCollision } from '../utils/collision';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
-import { ThemeAppearanceMenu } from './ThemeAppearanceMenu';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
 
@@ -45,17 +46,15 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   onOpenStorefront,
   onSelectTab,
   currentTheme,
-  accentColorId,
-  onSelectAccentColor,
   themeMode,
   onToggleThemeMode,
   vehicles,
-  drivers,
   bookings,
 }) => {
-  const { formatMoney, tr, t, currency } = useI18n();
+  const { formatMoney, tr, t, currency, language, setLanguage } = useI18n();
 
   const [activeToolTab, setActiveToolTab] = useState<'calendar' | 'sms' | 'booking_page'>('calendar');
+  const [heroFilter, setHeroFilter] = useState<'all' | '4x4' | 'suv'>('all');
   const [demoVehicleCategory, setDemoVehicleCategory] = useState<string>('LandCruiser');
   const [demoStartDate, setDemoStartDate] = useState<string>('2026-11-05');
   const [demoEndDate, setDemoEndDate] = useState<string>('2026-11-08');
@@ -69,10 +68,24 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     ? checkBookingCollision(sampleVehicle.id, demoStartDate, demoEndDate, bookings)
     : { hasCollision: false };
 
+  const previewVehicles = vehicles
+    .filter((v) => {
+      if (heroFilter === '4x4') return v.category === 'LandCruiser';
+      if (heroFilter === 'suv') return v.category === 'RAV4';
+      return true;
+    })
+    .slice(0, 2);
+
   const getRecommendedPlanName = (count: number) => {
     if (count <= 5) return `${t({ EN: 'Small Fleet', RW: 'Imodoka Nke', FR: 'Petite Flotte' })} (${formatMoney(35000)})`;
     if (count <= 20) return `${t({ EN: 'Growing Fleet', RW: 'Ikigo Gikura', FR: 'Flotte Croissante' })} (${formatMoney(75000)})`;
     return `${t({ EN: 'Large Fleet', RW: 'Ibigo Binini', FR: 'Grande Flotte' })} (${formatMoney(150000)})`;
+  };
+
+  const cycleLanguage = () => {
+    const order: ('EN' | 'RW' | 'FR')[] = ['EN', 'RW', 'FR'];
+    const idx = order.indexOf(language);
+    setLanguage(order[(idx + 1) % order.length]);
   };
 
   const faqs = [
@@ -102,23 +115,24 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
   return (
-    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors">
-      {/* Persistent Top Forest-Teal Banner */}
+    <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors overflow-x-hidden">
+      {/* Persistent Top Forest-Teal Announcement Strip */}
       <div className="bg-[#075E54] text-white py-2.5 px-4 text-center text-xs sm:text-sm font-bold border-b border-[#064E46]">
         {t({
-          EN: 'Built for Car Rental Fleets in Rwanda · Live Calendar, Driver SMS & MoMo Ready',
-          RW: 'Yubakiwe Ibigo by’Imodoka mu Rwanda · Kalendari, SMS y’Abashoferi & MoMo',
-          FR: 'Conçu pour les Agences au Rwanda · Calendrier, SMS Chauffeurs & MoMo',
+          EN: 'Built for Car Rental Fleets in Rwanda · Live Booking Website, Calendar & MoMo Ready',
+          RW: 'Yubakiwe Ibigo by’Imodoka mu Rwanda · Urubuga rw’Imodoka, Kalendari & MoMo',
+          FR: 'Conçu pour les Agences au Rwanda · Site de Réservation, Calendrier & MoMo',
         })}
       </div>
 
-      {/* 1. Sticky Top Navigation Bar */}
+      {/* 1. Single-Row Sticky Navigation Bar */}
       <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Brand Zone */}
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 shrink-0 text-left"
+            className="flex items-center gap-2.5 shrink-0 text-left cursor-pointer"
           >
             <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shadow-xs">
               <Car className="w-4 h-4" />
@@ -128,38 +142,50 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </span>
           </button>
 
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#how-it-works" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
+          {/* Desktop Links */}
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <button
+              type="button"
+              onClick={onOpenStorefront}
+              className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {tr('Booking Website')}
+            </button>
+            <a href="#how-it-works" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
               {tr('How it works')}
             </a>
-            <a href="#try-it" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
-              {tr('Try it')}
+            <a href="#try-it" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              {tr('Live Demo')}
             </a>
-            <a href="#prices" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
-              {tr('Prices')}
+            <a href="#prices" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              {tr('Pricing')}
             </a>
-            <a href="#help" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
-              {tr('Help')}
+            <a href="#help" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              {tr('FAQ')}
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden sm:block">
+          {/* Right Controls: Clean on Mobile (Globe + Menu), Crisp on Desktop */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden lg:block">
               <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
             </div>
 
-            <ThemeAppearanceMenu
-              currentTheme={currentTheme}
-              accentColorId={accentColorId}
-              onSelectAccentColor={onSelectAccentColor}
-              themeMode={themeMode}
-              onToggleThemeMode={onToggleThemeMode}
-            />
+            <button
+              type="button"
+              onClick={cycleLanguage}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              aria-label="Switch language"
+              title="Switch language"
+            >
+              <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
+              <span>{language}</span>
+            </button>
 
             <button
               type="button"
               onClick={() => onSelectTab('login')}
-              className="hidden sm:inline-flex items-center text-sm font-semibold text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-[#075E54] dark:hover:text-white px-2.5 py-2 transition-colors whitespace-nowrap cursor-pointer"
             >
               {tr('Sign in')}
             </button>
@@ -167,268 +193,290 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={onEnterApp}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity whitespace-nowrap"
+              className="hidden lg:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xs transition-colors whitespace-nowrap cursor-pointer"
             >
-              <span>{tr('Start now')}</span>
+              <span>{tr('Get Started')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 lg:hidden transition-colors"
-              aria-label="Open menu"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Open navigation menu"
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              <Menu className="w-5 h-5" />
             </button>
           </div>
         </div>
+      </header>
 
-        <div className="sm:hidden flex items-center justify-center border-t border-slate-100 dark:border-slate-700/75 px-3 py-1.5 bg-slate-50/80 dark:bg-[#151e30]">
-          <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-        </div>
+      {/* Clean Full-Screen Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[100] bg-white dark:bg-[#151e30] flex flex-col lg:hidden">
+          <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white">
+                <Car className="w-4 h-4" />
+              </div>
+              <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white">
+                Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+              </span>
+            </div>
 
-        <nav
-          aria-label="Mobile quick navigation"
-          className="lg:hidden grid grid-cols-4 gap-1 border-t border-slate-100 dark:border-slate-700/75 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300"
-        >
-          <a href="#how-it-works" className="text-center py-1 truncate hover:text-slate-900 dark:hover:text-white">
-            {tr('How it works')}
-          </a>
-          <a href="#try-it" className="text-center py-1 truncate hover:text-slate-900 dark:hover:text-white">
-            {tr('Try it')}
-          </a>
-          <a href="#prices" className="text-center py-1 truncate hover:text-slate-900 dark:hover:text-white">
-            {tr('Prices')}
-          </a>
-          <a href="#help" className="text-center py-1 truncate hover:text-slate-900 dark:hover:text-white">
-            {tr('Help')}
-          </a>
-        </nav>
-
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] px-4 py-4 space-y-2 text-sm font-medium text-slate-800 dark:text-slate-100">
-            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
-              {tr('How it works')}
-            </a>
-            <a href="#try-it" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
-              {tr('Try it')}
-            </a>
-            <a href="#prices" onClick={() => setMobileMenuOpen(false)} className="block py-2 border-b border-slate-100 dark:border-slate-700/75">
-              {tr('Prices')}
-            </a>
-            <a href="#help" onClick={() => setMobileMenuOpen(false)} className="block py-2">
-              {tr('Help')}
-            </a>
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 grid grid-cols-2 gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  onSelectTab('login');
-                  setMobileMenuOpen(false);
-                }}
-                className="py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-center"
+                onClick={cycleLanguage}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                {tr('Sign in')}
+                <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
+                <span>{language}</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onEnterApp();
-                  setMobileMenuOpen(false);
-                }}
-                className="py-2 rounded-lg font-semibold text-center accent-bg"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
+                aria-label="Close navigation menu"
               >
-                {tr('Start now')}
+                <X className="w-5 h-5" />
               </button>
             </div>
           </div>
-        )}
-      </header>
 
-      {/* 2. Hero Section */}
-      <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/45 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-22">
+          <div className="flex-1 overflow-y-auto px-5 py-4 divide-y divide-slate-100 dark:divide-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenStorefront();
+              }}
+              className="w-full py-4 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
+            >
+              <span>{tr('Online Booking Page')}</span>
+              <span className="text-xs font-bold text-[#059669] dark:text-emerald-400">{tr('Live Preview')}</span>
+            </button>
+
+            <a
+              href="#how-it-works"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
+            >
+              <span>{tr('How It Works')}</span>
+            </a>
+
+            <a
+              href="#try-it"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
+            >
+              <span>{tr('Try Double-Booking Check')}</span>
+            </a>
+
+            <a
+              href="#prices"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
+            >
+              <span>{tr('Monthly Pricing')}</span>
+            </a>
+
+            <a
+              href="#help"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-4 flex items-center justify-between text-base font-bold text-[#111B21] dark:text-white"
+            >
+              <span>{tr('Common Questions')}</span>
+            </a>
+
+            <div className="py-5 flex items-center justify-between gap-3">
+              <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
+              <button
+                type="button"
+                onClick={onToggleThemeMode}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                {themeMode === 'dark' ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <span>{tr('Light')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4" />
+                    <span>{tr('Dark')}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 border-t border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-white dark:bg-[#151e30]">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onSelectTab('login');
+              }}
+              className="py-3.5 rounded-xl border-2 border-[#075E54] dark:border-emerald-500/60 text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer"
+            >
+              {tr('Sign In')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onEnterApp();
+              }}
+              className="py-3.5 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer"
+            >
+              {tr('Get Started')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Hero Section — Clear, Uncluttered First-Time Value Proposition */}
+      <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F7FAF8] to-[#F0F2F5] dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left: Single Clear Message & 2 Bold CTAs */}
             <div className="lg:col-span-6 space-y-6">
-              <p className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
-                {tr('Made for Car Rental Companies in Rwanda')}
-              </p>
-
-              <h1 className="kf-page-title text-4xl sm:text-5xl lg:text-[60px] xl:text-[64px] text-[#111B21] dark:text-white leading-[1.03]">
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
                 {t({
-                  EN: 'Run your car rental ',
-                  RW: 'Koresha ibigo by’imodoka ',
-                  FR: 'Gérez votre location ',
+                  EN: 'KIGALIFLEET RWANDA · CAR RENTAL PLATFORM',
+                  RW: 'KIGALIFLEET RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
+                  FR: 'KIGALIFLEET RWANDA · PLATEFORME DE LOCATION',
+                })}
+              </div>
+
+              <h1 className="kf-page-title text-[38px] sm:text-5xl lg:text-[60px] text-[#111B21] dark:text-white leading-[1.04] text-balance">
+                {t({
+                  EN: 'Put Your Fleet Online. ',
+                  RW: 'Shyira Imodoka Zawe Kuri Murandasi. ',
+                  FR: 'Mettez Votre Flotte en Ligne. ',
                 })}
                 <span className="text-[#059669] dark:text-emerald-400">
                   {t({
-                    EN: 'without double bookings.',
-                    RW: 'ntabwo imodoka zizongera gufatirana.',
-                    FR: 'sans doubles réservations.',
+                    EN: 'Zero Double Bookings.',
+                    RW: 'Nta Gufatirana Ingendo.',
+                    FR: 'Zéro Double Réservation.',
                   })}
                 </span>
               </h1>
 
               <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                {tr('One simple app for your cars, drivers, customer bookings, and Mobile Money payments. Easy to use on any phone or computer.')}
+                {tr('Add photos and daily prices for your cars, share your booking link with clients, track every driver by SMS, and accept Mobile Money.')}
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
                 <button
                   type="button"
                   onClick={onEnterApp}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <span>{tr('Open Dashboard')}</span>
+                  <span>{tr('Open Fleet Dashboard')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#111B21] dark:text-slate-100 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-[#075E54] hover:bg-[#064E46] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Globe className="w-4 h-4 text-[#059669] dark:text-emerald-400" />
-                  <span>{tr('Book a Car')}</span>
+                  <Globe className="w-4 h-4 text-emerald-300" />
+                  <span>{tr('Preview Booking Page')}</span>
                 </button>
-              </div>
-
-              {/* 2-Path < 5-Second Orientation */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={onEnterApp}
-                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-semibold accent-text">
-                    {t({
-                      EN: '01 · For Rental Owners & Staff',
-                      RW: '01 · Ku Bafite Imodoka & Abakozi',
-                      FR: '01 · Pour Agences & Équipes',
-                    })}
-                  </div>
-                  <div className="text-[13px] text-slate-700 dark:text-slate-200 mt-1 leading-snug">
-                    {t({
-                      EN: 'Manage cars & photos, stop double bookings, and SMS drivers.',
-                      RW: 'Cunga imodoka n’amafoto, irinde gufatirana ingendo, ohereza SMS.',
-                      FR: 'Gérez voitures et photos, évitez les doublons, envoyez les SMS.',
-                    })}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenStorefront}
-                  className="text-left p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-semibold accent-text">
-                    {t({
-                      EN: '02 · For Guests & Travelers',
-                      RW: '02 · Ku Bakiriya & Abagenzi',
-                      FR: '02 · Pour Clients & Voyageurs',
-                    })}
-                  </div>
-                  <div className="text-[13px] text-slate-700 dark:text-slate-200 mt-1 leading-snug">
-                    {t({
-                      EN: 'See open cars, pick dates, and book online with MoMo or Card.',
-                      RW: 'Reba imodoka ziboneka, hitamo amatariki, wishyure na MoMo cyangwa Ikarita.',
-                      FR: 'Voir les voitures libres, choisir vos dates et payer par MoMo.',
-                    })}
-                  </div>
-                </button>
-              </div>
-
-              <div className="pt-3 grid grid-cols-2 gap-2 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/75">
-                <div className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{tr('No double bookings')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{tr('Works on basic driver phones')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{tr('MTN & Airtel MoMo ready')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{tr('Airport flight alerts')}</span>
-                </div>
               </div>
             </div>
 
-            {/* Right Fleet Summary Card */}
+            {/* Right: Clean Mobile Booking Storefront Preview Frame */}
             <div className="lg:col-span-6">
-              <div className="rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card overflow-hidden">
-                <div className="px-5 py-3.5 bg-white dark:bg-[#1a2438] border-b border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                      {tr("Today's Cars & Trips")}
-                    </div>
-                    <div className="text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
-                      {vehicles.length} {tr('Cars')} · {drivers.length} {tr('Drivers')}
-                    </div>
+              <div className="max-w-[390px] mx-auto lg:ml-auto rounded-[28px] border-[6px] border-[#075E54] bg-white dark:bg-[#1a2438] shadow-xl overflow-hidden">
+                <div className="bg-[#075E54] text-white p-5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs text-emerald-200 font-semibold">
+                    <span>{tr('VERIFIED FLEET')}</span>
+                    <span className="font-mono text-white/90">kigalifleet.rw/book</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onEnterApp}
-                    className="text-sm font-semibold accent-text hover:underline flex items-center gap-1"
-                  >
-                    <span>{tr('See all')}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  <div className="text-xl font-black font-display tracking-tight text-white">
+                    Kigali Executive Fleet
+                  </div>
+                  <div className="text-xs text-emerald-100/90">
+                    {tr('4x4 Safari, Airport & City Cars · Kigali')}
+                  </div>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  <div className="p-4 bg-white dark:bg-[#1a2438] flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        Toyota Land Cruiser · <span className="font-mono text-slate-500 dark:text-slate-400">RAD 789 C</span>
-                      </div>
-                      <div className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>Volcanoes · 5 to 8 Nov · {tr('Driver')}: Jean-Paul</span>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                        {formatMoney(720000)}
-                      </div>
-                      <div className="text-[13px] text-emerald-600 dark:text-emerald-400">{tr('Paid')}</div>
-                    </div>
-                  </div>
+                {/* Clean Interactive Car Filter Tabs */}
+                <div className="px-4 pt-4 pb-2 flex items-center gap-2 bg-slate-50/70 dark:bg-[#151e30] border-b border-slate-100 dark:border-slate-700/75">
+                  {(
+                    [
+                      { id: 'all', label: 'All Cars' },
+                      { id: '4x4', label: '4x4 Safari' },
+                      { id: 'suv', label: 'City SUV' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setHeroFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        heroFilter === tab.id
+                          ? 'bg-[#075E54] text-white'
+                          : 'bg-white dark:bg-[#1a2438] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-slate-900'
+                      }`}
+                    >
+                      {tr(tab.label)}
+                    </button>
+                  ))}
+                </div>
 
-                  <div className="p-4 bg-white dark:bg-[#1a2438] flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        Toyota RAV4 · <span className="font-mono text-slate-500 dark:text-slate-400">RAC 452 B</span>
-                      </div>
-                      <div className="text-[13px] text-amber-700 dark:text-amber-400 mt-0.5 flex items-center gap-1.5">
-                        <Plane className="w-3.5 h-3.5 shrink-0" />
-                        <span>{tr('Airport Pickup')} · Flight WB 402 (+35m)</span>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                        {formatMoney(45000)}
-                      </div>
-                      <div className="text-[13px] text-amber-700 dark:text-amber-400">{tr('Driver alerted')}</div>
-                    </div>
-                  </div>
+                {/* Live Fleet Vehicle Preview Cards */}
+                <div className="p-4 space-y-3 bg-white dark:bg-[#1a2438]">
+                  {previewVehicles.map((car) => {
+                    const img = getVehicleImageUrl(car);
+                    const fallback = CATEGORY_DEFAULT_IMAGES[car.category] || CATEGORY_DEFAULT_IMAGES.LandCruiser;
+                    return (
+                      <div
+                        key={car.id}
+                        className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30] flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={img}
+                            alt={car.model_name}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src = fallback;
+                            }}
+                            className="w-16 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-[#111B21] dark:text-white truncate">
+                              {car.model_name}
+                            </div>
+                            <div className="text-sm font-extrabold font-mono tabular-nums text-[#059669] dark:text-emerald-400">
+                              {formatMoney(car.daily_rate_rwf)}
+                              <span className="text-xs font-normal text-slate-500 dark:text-slate-400"> / {tr('day')}</span>
+                            </div>
+                          </div>
+                        </div>
 
-                  <div className="p-4 bg-emerald-50/80 dark:bg-emerald-500/10 flex items-center gap-3">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {tr('Double bookings are blocked automatically')}
+                        <button
+                          type="button"
+                          onClick={onOpenStorefront}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{tr('Book')}</span>
+                        </button>
                       </div>
-                      <div className="text-[13px] text-slate-600 dark:text-slate-300">
-                        {tr('If a car is booked, no one else can book it on the same day.')}
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })}
+                </div>
+
+                <div className="px-4 py-3 bg-emerald-50/80 dark:bg-emerald-500/10 border-t border-emerald-100 dark:border-emerald-500/20 flex items-center gap-2 text-xs font-semibold text-[#075E54] dark:text-emerald-300">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>{tr('Double bookings blocked automatically by plate number')}</span>
                 </div>
               </div>
             </div>
@@ -455,7 +503,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveToolTab('calendar')}
-              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
+              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all cursor-pointer ${
                 activeToolTab === 'calendar'
                   ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -467,7 +515,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveToolTab('sms')}
-              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
+              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all cursor-pointer ${
                 activeToolTab === 'sms'
                   ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -479,7 +527,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveToolTab('booking_page')}
-              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${
+              className={`px-3.5 py-2 rounded-md text-sm flex items-center gap-2 transition-all cursor-pointer ${
                 activeToolTab === 'booking_page'
                   ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -490,14 +538,14 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-xl kf-card p-6 sm:p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-6 sm:p-8">
             <div className="lg:col-span-5 space-y-4">
               {activeToolTab === 'calendar' && (
                 <>
-                  <h3 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
                     {tr('See every car on one calendar')}
                   </h3>
-                  <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
                     {tr('Look at your whole week in seconds. Know right away which car is out on a trip, which car is in repair, and which car is ready.')}
                   </p>
                   <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
@@ -517,7 +565,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectTab('calendar')}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold accent-bg hover:opacity-95"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Open Calendar')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -527,10 +575,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {activeToolTab === 'sms' && (
                 <>
-                  <h3 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
                     {tr('Send trips to drivers by text message')}
                   </h3>
-                  <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
                     {tr('Your drivers do not need internet bundles or an app. One click sends the pickup place, time, and customer name by normal SMS.')}
                   </p>
                   <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
@@ -550,7 +598,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectTab('simulator')}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold accent-bg hover:opacity-95"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Try SMS Sender')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -560,10 +608,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {activeToolTab === 'booking_page' && (
                 <>
-                  <h3 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
                     {tr('Let customers book online anytime')}
                   </h3>
-                  <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
                     {tr('Share your booking page link on WhatsApp or your website. Tourists and NGOs see free cars and pay with Mobile Money or Card.')}
                   </p>
                   <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
@@ -583,7 +631,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenStorefront}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold accent-bg hover:opacity-95"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Open Booking Website')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -609,8 +657,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                         <div className="col-span-1 bg-slate-200/70 dark:bg-slate-800 rounded-md flex items-center justify-center text-slate-500 dark:text-slate-400 font-mono">
                           04
                         </div>
-                        <div className="col-span-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 rounded-md flex items-center justify-center text-amber-700 dark:text-amber-400">
-                          Safari Trip (Booked)
+                        <div className="col-span-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 rounded-md flex items-center justify-center text-amber-700 dark:text-amber-400 truncate px-1">
+                          Safari Trip
                         </div>
                         <div className="col-span-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 rounded-md flex items-center justify-center text-emerald-700 dark:text-emerald-400">
                           Free
@@ -627,7 +675,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                         <div className="col-span-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 rounded-md flex items-center justify-center text-emerald-700 dark:text-emerald-400">
                           Free
                         </div>
-                        <div className="col-span-3 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/30 rounded-md flex items-center justify-center text-blue-700 dark:text-blue-400">
+                        <div className="col-span-3 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/30 rounded-md flex items-center justify-center text-blue-700 dark:text-blue-400 truncate px-1">
                           Hotel Pickup
                         </div>
                         <div className="col-span-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 rounded-md flex items-center justify-center text-emerald-700 dark:text-emerald-400">
@@ -642,10 +690,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                         <span className="text-rose-600 dark:text-rose-400 font-semibold">In Repair</span>
                       </div>
                       <div className="grid grid-cols-7 gap-1.5 h-8 text-[13px] font-semibold">
-                        <div className="col-span-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/30 rounded-md flex items-center justify-center text-rose-700 dark:text-rose-400">
+                        <div className="col-span-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/30 rounded-md flex items-center justify-center text-rose-700 dark:text-rose-400 truncate px-1">
                           Brake Repair
                         </div>
-                        <div className="col-span-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 rounded-md flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+                        <div className="col-span-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 rounded-md flex items-center justify-center text-emerald-700 dark:text-emerald-400 truncate px-1">
                           Ready to Book
                         </div>
                       </div>
@@ -747,9 +795,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Test 1: Check Car Availability */}
-            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
+            <div className="p-6 rounded-2xl bg-[#F0F2F5]/70 dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   {tr('1. Check if a car is free')}
                 </h3>
 
@@ -828,7 +876,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     setDemoStartDate('2026-11-12');
                     setDemoEndDate('2026-11-15');
                   }}
-                  className="font-semibold accent-text hover:underline"
+                  className="font-semibold text-[#059669] dark:text-emerald-400 hover:underline cursor-pointer"
                 >
                   {tr('Pick free dates')}
                 </button>
@@ -836,17 +884,17 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
 
             {/* Test 2: Driver SMS Preview */}
-            <div className="p-6 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
+            <div className="p-6 rounded-2xl bg-[#F0F2F5]/70 dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                     {tr('2. Driver text message (SMS)')}
                   </h3>
                   <div className="inline-flex items-center bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-lg text-sm">
                     <button
                       type="button"
                       onClick={() => setSmsLanguage('RW')}
-                      className={`px-3 py-1 rounded-md transition-all ${
+                      className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
                         smsLanguage === 'RW'
                           ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                           : 'text-slate-600 dark:text-slate-400'
@@ -857,7 +905,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSmsLanguage('EN')}
-                      className={`px-3 py-1 rounded-md transition-all ${
+                      className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
                         smsLanguage === 'EN'
                           ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
                           : 'text-slate-600 dark:text-slate-400'
@@ -868,7 +916,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 text-sm leading-relaxed space-y-2.5">
+                <div className="p-4 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 text-sm leading-relaxed space-y-2.5">
                   <div className="text-[13px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700/75 pb-2">
                     Message sent to driver&apos;s phone
                   </div>
@@ -907,7 +955,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab('simulator')}
-                  className="font-semibold accent-text hover:underline"
+                  className="font-semibold text-[#059669] dark:text-emerald-400 hover:underline cursor-pointer"
                 >
                   Open full SMS tester
                 </button>
@@ -1027,7 +1075,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 {tr('Start now')}
               </button>
@@ -1038,7 +1086,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-extrabold uppercase tracking-wider text-emerald-300">{tr('Growing Fleet')}</span>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                  <span className="text-xs font-bold text-emerald-200">
                     {tr('Most popular')}
                   </span>
                 </div>
@@ -1060,7 +1108,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors shadow-sm"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors shadow-sm cursor-pointer"
               >
                 {tr('Start now')}
               </button>
@@ -1087,7 +1135,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+                className="mt-7 w-full py-3 rounded-xl text-sm font-bold bg-[#F0F2F5] dark:bg-[#151e30] text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 {tr('Start now')}
               </button>
@@ -1114,7 +1162,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                    className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 text-base sm:text-lg font-bold text-[#111B21] dark:text-white hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 text-base sm:text-lg font-bold text-[#111B21] dark:text-white hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
                   >
                     <span>{faq.q}</span>
                     {isOpen ? (
@@ -1135,31 +1183,31 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      {/* 8. Bottom Call to Action & Footer */}
+      {/* 8. Bottom Call to Action & Quiet Footer */}
       <section className="py-16 sm:py-24 bg-gradient-to-r from-[#0F2438] via-[#0D323A] to-[#075E54] text-white border-b border-emerald-900/40">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
           <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[54px] text-white leading-[1.05]">
             {tr('Ready to try KigaliFleet?')}
           </h2>
           <p className="text-lg sm:text-xl text-slate-200 max-w-2xl mx-auto">
-            {tr('Open the app now or see how your customers book a car online.')}
+            {tr('Open your fleet dashboard now or preview your customer booking page.')}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
             <button
               type="button"
               onClick={onEnterApp}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl font-bold text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors cursor-pointer"
             >
-              <span>{tr('Open App')}</span>
+              <span>{tr('Open Fleet Dashboard')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenStorefront}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-base text-white bg-white/10 border border-white/25 hover:bg-white/15 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl font-bold text-base text-white bg-white/10 border border-white/25 hover:bg-white/15 transition-colors cursor-pointer"
             >
               <Globe className="w-4 h-4 text-emerald-300" />
-              <span>{tr('Book a Car')}</span>
+              <span>{tr('Preview Booking Page')}</span>
             </button>
           </div>
           <div className="pt-3 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm font-semibold text-emerald-200/90">
@@ -1178,7 +1226,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       <footer className="bg-[#F0F2F5] dark:bg-[#111927] py-9 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#075E54] text-white">
               <Car className="w-4 h-4" />
             </div>
             <div>
@@ -1190,13 +1238,24 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
           <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
             <a href="#how-it-works" className="hover:text-slate-900 dark:hover:text-white">{tr('How it works')}</a>
-            <a href="#try-it" className="hover:text-slate-900 dark:hover:text-white">{tr('Try it')}</a>
-            <a href="#prices" className="hover:text-slate-900 dark:hover:text-white">{tr('Prices')}</a>
-            <button type="button" onClick={onOpenStorefront} className="hover:text-slate-900 dark:hover:text-white">{tr('Book a Car')}</button>
-            <button type="button" onClick={onEnterApp} className="accent-text hover:underline font-semibold">{tr('Open App')}</button>
+            <a href="#try-it" className="hover:text-slate-900 dark:hover:text-white">{tr('Live Demo')}</a>
+            <a href="#prices" className="hover:text-slate-900 dark:hover:text-white">{tr('Pricing')}</a>
+            <button type="button" onClick={onOpenStorefront} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">{tr('Booking Website')}</button>
+            <button type="button" onClick={() => onSelectTab('login')} className="text-[#059669] dark:text-emerald-400 hover:underline font-semibold cursor-pointer">{tr('Sign in')}</button>
           </div>
 
-          <div className="text-sm">© 2026 KigaliFleet</div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onToggleThemeMode}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+              aria-label="Toggle light or dark mode"
+            >
+              {themeMode === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{themeMode === 'dark' ? tr('Light') : tr('Dark')}</span>
+            </button>
+            <span className="text-sm">© 2026 KigaliFleet</span>
+          </div>
         </div>
       </footer>
     </div>
