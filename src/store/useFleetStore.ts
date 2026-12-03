@@ -154,6 +154,15 @@ const LEGACY_STORAGE_KEY = 'kigalifleet_state_v3';
 
 function formatFirebaseAuthError(err: any): string {
   const code = err?.code || '';
+  const msg = String(err?.message || '');
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'this domain';
+    const projectId = auth?.app?.options?.projectId || 'gen-lang-client-0148235673';
+    return `Domain "${host}" is not in Firebase Authorized Domains yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains (project: ${projectId}), open the app from the authorized AI Studio URL, or explore the Free Demo Sandbox.`;
+  }
   if (code === 'auth/operation-not-allowed') {
     return 'Email/Password sign-in is not enabled on this Firebase project yet. Please use "Continue with Google" or try the Free Demo Sandbox.';
   }
