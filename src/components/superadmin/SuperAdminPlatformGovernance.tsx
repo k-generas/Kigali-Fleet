@@ -709,7 +709,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-slate-100 mb-1">Summary</div>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {docsIntegration.api_spec_summary || 'Provider gateway managed via KigaliFleet server proxy.'}
+                    {docsIntegration.api_spec_summary || 'Provider gateway managed via ModokaLinka server proxy.'}
                   </p>
                 </div>
                 {spec && (

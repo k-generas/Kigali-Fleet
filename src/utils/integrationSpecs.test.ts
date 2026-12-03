@@ -90,20 +90,20 @@ describe('integrationSpecs registry and payload builders', () => {
       username: 'sandbox',
       to: '0788 123 456',
       message: 'Muraho',
-      senderId: 'KIGALIFLEET',
+      senderId: 'MODOKALINKA',
     });
     assert.equal(sandboxParams.get('username'), 'sandbox');
     assert.equal(sandboxParams.get('to'), '+250788123456');
     assert.equal(sandboxParams.get('from'), null);
 
     const prodParams = buildAfricasTalkingFormParams({
-      username: 'kigalifleet',
+      username: 'modokalinka',
       to: ['0788 123 456', '0722 334 455'],
       message: 'Trip ready',
-      senderId: 'KIGALIFLEET',
+      senderId: 'MODOKALINKA',
     });
     assert.equal(prodParams.get('to'), '+250788123456,+250722334455');
-    assert.equal(prodParams.get('from'), 'KIGALIFLEET');
+    assert.equal(prodParams.get('from'), 'MODOKALINKA');
   });
 
   it('builds RRA EBM saveSales payload with itemList and timestamps', () => {

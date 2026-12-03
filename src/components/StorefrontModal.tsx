@@ -24,8 +24,8 @@ export const StorefrontModal: React.FC<StorefrontModalProps> = ({
   const [copiedVanity, setCopiedVanity] = useState(false);
   const [liveUrl, setLiveUrl] = useState('');
 
-  const companyKey = currentCompany?.slug || currentCompany?.id || 'kigali-executive';
-  const vanityUrl = `https://kigalifleet.rw/rent/${companyKey}`;
+  const companyKey = currentCompany?.slug || currentCompany?.id || 'modokalinka-fleet';
+  const vanityUrl = `https://modokalinka.rw/rent/${companyKey}`;
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

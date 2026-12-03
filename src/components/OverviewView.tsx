@@ -185,7 +185,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {isDriverView ? tr('Your Trips Today') : tr('Fleet Overview')}
           </h1>
           <p className="text-base text-slate-600 dark:text-slate-300 mt-1">
-            {currentCompany ? currentCompany.name : 'KigaliFleet'} ·{' '}
+            {currentCompany ? currentCompany.name : 'ModokaLinka'} ·{' '}
             {isDriverView
               ? tr('See your pickup times, guest names, and airport flight updates.')
               : tr('See which cars are free, who is driving, and how much money you made.')}

@@ -158,7 +158,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
     onAddDriver({
       name,
       phone,
-      email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@kigalifleet.rw`,
+      email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@modokalinka.rw`,
       national_id: nationalId || '1199080012345678',
       license_expiry: licenseExpiry,
       experience_years: Number(experienceYears) || 5,
@@ -675,7 +675,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
 
             <div className="max-w-md mx-auto bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 space-y-4 text-slate-900 dark:text-slate-100 kf-card">
               <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 pb-3 border-b border-slate-200/80 dark:border-slate-700/75">
-                <span className="font-bold text-slate-900 dark:text-white">KigaliFleet Driver</span>
+                <span className="font-bold text-slate-900 dark:text-white">ModokaLinka Driver</span>
                 <button
                   type="button"
                   onClick={() => setIsLowSignalMode(!isLowSignalMode)}
@@ -830,7 +830,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                       <span className="text-slate-900 dark:text-white font-semibold">2121</span>
                     </div>
                     <p className="mt-1">
-                      Send <strong className="text-slate-900 dark:text-white">KIGALI ACK {activeMission.id}</strong> to check in by SMS.
+                      Send <strong className="text-slate-900 dark:text-white">MODOKALINKA ACK {activeMission.id}</strong> to check in by SMS.
                     </p>
                   </div>
                 </div>
@@ -856,7 +856,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
           title={selectedDriverDetails.name}
           subtitle={
             <span className="font-mono">
-              {selectedDriverDetails.phone} · {selectedDriverDetails.email || 'kigalifleet.rw'}
+              {selectedDriverDetails.phone} · {selectedDriverDetails.email || 'modokalinka.rw'}
             </span>
           }
           headerActions={
@@ -1046,7 +1046,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
                   </label>
                   <input
                     type="email"
-                    placeholder="driver@kigalifleet.rw"
+                    placeholder="driver@modokalinka.rw"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-slate-400"

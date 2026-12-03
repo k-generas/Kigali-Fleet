@@ -232,7 +232,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
     const veh = bk ? vehicles.find((v) => v.id === bk.vehicle_id) : null;
 
     setUssdScreenText(
-      `[KIGALI-FLEET *134#]\nMurakaza neza, ${drv?.name || 'Mushoferi'}!\nUrugendo: #${bk?.id.slice(-4)}\nImodoka: ${veh?.plate_number || 'N/A'}\nHitamo:\n1. Emeza Urugendo (Yes, I will drive)\n2. Nageze ku Kibuga (At Airport)\n3. Umukiriya Yinjiyemo (Guest in car)\n4. Rangiza Urugendo (Trip Done)`
+      `[MODOKALINKA *134#]\nMurakaza neza, ${drv?.name || 'Mushoferi'}!\nUrugendo: #${bk?.id.slice(-4)}\nImodoka: ${veh?.plate_number || 'N/A'}\nHitamo:\n1. Emeza Urugendo (Yes, I will drive)\n2. Nageze ku Kibuga (At Airport)\n3. Umukiriya Yinjiyemo (Guest in car)\n4. Rangiza Urugendo (Trip Done)`
     );
     setIsUSSDSimulatorOpen(true);
   };
@@ -244,22 +244,22 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
     if (option === '1') {
       onAdvanceCheckin(ussdActiveBookingId, 'Acknowledged by Driver');
       setUssdScreenText(
-        `[KIGALI-FLEET]\n✓ Urugendo #${bk?.id.slice(-4)} rwemejwe neza.\nDriver confirmed this trip.\nMurakoze!`
+        `[MODOKALINKA]\n✓ Urugendo #${bk?.id.slice(-4)} rwemejwe neza.\nDriver confirmed this trip.\nMurakoze!`
       );
     } else if (option === '2') {
       onAdvanceCheckin(ussdActiveBookingId, 'Driver at Terminal');
       setUssdScreenText(
-        `[KIGALI-FLEET]\n✓ Mugeze ku Kibuga cy'Indege (Kigali Airport).\nGuest notified that driver is waiting.`
+        `[MODOKALINKA]\n✓ Mugeze ku Kibuga cy'Indege (Kigali Airport).\nGuest notified that driver is waiting.`
       );
     } else if (option === '3') {
       onAdvanceCheckin(ussdActiveBookingId, 'Client Onboard');
       setUssdScreenText(
-        `[KIGALI-FLEET]\n✓ Umukiriya ari mu modoka.\nGuest is inside the car. Safe trip!`
+        `[MODOKALINKA]\n✓ Umukiriya ari mu modoka.\nGuest is inside the car. Safe trip!`
       );
     } else if (option === '4') {
       onCompleteTrip(ussdActiveBookingId);
       setUssdScreenText(
-        `[KIGALI-FLEET]\n✓ Urugendo rurangiye.\nTrip finished. Car and driver are free again.`
+        `[MODOKALINKA]\n✓ Urugendo rurangiye.\nTrip finished. Car and driver are free again.`
       );
     }
   };
@@ -665,7 +665,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
             <div className="text-center border-b border-slate-200 pb-3">
               <div className="text-xs font-medium text-slate-500">Republic of Rwanda · City of Kigali</div>
               <h2 className="kf-page-title text-2xl text-slate-900 mt-0.5">
-                {currentCompany?.name || 'KIGALI EXPEDITION TOURS & FLEET LTD'}
+                {currentCompany?.name || 'MODOKALINKA FLEET & SAFARIS LTD'}
               </h2>
               <div className="text-xs text-slate-500 font-mono">TIN: 102938475 · MINITRANS/TR/2026/089</div>
               <div className="inline-block mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-xs rounded-md">

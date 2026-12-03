@@ -183,7 +183,7 @@ async function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      service: 'kigalifleet-api-gateway',
+      service: 'modokalinka-api-gateway',
       timestamp: new Date().toISOString(),
       firebaseProjectId: firebaseConfig.projectId || null,
       nodeVersion: process.version,
@@ -504,7 +504,7 @@ async function createApp() {
         currency: resolvedCurrency,
         externalId: String(bookingId),
         payerPhone: String(phone),
-        payerMessage: payerMessage || `KigaliFleet booking #${bookingId}`,
+        payerMessage: payerMessage || `ModokaLinka booking #${bookingId}`,
       });
 
       const headers: Record<string, string> = {
@@ -630,9 +630,9 @@ async function createApp() {
       txRef: resolvedTxRef,
       amountRwf: Number(amountRwf || 0),
       currency: currency || 'RWF',
-      email: email || 'guest@kigalifleet.rw',
+      email: email || 'guest@modokalinka.rw',
       phoneNumber: phone || '',
-      fullname: fullname || 'KigaliFleet Guest',
+      fullname: fullname || 'ModokaLinka Guest',
       network: network === 'AIRTEL' ? 'AIRTEL' : 'MTN',
       redirectUrl: process.env.APP_URL ? `${process.env.APP_URL}/?payment=verified` : undefined,
     });
@@ -756,7 +756,7 @@ async function createApp() {
       cmcKey: String(process.env.RRA_CMC_KEY || ''),
       invcNo,
       custTin: customerTin || undefined,
-      custNm: customerName || 'KigaliFleet Guest',
+      custNm: customerName || 'ModokaLinka Guest',
       itemName: `Car Rental #${bookingId || 'TRIP'}`,
       totalRwf: Number(totalRwf || 0),
       vatRatePct: Number(vatRatePct || 18),
@@ -844,11 +844,11 @@ async function createApp() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`KigaliFleet server listening on http://0.0.0.0:${PORT}`);
+    console.log(`ModokaLinka server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
 createApp().catch((err) => {
-  console.error('Failed to start KigaliFleet server:', err);
+  console.error('Failed to start ModokaLinka server:', err);
   process.exit(1);
 });

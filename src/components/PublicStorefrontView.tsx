@@ -239,7 +239,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
   const days = calculateDays(startDate, endDate);
 
-  const companyDisplayName = currentCompany?.name || 'Kigali Executive Rentals';
+  const companyDisplayName = currentCompany?.name || 'ModokaLinka Fleet & Safaris';
   const companyPhone = currentCompany?.phone || '+250 788 312 000';
   const whatsappDisplay = companySettings?.storefront_whatsapp || companyPhone;
   const whatsappDigits = whatsappDisplay.replace(/[^0-9]/g, '') || '250788312000';
@@ -473,7 +473,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         company_id: currentCompany?.id,
         company_name: currentCompany?.name,
         customer_name: ticketName || 'Guest',
-        customer_email: ticketEmail || 'guest@kigalifleet.rw',
+        customer_email: ticketEmail || 'guest@modokalinka.rw',
         customer_phone: ticketPhone || '+250 788 000 000',
         booking_ref: ticketBookingRef || undefined,
         issue_category: ticketCategory,

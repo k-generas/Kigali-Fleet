@@ -285,13 +285,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="min-w-0">
               <div
                 className="text-[16px] font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate"
-                title={currentCompany?.name || 'KigaliFleet'}
+                title={currentCompany?.name || 'ModokaLinka'}
               >
                 {isSuperAdminMode
-                  ? 'KigaliFleet Admin'
+                  ? 'ModokaLinka'
                   : currentCompany?.name
                   ? currentCompany.name.split(' ')[0] + ' Fleet'
-                  : 'KigaliFleet'}
+                  : 'ModokaLinka'}
               </div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {currentUser

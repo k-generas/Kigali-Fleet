@@ -77,7 +77,7 @@ type TranslationTuple = { RW: string; FR: string };
 
 const DICTIONARY: Record<string, TranslationTuple> = {
   // Brand & Top Header / Navigation
-  'KigaliFleet': { RW: 'KigaliFleet', FR: 'KigaliFleet' },
+  'ModokaLinka': { RW: 'ModokaLinka', FR: 'ModokaLinka' },
   'Simple car rental, driver, and booking management': {
     RW: 'Gucunga imodoka zikodeshwa, abashoferi n’ingendo mu buryo bworoshye',
     FR: 'Gestion simple des voitures de location, chauffeurs et réservations',
@@ -887,7 +887,7 @@ const DICTIONARY: Record<string, TranslationTuple> = {
   'Multiple offices & towns': { RW: 'Amashami n’imijyi myinshi', FR: 'Plusieurs bureaux et villes' },
   'Tax & payment reports': { RW: 'Raporo z’imisoro n’ubwishyu', FR: 'Rapports fiscaux et paiements' },
   'Direct help in Kigali': { RW: 'Ubufasha bwihuse i Kigali', FR: 'Support direct à Kigali' },
-  'Ready to try KigaliFleet?': { RW: 'Witeguye kugerageza KigaliFleet?', FR: 'Prêt à essayer KigaliFleet ?' },
+  'Ready to try ModokaLinka?': { RW: 'Witeguye kugerageza ModokaLinka?', FR: 'Prêt à essayer ModokaLinka ?' },
   'Open the app now or see how your customers book a car online.': {
     RW: 'Fungura sisitemu nonaha cyangwa urebe uko abakiriya bafata imodoka kuri interineti.',
     FR: 'Ouvrez l’application maintenant ou voyez comment vos clients réservent en ligne.',
@@ -1476,9 +1476,9 @@ const DICTIONARY: Record<string, TranslationTuple> = {
   'Add Real Cars': { RW: 'Ongeramo Imodoka Zawe', FR: 'Ajouter vos voitures' },
   'Explore Free Demo Sandbox': { RW: 'Gerageza Igerageza Ry’Ubuntu', FR: 'Explorer la Démo Gratuite' },
   'No Account Needed': { RW: 'Ntibisaba Konti', FR: 'Sans compte' },
-  'Try KigaliFleet with sample Kigali cars, drivers, and bookings before creating your real company.': {
-    RW: 'Gerageza KigaliFleet n’imodoka z’i Kigali mbere yo gufungura konti y’ikigo cyawe.',
-    FR: 'Essayez KigaliFleet avec des voitures, chauffeurs et réservations d’exemple avant de créer votre entreprise.',
+  'Try ModokaLinka with sample Kigali cars, drivers, and bookings before creating your real company.': {
+    RW: 'Gerageza ModokaLinka n’imodoka z’i Kigali mbere yo gufungura konti y’ikigo cyawe.',
+    FR: 'Essayez ModokaLinka avec des voitures, chauffeurs et réservations d’exemple avant de créer votre entreprise.',
   },
   'Sign in to Live Account': { RW: 'Injira muri Konti Nyayo', FR: 'Connexion compte réel' },
   'Create Live Account': { RW: 'Fungura Konti Nyayo', FR: 'Créer un compte réel' },

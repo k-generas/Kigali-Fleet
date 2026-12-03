@@ -684,7 +684,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             <div className="p-5 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 font-mono text-sm">
               <div className="text-center border-b border-slate-200 dark:border-slate-700/75 pb-3">
                 <h4 className="font-semibold text-base text-slate-900 dark:text-white">Payment receipt</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">KigaliFleet · TIN 100984512</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">ModokaLinka · TIN 100984512</p>
               </div>
 
               <div className="space-y-1.5 text-xs">

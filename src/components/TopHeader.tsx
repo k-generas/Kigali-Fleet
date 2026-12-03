@@ -79,7 +79,7 @@ interface TopHeaderProps {
 
 const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
   landing: {
-    title: 'KigaliFleet',
+    title: 'ModokaLinka',
     subtitle: 'Simple car rental, driver, and booking management',
   },
   overview: {
@@ -342,7 +342,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   );
 
   const currentTabInfo = TAB_TITLES[currentTab] || {
-    title: 'KigaliFleet',
+    title: 'ModokaLinka',
     subtitle: 'Manage your cars, drivers, and bookings',
   };
 
@@ -1171,7 +1171,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <h1 className="text-lg sm:text-[26px] font-black font-display tracking-tight text-[#111B21] dark:text-white truncate">
                 {currentTab === 'super-admin' ? (
                   <>
-                    <span className="sm:hidden">KigaliFleet</span>
+                    <span className="sm:hidden">ModokaLinka</span>
                     <span className="hidden sm:inline">{tr(currentTabInfo.title)}</span>
                   </>
                 ) : (

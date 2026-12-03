@@ -205,7 +205,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <Car className="w-4 h-4" />
           </div>
           <span className="font-black font-display text-xl tracking-tight text-[#111B21] dark:text-white">
-            Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+            Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
           </span>
         </button>
 
@@ -544,7 +544,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </span>
             </div>
             <p className="text-[13px] text-slate-500 dark:text-slate-400">
-              {tr('Try KigaliFleet with sample Kigali cars, drivers, and bookings before creating your real company.')}
+              {tr('Try ModokaLinka with sample Kigali cars, drivers, and bookings before creating your real company.')}
             </p>
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto">
@@ -577,7 +577,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       </main>
 
       <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30]">
-        © 2026 KigaliFleet · Kigali, Rwanda
+        © 2026 ModokaLinka · Kigali, Rwanda
       </footer>
     </div>
   );

@@ -38,9 +38,9 @@ export const RentalAgreementModal: React.FC<RentalAgreementModalProps> = ({
   const { currency, formatMoney, tr } = useI18n();
   const [copied, setCopied] = useState(false);
 
-  const companyName = currentCompany?.name || 'Kigali Executive Fleet & Safaris Ltd';
+  const companyName = currentCompany?.name || 'ModokaLinka Fleet & Safaris Ltd';
   const companyPhone = currentCompany?.phone || '+250 788 312 000';
-  const companyEmail = currentCompany?.email || 'dispatch@kigaliexecutive.rw';
+  const companyEmail = currentCompany?.email || 'dispatch@modokalinka.rw';
   const companyTin = '109823471';
   const companyRdb = '109823471';
 

@@ -272,7 +272,7 @@ export function generateDriverSMS({
   let ussdPrompt = '';
 
   if (isKinyarwanda) {
-    messageText = `[KIGALI-FLEET] Muraho ${driver.name}, mwahawe urugendo rushya!
+    messageText = `[MODOKALINKA] Muraho ${driver.name}, mwahawe urugendo rushya!
 Umukiriya: ${booking.client_name}
 Imodoka: ${vehicle.model_name} (${vehicle.plate_number})
 Aho kujya: ${booking.destination}
@@ -282,7 +282,7 @@ Kanda *134# kwemeza ko mwakiriye uru rugendo.`;
 
     ussdPrompt = `Kanda *134*${booking.id.slice(-4)}# kwemeza urugendo.`;
   } else {
-    messageText = `[KIGALI-FLEET] Hello ${driver.name}, you have a confirmed dispatch!
+    messageText = `[MODOKALINKA] Hello ${driver.name}, you have a confirmed dispatch!
 Client: ${booking.client_name}
 Vehicle: ${vehicle.model_name} (${vehicle.plate_number})
 Destination: ${booking.destination}
@@ -295,7 +295,7 @@ Dial *134# or reply 'CONFIRM ${booking.id.slice(-4)}' to acknowledge.`;
 
   return {
     recipientPhone: driver.phone,
-    senderId: 'KIGALIFLEET',
+    senderId: 'MODOKALINKA',
     messageText,
     ussdPrompt,
   };
@@ -323,18 +323,18 @@ export function generateFlightDelaySMS({
 
   let messageText = '';
   if (isKinyarwanda) {
-    messageText = `[KIGALI-FLEET] AMAKURU MASHYA Y'INDEGE:
+    messageText = `[MODOKALINKA] AMAKURU MASHYA Y'INDEGE:
 Indege ${booking.flight_number} y'umukiriya ${booking.client_name} yakerereweho iminota ${delayMinutes}.
 Igihe cyo kugera kuri KIA cyahinduwe. Mutegereze amakuru mashya kuri *134#. Ntimujye ku kibuga mbere y'igihe.`;
   } else {
-    messageText = `[KIGALI-FLEET] FLIGHT DELAY UPDATE:
+    messageText = `[MODOKALINKA] FLIGHT DELAY UPDATE:
 Flight ${booking.flight_number} for client ${booking.client_name} is delayed by ${delayMinutes} mins at Kigali International Airport.
 Terminal arrival window adjusted. Dial *134# for updated ETA. Do not dispatch early to terminal.`;
   }
 
   return {
     recipientPhone: driver.phone,
-    senderId: 'KIGALIFLEET',
+    senderId: 'MODOKALINKA',
     messageText,
   };
 }

@@ -274,7 +274,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleExportCSV = () => {
     const rows = [
-      ['KigaliFleet Money and Car Report'],
+      ['ModokaLinka Money and Car Report'],
       ['Period', periodLabel],
       ['Total Money Earned (RWF)', financials.grossRevenue.toString()],
       ['Cars Used Rate', `${utilizationMetrics.fleetUtilizationPct}%`],
@@ -307,7 +307,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `kigalifleet_report_${period}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `modokalinka_report_${period}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -329,7 +329,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {showExportToast && (
         <div className="fixed top-4 right-4 z-50 flex items-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg">
           <CheckCircle2 className="w-4 h-4 text-white" />
-          <span>File saved: kigalifleet_report_{period}.csv</span>
+          <span>File saved: modokalinka_report_{period}.csv</span>
         </div>
       )}
 

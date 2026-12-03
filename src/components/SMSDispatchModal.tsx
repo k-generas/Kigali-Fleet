@@ -153,7 +153,7 @@ export const SMSDispatchModal: React.FC<SMSDispatchModalProps> = ({
           <div>
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
               <span className="font-medium text-slate-600 dark:text-slate-300">{tr('Text Message')}</span>
-              <span className="font-mono accent-text font-medium">{tr('From')}: KIGALIFLEET</span>
+              <span className="font-mono accent-text font-medium">{tr('From')}: MODOKALINKA</span>
             </div>
             <div className="p-3.5 bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/80 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
               {smsData.messageText}

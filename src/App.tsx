@@ -881,7 +881,7 @@ export default function App() {
         <footer className="border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 text-sm py-4 px-6">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-900 dark:text-white">KigaliFleet</span>
+              <span className="font-semibold text-slate-900 dark:text-white">ModokaLinka</span>
               <span>·</span>
               <span>{translateText('Kigali, Rwanda', store.language)}</span>
             </div>

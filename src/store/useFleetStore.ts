@@ -3982,7 +3982,7 @@ export function useFleetStore() {
         ? 'Meta WhatsApp Cloud API'
         : tpl.channel === 'Email'
         ? 'SendGrid Rwanda Relay'
-        : 'KigaliFleet In-App Push';
+        : 'ModokaLinka In-App Push';
 
     const delivery: NotificationDeliveryLog = {
       id: `ndel-${Date.now().toString().slice(-6)}`,
@@ -4382,7 +4382,7 @@ export function useFleetStore() {
         body: JSON.stringify({
           txRef: `KGF-${params.bookingId}-${Date.now().toString().slice(-5)}`,
           amountRwf: params.amountRwf,
-          email: params.email || 'guest@kigalifleet.rw',
+          email: params.email || 'guest@modokalinka.rw',
           phone: params.phone,
           fullname: params.fullname,
           network: params.network || flwInt?.config?.default_network || 'MTN',
@@ -4570,7 +4570,7 @@ export function useFleetStore() {
       target_email: emailAttempt,
       details,
       status: 'Open',
-      assigned_to: 'security@kigalifleet.rw',
+      assigned_to: 'security@modokalinka.rw',
       created_at: new Date().toISOString(),
     };
     setState((prev) => ({

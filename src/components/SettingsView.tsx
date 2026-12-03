@@ -508,7 +508,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {tr('Your website link')}:
                     </span>
                     <span className="font-mono font-semibold text-slate-900 dark:text-white break-all mt-0.5 block">
-                      https://kigalifleet.rw/booking/{currentCompany.slug}
+                      https://modokalinka.rw/booking/{currentCompany.slug}
                     </span>
                   </div>
                   <button

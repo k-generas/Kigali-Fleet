@@ -172,7 +172,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             <Car className="w-4 h-4" />
           </div>
           <span className="font-black font-display text-xl tracking-tight text-[#111B21] dark:text-white">
-            Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+            Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
           </span>
         </button>
 
@@ -556,7 +556,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       </main>
 
       <footer className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-[#E9EDEF] dark:border-slate-700/75 bg-white dark:bg-[#151e30]">
-        © 2026 KigaliFleet · Kigali, Rwanda
+        © 2026 ModokaLinka · Kigali, Rwanda
       </footer>
     </div>
   );

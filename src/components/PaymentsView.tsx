@@ -206,7 +206,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `kigalifleet-payments-${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `modokalinka-payments-${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -276,7 +276,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           bookingId: momoModalPayment.booking_id,
           amountRwf: chargeAmount,
           phone: momoPhoneInput,
-          payerMessage: `KigaliFleet #${momoModalPayment.booking_id}`,
+          payerMessage: `ModokaLinka #${momoModalPayment.booking_id}`,
         });
         if (res?.ok) {
           if (res.referenceId) setMomoRefId(res.referenceId);
@@ -701,7 +701,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           >
             <div className="text-center border-b border-dashed border-slate-300 pb-2.5">
               <div className="font-semibold text-sm text-slate-900">
-                {currentCompany?.name || 'KIGALI EXPEDITION TOURS & FLEET LTD'}
+                {currentCompany?.name || 'MODOKALINKA FLEET & SAFARIS LTD'}
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 TIN: {currentCompany?.tin_number || '102938475'} · {currentCompany?.phone || '+250 788 123 456'}

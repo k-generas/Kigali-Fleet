@@ -593,7 +593,7 @@ export const SuperAdminOperationsAndSupport: React.FC<SuperAdminOperationsAndSup
                   name: '',
                   channel: 'SMS',
                   event_trigger: 'custom.platform_notice',
-                  body: 'KigaliFleet message for {{company_name}}: ',
+                  body: 'ModokaLinka message for {{company_name}}: ',
                   variables: ['{{company_name}}'],
                   is_active: true,
                   updated_at: new Date().toISOString().slice(0, 10),

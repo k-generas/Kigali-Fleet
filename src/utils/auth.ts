@@ -1,5 +1,5 @@
 // ============================================================================
-// KigaliFleet Row-Level Security & Super Admin Authorization Helpers
+// ModokaLinka Row-Level Security & Super Admin Authorization Helpers
 // ============================================================================
 
 import {

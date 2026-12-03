@@ -40,7 +40,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
           <div className="flex flex-col">
             <span className="text-base font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-              KigaliFleet
+              ModokaLinka
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
               {tr('Car Rental App')}

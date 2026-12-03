@@ -14,8 +14,8 @@ test('isSuperAdminEmail recognizes primary and secondary superadmin emails', () 
   assert.strictEqual(isSuperAdminEmail('generaskagiraneza@gmail.com'), true);
   assert.strictEqual(isSuperAdminEmail('GENERASKAGIRANEZA@GMAIL.COM'), true);
   assert.strictEqual(isSuperAdminEmail('generaskagiraneza9@gmail.com'), true);
-  assert.strictEqual(isSuperAdminEmail('owner@kigaliexecutive.rw'), false);
-  assert.strictEqual(isSuperAdminEmail('driver@kigali.rw'), false);
+  assert.strictEqual(isSuperAdminEmail('owner@modokalinka.rw'), false);
+  assert.strictEqual(isSuperAdminEmail('driver@modokalinka.rw'), false);
   assert.strictEqual(isSuperAdminEmail(null), false);
 });
 
@@ -41,8 +41,8 @@ test('verifySuperAdminPassword verifies exact master security credentials via SH
 test('isSuperAdminUser verifies role-based and email-based authorization', () => {
   assert.strictEqual(isSuperAdminUser({ role: 'superadmin', email: 'any@domain.com' }), true);
   assert.strictEqual(isSuperAdminUser({ role: 'owner', email: 'generaskagiraneza@gmail.com' }), true);
-  assert.strictEqual(isSuperAdminUser({ role: 'owner', email: 'owner@kigali.rw' }), false);
-  assert.strictEqual(isSuperAdminUser({ role: 'driver', email: 'driver@kigali.rw' }), false);
+  assert.strictEqual(isSuperAdminUser({ role: 'owner', email: 'owner@modokalinka.rw' }), false);
+  assert.strictEqual(isSuperAdminUser({ role: 'driver', email: 'driver@modokalinka.rw' }), false);
   assert.strictEqual(isSuperAdminUser(null), false);
 });
 
@@ -50,7 +50,7 @@ test('Superadmin sub-role permission matrix scopes Finance, Support, and Securit
   const financeAdmin: PlatformAdmin = {
     id: 'adm-fin',
     name: 'Nadine Uwimana',
-    email: 'finance.admin@kigalifleet.rw',
+    email: 'finance.admin@modokalinka.rw',
     phone: '+250 788 111 222',
     sub_role: 'finance_admin',
     status: 'Active',

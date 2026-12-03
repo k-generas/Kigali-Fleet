@@ -980,7 +980,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
         <button
           onClick={() =>
             exportToCsv(
-              `kigalifleet-money-${new Date().toISOString().slice(0, 10)}.csv`,
+              `modokalinka-money-${new Date().toISOString().slice(0, 10)}.csv`,
               ['TxRef', 'Company', 'Plan', 'AmountRWF', 'RefundedRWF', 'Method', 'Status', 'TaxReceipt', 'Date'],
               saasPayments.map((p) => [
                 p.transaction_ref,

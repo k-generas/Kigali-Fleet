@@ -64,7 +64,7 @@ export const INTEGRATION_SPEC_REGISTRY: Record<string, IntegrationSpecMeta> = {
       {
         key: 'sender_id',
         label: 'Approved Sender ID',
-        placeholder: 'KIGALIFLEET',
+        placeholder: 'MODOKALINKA',
         type: 'text',
         helper: 'Optional alphanumeric sender ID approved by Africa\'s Talking.',
       },
@@ -86,7 +86,7 @@ export const INTEGRATION_SPEC_REGISTRY: Record<string, IntegrationSpecMeta> = {
       },
     ],
     defaultConfig: {
-      sender_id: 'KIGALIFLEET',
+      sender_id: 'MODOKALINKA',
       ussd_service_code: '*134#',
       default_language: 'RW',
     },
@@ -318,7 +318,7 @@ export function buildMtnMomoRequestToPayPayload(params: {
       partyIdType: 'MSISDN' as const,
       partyId: normalizeRwandaMsisdn(params.payerPhone, false),
     },
-    payerMessage: (params.payerMessage || 'KigaliFleet car rental payment').slice(0, 160),
+    payerMessage: (params.payerMessage || 'ModokaLinka car rental payment').slice(0, 160),
     payeeNote: (params.payeeNote || 'Fleet booking settlement').slice(0, 160),
   };
 }
@@ -337,9 +337,9 @@ export function buildFlutterwaveRwandaMomoPayload(params: {
     tx_ref: params.txRef,
     amount: Math.max(100, Math.round(Number(params.amountRwf) || 0)),
     currency: (params.currency || 'RWF').toUpperCase(),
-    email: params.email || 'guest@kigalifleet.rw',
+    email: params.email || 'guest@modokalinka.rw',
     phone_number: normalizeRwandaMsisdn(params.phoneNumber, true),
-    fullname: params.fullname || 'KigaliFleet Guest',
+    fullname: params.fullname || 'ModokaLinka Guest',
     network: params.network || 'MTN',
     ...(params.redirectUrl ? { redirect_url: params.redirectUrl } : {}),
   };
@@ -416,11 +416,11 @@ export function buildRraEbmSaveSalesPayload(params: {
     totTaxAmt: breakdown.taxAmtB,
     totAmt: breakdown.totAmt,
     prchrAcptcYn: 'N',
-    remark: 'KigaliFleet Chauffeur & Car Rental',
-    regrId: 'KGF-SAAS',
-    regrNm: 'KigaliFleet SaaS',
-    modrId: 'KGF-SAAS',
-    modrNm: 'KigaliFleet SaaS',
+    remark: 'ModokaLinka Chauffeur & Car Rental',
+    regrId: 'MLK-SAAS',
+    regrNm: 'ModokaLinka SaaS',
+    modrId: 'MLK-SAAS',
+    modrNm: 'ModokaLinka SaaS',
     itemList: [
       {
         itemSeq: 1,
@@ -451,7 +451,7 @@ export function parseUssdStepMenu(textInput: string, driverName = 'Mushoferi', b
 
   if (segments.length === 0) {
     return {
-      responseText: `CON Muraho ${driverName} - KigaliFleet #${bookingRef}\n1. Emeza Urugendo (Accept)\n2. Nageze ku Kibuga (At Airport)\n3. Umukiriya Yinjiyemo (Onboard)\n4. Rangiza Urugendo (Finish)`,
+      responseText: `CON Muraho ${driverName} - ModokaLinka #${bookingRef}\n1. Emeza Urugendo (Accept)\n2. Nageze ku Kibuga (At Airport)\n3. Umukiriya Yinjiyemo (Onboard)\n4. Rangiza Urugendo (Finish)`,
       nextStage: null as null | 'Acknowledged by Driver' | 'Driver at Terminal' | 'Client Onboard' | 'Completed',
     };
   }

@@ -685,7 +685,7 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                     <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                       <div className="text-xs text-slate-500 dark:text-slate-400">Support person</div>
                       <div className="font-mono text-xs text-slate-900 dark:text-slate-100 mt-1 break-all">
-                        {dossierCompany.assigned_support_admin || 'support.lead@kigalifleet.rw'}
+                        {dossierCompany.assigned_support_admin || 'support.lead@modokalinka.rw'}
                       </div>
                     </div>
                   </div>

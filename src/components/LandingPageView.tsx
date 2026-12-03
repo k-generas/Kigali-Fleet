@@ -143,7 +143,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="KigaliFleet features and navigation"
+      aria-label="ModokaLinka features and navigation"
       className="fixed inset-0 h-[100dvh] max-h-[100dvh] z-[9999] bg-white dark:bg-[#151e30] flex flex-col overflow-hidden lg:hidden"
     >
       <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
@@ -152,7 +152,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <Car className="w-4 h-4" />
           </div>
           <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white">
-            Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+            Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
           </span>
         </div>
 
@@ -388,7 +388,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <Car className="w-4 h-4" />
             </div>
             <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white whitespace-nowrap">
-              Kigali<span className="text-[#059669] dark:text-emerald-400">Fleet</span>
+              Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
             </span>
           </button>
 
@@ -471,29 +471,33 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <div className="lg:col-span-6 space-y-6">
               <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
                 {t({
-                  EN: 'KIGALIFLEET RWANDA · CAR RENTAL PLATFORM',
-                  RW: 'KIGALIFLEET RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
-                  FR: 'KIGALIFLEET RWANDA · PLATEFORME DE LOCATION',
+                  EN: 'MODOKALINKA RWANDA · CAR RENTAL PLATFORM',
+                  RW: 'MODOKALINKA RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
+                  FR: 'MODOKALINKA RWANDA · PLATEFORME DE LOCATION',
                 })}
               </div>
 
-              <h1 className="kf-page-title text-[38px] sm:text-5xl lg:text-[60px] text-[#111B21] dark:text-white leading-[1.04] text-balance">
+              <h1 className="kf-page-title text-[32px] sm:text-4xl lg:text-[46px] text-[#111B21] dark:text-white leading-[1.06] text-balance">
                 {t({
-                  EN: 'Put Your Fleet Online. ',
-                  RW: 'Shyira Imodoka Zawe Kuri Murandasi. ',
-                  FR: 'Mettez Votre Flotte en Ligne. ',
+                  EN: 'Stop Managing Your Fleet Through ',
+                  RW: 'Hagarika Gucunga Imodoka Ukoresheje ',
+                  FR: 'Ne Gérez Plus Votre Flotte Par ',
                 })}
                 <span className="text-[#059669] dark:text-emerald-400">
                   {t({
-                    EN: 'Zero Double Bookings.',
-                    RW: 'Nta Gufatirana Ingendo.',
-                    FR: 'Zéro Double Réservation.',
+                    EN: 'Calls, Spreadsheets and Paperwork.',
+                    RW: 'Telefone, Imbonerahamwe n’Impapuro.',
+                    FR: 'Appels, Tableurs et Paperasse.',
                   })}
                 </span>
               </h1>
 
-              <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                {tr('Add photos and daily prices for your cars, share your booking link with clients, track every driver by SMS, and accept Mobile Money.')}
+              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                {t({
+                  EN: 'Manage vehicles, bookings, drivers, customers, maintenance, payments and daily operations from one platform. Give your team the tools to coordinate work while keeping control of your entire business.',
+                  RW: 'Cunga imodoka, ingendo, abashoferi, abakiriya, igaraje, ubwishyu n’imirimo ya buri munsi ku rubuga rumwe. Ha ikipe yawe ibikoresho byo gukorana neza ugumane ububasha bwose ku bucuruzi bwawe.',
+                  FR: 'Gérez véhicules, réservations, chauffeurs, clients, entretien, paiements et opérations quotidiennes sur une seule plateforme. Donnez à votre équipe les outils pour se coordonner tout en gardant le contrôle de toute votre entreprise.',
+                })}
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
@@ -523,10 +527,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <div className="bg-[#075E54] text-white p-5 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs text-emerald-200 font-semibold">
                     <span>{tr('VERIFIED FLEET')}</span>
-                    <span className="font-mono text-white/90">kigalifleet.rw/book</span>
+                    <span className="font-mono text-white/90">modokalinka.rw/book</span>
                   </div>
                   <div className="text-xl font-black font-display tracking-tight text-white">
-                    Kigali Executive Fleet
+                    ModokaLinka Fleet
                   </div>
                   <div className="text-xs text-emerald-100/90">
                     {tr('4x4 Safari, Airport & City Cars · Kigali')}
@@ -1314,7 +1318,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       <section className="py-16 sm:py-24 bg-gradient-to-r from-[#0F2438] via-[#0D323A] to-[#075E54] text-white border-b border-emerald-900/40">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
           <h2 className="kf-page-title text-3xl sm:text-5xl lg:text-[54px] text-white leading-[1.05]">
-            {tr('Ready to try KigaliFleet?')}
+            {tr('Ready to try ModokaLinka?')}
           </h2>
           <p className="text-lg sm:text-xl text-slate-200 max-w-2xl mx-auto">
             {tr('Open your fleet dashboard now or preview your customer booking page.')}
@@ -1357,7 +1361,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <Car className="w-4 h-4" />
             </div>
             <div>
-              <span className="font-semibold text-slate-900 dark:text-white">KigaliFleet</span>
+              <span className="font-semibold text-slate-900 dark:text-white">ModokaLinka</span>
               <span className="mx-2">·</span>
               <span>{tr('Kigali, Rwanda')}</span>
             </div>
@@ -1381,7 +1385,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               {themeMode === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
               <span>{themeMode === 'dark' ? tr('Light') : tr('Dark')}</span>
             </button>
-            <span className="text-sm">© 2026 KigaliFleet</span>
+            <span className="text-sm">© 2026 ModokaLinka</span>
           </div>
         </div>
       </footer>

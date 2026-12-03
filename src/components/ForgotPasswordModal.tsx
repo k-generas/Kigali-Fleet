@@ -84,7 +84,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
 
           {method === 'phone' && (
             <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200">
-              {tr('Text preview')}: &quot;KigaliFleet: {tr('Your reset code is')} 481-920.&quot;
+              {tr('Text preview')}: &quot;ModokaLinka: {tr('Your reset code is')} 481-920.&quot;
             </div>
           )}
 
