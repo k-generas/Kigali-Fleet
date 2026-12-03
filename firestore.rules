@@ -1190,7 +1190,7 @@ service cloud.firestore {
     // 19b. Platform Integrations (Non-Secret Gateway Configs Controlled by Superadmin)
     match /platform_integrations/{integrationId} {
       allow get: if isValidId(integrationId) && isVerifiedUser();
-      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.category is string);
+      allow list: if isMasterOwner() || (isVerifiedUser() && resource.data.category in ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']);
       allow create, update: if isSuperAdmin() && isValidId(integrationId) && isValidPlatformIntegration(incoming()) &&
         incoming().id == integrationId;
       allow delete: if isMasterOwner() && isValidId(integrationId);

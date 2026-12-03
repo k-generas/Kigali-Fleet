@@ -722,7 +722,11 @@ export function useFleetStore() {
           (err) => console.warn('superadmin company_subscriptions listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'platform_integrations'), limit(50)),
+          query(
+            collection(db, 'platform_integrations'),
+            where('category', 'in', ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']),
+            limit(50)
+          ),
           (s) => {
             if (!s.empty) {
               setState((prev) => ({
@@ -931,7 +935,11 @@ export function useFleetStore() {
           (err) => console.warn('tenant support_tickets listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'platform_integrations'), limit(50)),
+          query(
+            collection(db, 'platform_integrations'),
+            where('category', 'in', ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']),
+            limit(50)
+          ),
           (s) => {
             if (!s.empty) {
               setState((prev) => ({
@@ -966,7 +974,13 @@ export function useFleetStore() {
         liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_audit_logs'), liteLimit(200))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'saas_payments'), liteLimit(200))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'company_subscriptions'), liteLimit(200))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_integrations'), liteLimit(50))),
+        liteGetDocs(
+          liteQuery(
+            liteCollection(liteDb, 'platform_integrations'),
+            liteWhere('category', 'in', ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']),
+            liteLimit(50)
+          )
+        ),
       ]);
 
       setState((prev) => ({
@@ -1023,7 +1037,13 @@ export function useFleetStore() {
         liteGetDoc(liteDoc(liteDb, 'company_settings', activeCompanyId)),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'users'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'staff_invites'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_integrations'), liteLimit(50))),
+        liteGetDocs(
+          liteQuery(
+            liteCollection(liteDb, 'platform_integrations'),
+            liteWhere('category', 'in', ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']),
+            liteLimit(50)
+          )
+        ),
       ]);
 
       setState((prev) => ({
@@ -3166,6 +3186,9 @@ export function useFleetStore() {
     ownerData?: { name: string; email: string; phone: string; password?: string }
   ): Promise<{ success: boolean; error?: string; company?: Company; owner?: User }> => {
     const isParams = 'companyName' in companyDataOrParams;
+    const rawCompanyName = (isParams ? companyDataOrParams.companyName : companyDataOrParams.name).trim();
+    const rawTin = (isParams ? companyDataOrParams.tinNumber : companyDataOrParams.tin_number).trim();
+    const rawCity = (isParams ? companyDataOrParams.city : companyDataOrParams.city || 'Kigali').trim() || 'Kigali';
     const ownerEmail = (isParams ? companyDataOrParams.email : ownerData?.email || companyDataOrParams.email)
       .trim()
       .toLowerCase();
@@ -3173,15 +3196,28 @@ export function useFleetStore() {
     const ownerPhone = (isParams ? companyDataOrParams.phone : ownerData?.phone || companyDataOrParams.phone).trim();
     const passwordAttempt = isParams ? companyDataOrParams.password : ownerData?.password;
 
+    if (rawCompanyName.length < 2) {
+      return { success: false, error: 'Please enter your company name.' };
+    }
+    if (ownerName.length < 2) {
+      return { success: false, error: 'Please enter the owner full name.' };
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      return { success: false, error: 'Please enter a valid email address.' };
+    }
+    if (ownerPhone.replace(/\D/g, '').length < 7) {
+      return { success: false, error: 'Please enter a valid phone number.' };
+    }
+
     pendingSignupIntentRef.current = {
-      email: ownerEmail,
-      name: ownerName,
-      phone: ownerPhone,
+      email: ownerEmail.slice(0, 200),
+      name: ownerName.slice(0, 200),
+      phone: ownerPhone.slice(0, 50),
       role: 'owner',
-      companyName: isParams ? companyDataOrParams.companyName.trim() : companyDataOrParams.name.trim(),
+      companyName: rawCompanyName.slice(0, 200),
       businessType: isParams ? companyDataOrParams.businessType : companyDataOrParams.business_type,
-      tinNumber: isParams ? companyDataOrParams.tinNumber.trim() : companyDataOrParams.tin_number,
-      city: isParams ? companyDataOrParams.city.trim() || 'Kigali' : companyDataOrParams.city,
+      tinNumber: rawTin.slice(0, 50),
+      city: rawCity.slice(0, 100),
       tierId: isParams ? companyDataOrParams.tierId : companyDataOrParams.tier_id,
     };
 
@@ -3192,6 +3228,22 @@ export function useFleetStore() {
 
     try {
       let fbUser = auth.currentUser;
+      if (fbUser) {
+        const currentEmail = (fbUser.email || '').trim().toLowerCase();
+        if (currentEmail && currentEmail !== ownerEmail) {
+          await fbSignOut(auth).catch(() => {});
+          fbUser = null;
+        } else {
+          const existingSnap = await smartGetDoc(doc(db, 'users', fbUser.uid)).catch(() => null);
+          if (existingSnap && existingSnap.exists()) {
+            return {
+              success: false,
+              error: 'An account with this email already exists and is signed in. Please sign in or use a different email.',
+            };
+          }
+        }
+      }
+
       if (!fbUser) {
         if (!passwordAttempt || passwordAttempt.length < 6) {
           return {
@@ -3207,51 +3259,62 @@ export function useFleetStore() {
           }
         );
         fbUser = cred.user;
-        await updateProfile(fbUser, { displayName: ownerName }).catch(() => {});
+        await updateProfile(fbUser, { displayName: ownerName.slice(0, 200) }).catch(() => {});
         void sendEmailVerification(fbUser).catch(() => {});
       }
 
       const companyId = `comp-${fbUser.uid.slice(0, 8)}`;
-      const rawName = isParams ? companyDataOrParams.companyName : companyDataOrParams.name;
-      const slugBase = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fleet';
-      const slug = `${slugBase}-${fbUser.uid.slice(0, 4).toLowerCase()}`;
+      const slugBase = rawCompanyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fleet';
+      const slug = `${slugBase.slice(0, 88)}-${fbUser.uid.slice(0, 4).toLowerCase()}`;
+      const normalizedEmail = (fbUser.email || ownerEmail).slice(0, 200);
 
       const newCompany: Company = isParams
         ? {
             id: companyId,
-            name: companyDataOrParams.companyName.trim(),
+            name: rawCompanyName.slice(0, 200),
             slug,
             business_type: companyDataOrParams.businessType,
-            tin_number: companyDataOrParams.tinNumber.trim(),
-            phone: ownerPhone,
-            email: ownerEmail,
-            city: companyDataOrParams.city.trim() || 'Kigali',
+            tin_number: (rawTin || 'N/A').slice(0, 50),
+            phone: ownerPhone.slice(0, 50),
+            email: normalizedEmail,
+            city: rawCity.slice(0, 100),
             country: 'Rwanda',
             currency: 'RWF',
             tier_id: companyDataOrParams.tierId,
             status: 'Trial',
-            owner_name: ownerName,
+            owner_name: ownerName.slice(0, 200),
             created_at: new Date().toISOString(),
           }
         : {
             ...companyDataOrParams,
             id: companyId,
+            name: rawCompanyName.slice(0, 200),
             slug,
+            tin_number: (rawTin || 'N/A').slice(0, 50),
+            phone: ownerPhone.slice(0, 50),
+            email: normalizedEmail,
+            city: rawCity.slice(0, 100),
             status: companyDataOrParams.status || 'Trial',
-            owner_name: ownerName,
+            owner_name: ownerName.slice(0, 200),
             created_at: new Date().toISOString(),
           };
 
       const newOwner: User = {
         id: fbUser.uid,
-        name: ownerName,
-        email: fbUser.email || ownerEmail,
-        phone: ownerPhone,
+        name: ownerName.slice(0, 200),
+        email: normalizedEmail,
+        phone: ownerPhone.slice(0, 50),
         role: 'owner',
         company_id: companyId,
-        avatar_url: fbUser.photoURL || undefined,
+        avatar_url: fbUser.photoURL ? fbUser.photoURL.slice(0, 1000) : undefined,
         status: 'Active',
         created_at: new Date().toISOString().slice(0, 10),
+      };
+
+      const initialSettings: CompanySettings = {
+        ...DEFAULT_COMPANY_SETTINGS,
+        company_id: companyId,
+        updated_at: new Date().toISOString(),
       };
 
       const activeMode =
@@ -3262,8 +3325,19 @@ export function useFleetStore() {
       pendingRegistrationRef.current = { company: newCompany, owner: newOwner };
 
       if (activeMode !== 'offline') {
-        await setDoc(doc(db, 'companies', newCompany.id), cleanForFirestore(newCompany)).catch(() => {});
-        await setDoc(doc(db, 'users', newOwner.id), cleanForFirestore(newOwner)).catch(() => {});
+        try {
+          await setDoc(doc(db, 'companies', newCompany.id), cleanForFirestore(newCompany));
+          await setDoc(doc(db, 'users', newOwner.id), cleanForFirestore(newOwner));
+          await setDoc(doc(db, 'company_settings', newCompany.id), cleanForFirestore(initialSettings)).catch((err) =>
+            console.warn('Initial company_settings notice:', err)
+          );
+        } catch (writeErr: any) {
+          console.warn('Company registration Firestore persistence notice:', writeErr);
+          return {
+            success: false,
+            error: writeErr?.message || 'Could not save your company profile to the database. Please try again.',
+          };
+        }
       }
 
       setState((prev) => ({
@@ -3275,6 +3349,8 @@ export function useFleetStore() {
         currentUser: newOwner,
         companies: [newCompany],
         users: [newOwner],
+        staffInvites: [],
+        settings: initialSettings,
         vehicles: [],
         drivers: [],
         bookings: [],

@@ -117,19 +117,35 @@ export function onFirebaseReconnect(cb: (mode: FirestoreTransportMode) => void):
   };
 }
 
-// Lightweight HTTPS preflight so we never trigger Firestore SDK network errors when offline/sleeping
+// Lightweight HTTPS preflight so we never trigger Firestore SDK network errors or 404 console noise when offline/sleeping
 export async function probeFirestoreRestReachable(timeoutMs = 3500): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return false;
   }
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents/test/connection`;
+    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents:runQuery`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
-        method: 'GET',
-        headers: { 'x-goog-api-key': firebaseConfig.apiKey },
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': firebaseConfig.apiKey,
+        },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'platform_plans' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'is_active' },
+                op: 'EQUAL',
+                value: { booleanValue: true },
+              },
+            },
+            limit: 1,
+          },
+        }),
         signal: controller.signal,
       });
       if (res.status === 404) {
