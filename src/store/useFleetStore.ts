@@ -83,6 +83,13 @@ import {
 } from '../utils/collision';
 import { getThemeById, applyThemeCssVariables } from '../theme';
 import {
+  canManagePrivacyMode,
+  canViewCustomersCollection,
+  canViewExpensesCollection,
+  canViewMaintenanceCollection,
+  canViewPaymentsCollection,
+} from '../utils/rbac';
+import {
   collection,
   doc,
   onSnapshot,
@@ -742,7 +749,12 @@ export function useFleetStore() {
       );
     };
 
-    const attachTenantListeners = (fbUid: string, userEmail: string, activeCompanyId: string) => {
+    const attachTenantListeners = (
+      fbUid: string,
+      userEmail: string,
+      activeCompanyId: string,
+      activeRole: UserRole
+    ) => {
       activeListeners.push(
         onSnapshot(
           query(collection(db, 'platform_plans'), where('is_active', '==', true), limit(10)),
@@ -853,42 +865,58 @@ export function useFleetStore() {
             })),
           (err) => console.warn('tenant bookings listener notice:', err.message)
         ),
-        onSnapshot(
-          query(collection(db, 'customers'), where('company_id', '==', activeCompanyId), limit(150)),
-          (s) =>
-            setState((prev) => ({
-              ...prev,
-              customers: s.docs.map((d) => d.data() as Customer),
-            })),
-          (err) => console.warn('tenant customers listener notice:', err.message)
-        ),
-        onSnapshot(
-          query(collection(db, 'payments'), where('company_id', '==', activeCompanyId), limit(150)),
-          (s) =>
-            setState((prev) => ({
-              ...prev,
-              payments: s.docs.map((d) => d.data() as PaymentRecord),
-            })),
-          (err) => console.warn('tenant payments listener notice:', err.message)
-        ),
-        onSnapshot(
-          query(collection(db, 'maintenance'), where('company_id', '==', activeCompanyId), limit(150)),
-          (s) =>
-            setState((prev) => ({
-              ...prev,
-              maintenance: s.docs.map((d) => d.data() as MaintenanceRecord),
-            })),
-          (err) => console.warn('tenant maintenance listener notice:', err.message)
-        ),
-        onSnapshot(
-          query(collection(db, 'expenses'), where('company_id', '==', activeCompanyId), limit(150)),
-          (s) =>
-            setState((prev) => ({
-              ...prev,
-              expenses: s.docs.map((d) => d.data() as ExpenseRecord),
-            })),
-          (err) => console.warn('tenant expenses listener notice:', err.message)
-        ),
+        ...(canViewCustomersCollection(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'customers'), where('company_id', '==', activeCompanyId), limit(150)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    customers: s.docs.map((d) => d.data() as Customer),
+                  })),
+                (err) => console.warn('tenant customers listener notice:', err.message)
+              ),
+            ]
+          : []),
+        ...(canViewPaymentsCollection(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'payments'), where('company_id', '==', activeCompanyId), limit(150)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    payments: s.docs.map((d) => d.data() as PaymentRecord),
+                  })),
+                (err) => console.warn('tenant payments listener notice:', err.message)
+              ),
+            ]
+          : []),
+        ...(canViewMaintenanceCollection(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'maintenance'), where('company_id', '==', activeCompanyId), limit(150)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    maintenance: s.docs.map((d) => d.data() as MaintenanceRecord),
+                  })),
+                (err) => console.warn('tenant maintenance listener notice:', err.message)
+              ),
+            ]
+          : []),
+        ...(canViewExpensesCollection(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'expenses'), where('company_id', '==', activeCompanyId), limit(150)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    expenses: s.docs.map((d) => d.data() as ExpenseRecord),
+                  })),
+                (err) => console.warn('tenant expenses listener notice:', err.message)
+              ),
+            ]
+          : []),
         onSnapshot(
           query(collection(db, 'handovers'), where('company_id', '==', activeCompanyId), limit(150)),
           (s) =>
@@ -1019,16 +1047,28 @@ export function useFleetStore() {
       }));
     };
 
-    const hydrateTenantViaRest = async (userEmail: string, activeCompanyId: string) => {
+    const hydrateTenantViaRest = async (
+      userEmail: string,
+      activeCompanyId: string,
+      activeRole: UserRole
+    ) => {
       const results = await Promise.allSettled([
         liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_plans'), liteWhere('is_active', '==', true), liteLimit(10))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicles'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'drivers'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'bookings'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'customers'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'payments'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'maintenance'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
-        liteGetDocs(liteQuery(liteCollection(liteDb, 'expenses'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
+        canViewCustomersCollection(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'customers'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
+        canViewPaymentsCollection(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'payments'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
+        canViewMaintenanceCollection(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'maintenance'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
+        canViewExpensesCollection(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'expenses'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'handovers'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'tasks'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
         liteGetDocs(liteQuery(liteCollection(liteDb, 'activity_logs'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
@@ -1056,10 +1096,10 @@ export function useFleetStore() {
         vehicles: results[1].status === 'fulfilled' ? hydrateVehicles(results[1].value.docs) : prev.vehicles,
         drivers: results[2].status === 'fulfilled' ? results[2].value.docs.map((d) => d.data() as Driver) : prev.drivers,
         bookings: results[3].status === 'fulfilled' ? results[3].value.docs.map((d) => d.data() as Booking) : prev.bookings,
-        customers: results[4].status === 'fulfilled' ? results[4].value.docs.map((d) => d.data() as Customer) : prev.customers,
-        payments: results[5].status === 'fulfilled' ? results[5].value.docs.map((d) => d.data() as PaymentRecord) : prev.payments,
-        maintenance: results[6].status === 'fulfilled' ? results[6].value.docs.map((d) => d.data() as MaintenanceRecord) : prev.maintenance,
-        expenses: results[7].status === 'fulfilled' ? results[7].value.docs.map((d) => d.data() as ExpenseRecord) : prev.expenses,
+        customers: results[4].status === 'fulfilled' && results[4].value ? results[4].value.docs.map((d) => d.data() as Customer) : prev.customers,
+        payments: results[5].status === 'fulfilled' && results[5].value ? results[5].value.docs.map((d) => d.data() as PaymentRecord) : prev.payments,
+        maintenance: results[6].status === 'fulfilled' && results[6].value ? results[6].value.docs.map((d) => d.data() as MaintenanceRecord) : prev.maintenance,
+        expenses: results[7].status === 'fulfilled' && results[7].value ? results[7].value.docs.map((d) => d.data() as ExpenseRecord) : prev.expenses,
         handovers: results[8].status === 'fulfilled' ? results[8].value.docs.map((d) => d.data() as VehicleHandoverInspection) : prev.handovers,
         tasks: results[9].status === 'fulfilled' ? results[9].value.docs.map((d) => d.data() as OperationalTask) : prev.tasks,
         logs: results[10].status === 'fulfilled' ? results[10].value.docs.map((d) => d.data() as ActivityLog) : prev.logs,
@@ -1315,9 +1355,9 @@ export function useFleetStore() {
             companySubscriptions: [],
           }));
           if (mode === 'streaming') {
-            attachTenantListeners(fbUser.uid, fbUser.email || email, activeCompanyId);
+            attachTenantListeners(fbUser.uid, fbUser.email || email, activeCompanyId, userDocData!.role);
           } else if (mode === 'rest-only') {
-            await hydrateTenantViaRest(fbUser.email || email, activeCompanyId);
+            await hydrateTenantViaRest(fbUser.email || email, activeCompanyId, userDocData!.role);
           }
         }
       } catch (err) {
@@ -4829,10 +4869,14 @@ export function useFleetStore() {
 
   const updateCompanySettings = (newSettings: Partial<CompanySettings>) => {
     const companyId = state.currentCompany.id;
+    const sanitizedUpdates: Partial<CompanySettings> = { ...newSettings };
+    if (!canManagePrivacyMode(state.currentUser.role)) {
+      delete sanitizedUpdates.owner_privacy_mode;
+    }
     const nextSettings: CompanySettings = {
       ...DEFAULT_COMPANY_SETTINGS,
       ...state.settings,
-      ...newSettings,
+      ...sanitizedUpdates,
       company_id: companyId,
       updated_at: new Date().toISOString(),
     };

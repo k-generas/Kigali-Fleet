@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, ExternalLink, CheckCircle2, Mail, Clock } from 'lucide-react';
+import { Trash2, ExternalLink, CheckCircle2, Mail, Clock, Lock } from 'lucide-react';
 import { ModalShell } from './ModalShell';
 import { Company, CompanySettings, User, UserRole, SubscriptionTier, Vehicle, StaffInvite } from '../types';
 import { ColorTheme } from '../theme';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
 import { useI18n } from '../utils/i18n';
+import { canManagePrivacyMode } from '../utils/rbac';
 
 interface SettingsViewProps {
   currentCompany: Company;
@@ -63,6 +64,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [maintenanceAutoLock, setMaintenanceAutoLock] = useState(settings.maintenance_auto_lock);
   const [ctAlertDays, setCtAlertDays] = useState(settings.controle_technique_alert_days);
   const [maxDriverHours, setMaxDriverHours] = useState(settings.max_driver_hours_per_day);
+  const [ownerPrivacyMode, setOwnerPrivacyMode] = useState(!!settings.owner_privacy_mode);
+  const canEditPrivacy = canManagePrivacyMode(currentUser.role);
 
   // Booking Website State
   const [storefrontTagline, setStorefrontTagline] = useState(
@@ -116,6 +119,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setMaintenanceAutoLock(settings.maintenance_auto_lock);
     setCtAlertDays(settings.controle_technique_alert_days);
     setMaxDriverHours(settings.max_driver_hours_per_day);
+    setOwnerPrivacyMode(!!settings.owner_privacy_mode);
     setStorefrontTagline(
       settings.storefront_tagline || 'Clean 4x4 cars, friendly drivers, and airport pickups across Rwanda'
     );
@@ -156,6 +160,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       maintenance_auto_lock: maintenanceAutoLock,
       controle_technique_alert_days: Number(ctAlertDays),
       max_driver_hours_per_day: Number(maxDriverHours),
+      ...(canEditPrivacy ? { owner_privacy_mode: ownerPrivacyMode } : {}),
     });
     triggerSavedToast();
   };
@@ -464,6 +469,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <span className="text-slate-500 dark:text-slate-400 text-xs">{tr('hours / day')}</span>
                     </div>
+                  </div>
+
+                  <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>{tr('Owner Privacy Mode (Financial Shield)')}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-xl">
+                        {tr('Mask company profit, total revenue, operating costs, and financial exports from non-owner staff roles. Only the company Owner can change this setting.')}
+                      </div>
+                    </div>
+                    {canEditPrivacy ? (
+                      <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={ownerPrivacyMode}
+                          onChange={(e) => setOwnerPrivacyMode(e.target.checked)}
+                          className="w-4 h-4 accent-emerald-600 rounded"
+                        />
+                        <span className="text-sm font-medium text-slate-900 dark:text-white">
+                          {ownerPrivacyMode ? tr('On') : tr('Off')}
+                        </span>
+                      </label>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        {ownerPrivacyMode ? tr('Locked by Owner') : tr('Owner Only')}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

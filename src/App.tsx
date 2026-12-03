@@ -34,9 +34,10 @@ import { ExpensesView } from './components/ExpensesView';
 import { TasksView } from './components/TasksView';
 import { RentalAgreementModal } from './components/RentalAgreementModal';
 import { Booking, SuperAdminModuleId, Vehicle } from './types';
-import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles } from 'lucide-react';
+import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock } from 'lucide-react';
 import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
+import { canAccessTab, PUBLIC_TABS } from './utils/rbac';
 
 const VALID_TABS = [
   'landing',
@@ -559,22 +560,54 @@ export default function App() {
                 </div>
               </div>
             )}
-          {currentTab === 'overview' && (
-            <OverviewView
-              vehicles={store.vehicles}
-              drivers={store.drivers}
-              bookings={store.bookings}
-              logs={store.logs}
-              currentTheme={store.currentTheme}
-              currentUser={store.currentUser}
-              currentCompany={store.currentCompany}
-              onOpenNewBooking={() => handleOpenBooking()}
-              onOpenStorefront={() => setIsStorefrontOpen(true)}
-              onSelectBookingForDispatch={handleSelectDispatch}
-              onAcknowledgeCheckin={store.acknowledgeDriverCheckin}
-              onNavigateTab={handleSelectTab}
-            />
-          )}
+          {!PUBLIC_TABS.includes(currentTab) &&
+          currentTab !== 'super-admin' &&
+          !canAccessTab(store.currentUser.role, currentTab) ? (
+            <div className="max-w-xl mx-auto my-12 p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200/70 dark:border-amber-500/30 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {translateText('Access Restricted', store.language)}
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  {translateText('Your current role', store.language)} (
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {store.currentUser.role}
+                  </span>
+                  ) {translateText('does not have permission to view this section.', store.language)}
+                </p>
+              </div>
+              <div className="pt-2 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('overview')}
+                  className="px-5 py-2.5 rounded-xl font-semibold text-sm accent-bg hover:opacity-95 transition-opacity"
+                >
+                  {translateText('Return to Dashboard', store.language)}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {currentTab === 'overview' && (
+                <OverviewView
+                  vehicles={store.vehicles}
+                  drivers={store.drivers}
+                  bookings={store.bookings}
+                  logs={store.logs}
+                  currentTheme={store.currentTheme}
+                  currentUser={store.currentUser}
+                  currentCompany={store.currentCompany}
+                  ownerPrivacyMode={store.settings.owner_privacy_mode}
+                  onOpenNewBooking={() => handleOpenBooking()}
+                  onOpenStorefront={() => setIsStorefrontOpen(true)}
+                  onSelectBookingForDispatch={handleSelectDispatch}
+                  onAcknowledgeCheckin={store.acknowledgeDriverCheckin}
+                  onNavigateTab={handleSelectTab}
+                />
+              )}
 
           {currentTab === 'calendar' && (
             <CalendarTimelineView
@@ -759,8 +792,14 @@ export default function App() {
               drivers={store.drivers}
               bookings={store.bookings}
               payments={store.payments}
+              expenses={store.expenses}
+              maintenance={store.maintenance}
               customers={store.customers}
+              currentUser={store.currentUser}
+              currentCompany={store.currentCompany}
+              settings={store.settings}
               currentTheme={store.currentTheme}
+              onUpdateCompanySettings={store.updateCompanySettings}
               onNavigateToTab={handleSelectTab}
             />
           )}
@@ -902,6 +941,8 @@ export default function App() {
                 </div>
               </div>
             )
+          )}
+            </>
           )}
         </main>
 

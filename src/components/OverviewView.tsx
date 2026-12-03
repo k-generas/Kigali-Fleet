@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
+import { canAccessTab, isFinancialFiguresRestricted } from '../utils/rbac';
 
 interface OverviewViewProps {
   vehicles: Vehicle[];
@@ -31,6 +32,7 @@ interface OverviewViewProps {
   currentTheme?: ColorTheme;
   currentUser?: User;
   currentCompany?: Company;
+  ownerPrivacyMode?: boolean;
   onOpenNewBooking: () => void;
   onOpenStorefront: () => void;
   onSelectBookingForDispatch: (bookingId: string) => void;
@@ -45,6 +47,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   logs,
   currentUser,
   currentCompany,
+  ownerPrivacyMode = false,
   onOpenNewBooking,
   onOpenStorefront,
   onSelectBookingForDispatch,
@@ -73,6 +76,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const userRole = currentUser?.role || 'owner';
   const isDriverView = userRole === 'driver';
+  const canSeeReports = canAccessTab(userRole, 'reports');
+  const hideFinancials = !canSeeReports || isFinancialFiguresRestricted(userRole, ownerPrivacyMode);
 
   const filteredBookings = bookings.filter((b) => {
     if (isDriverView && currentUser?.driver_id) {
@@ -250,8 +255,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateTab?.('reports')}
-          className="bg-white dark:bg-[#1a2438] border-2 border-emerald-400/70 dark:border-emerald-500/50 rounded-2xl p-5 sm:p-6 kf-card cursor-pointer hover:border-emerald-500 transition-all flex flex-col justify-between"
+          onClick={() => canSeeReports && onNavigateTab?.('reports')}
+          className={`bg-white dark:bg-[#1a2438] border-2 border-emerald-400/70 dark:border-emerald-500/50 rounded-2xl p-5 sm:p-6 kf-card transition-all flex flex-col justify-between ${
+            canSeeReports ? 'cursor-pointer hover:border-emerald-500' : ''
+          }`}
         >
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -263,21 +270,25 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   {tr('Money Earned')}
                 </span>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-emerald-500 shrink-0" />
+              {canSeeReports && <ArrowUpRight className="w-4 h-4 text-emerald-500 shrink-0" />}
             </div>
 
             <div className="kf-kpi-number text-[28px] sm:text-[34px] text-[#059669] dark:text-emerald-400 mt-4 truncate">
-              {formatMoney(totalRevenueRwf)}
+              {hideFinancials ? '••••••' : formatMoney(totalRevenueRwf)}
             </div>
           </div>
 
           <div className="mt-3 pt-3 border-b-2 border-emerald-500 pb-1.5 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>
-              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                {formatMoney(depositPaidRwf)}
-              </span>{' '}
-              {tr('Paid').toLowerCase()}
-            </span>
+            {hideFinancials ? (
+              <span>{tr('Protected by Owner Privacy Mode')}</span>
+            ) : (
+              <span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatMoney(depositPaidRwf)}
+                </span>{' '}
+                {tr('Paid').toLowerCase()}
+              </span>
+            )}
           </div>
         </div>
 

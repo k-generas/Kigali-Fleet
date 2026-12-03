@@ -1205,6 +1205,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   storefront_deposit_percent: 30,
   storefront_whatsapp: '+250 788 312 000',
   storefront_published_vehicles: [],
+  owner_privacy_mode: false,
 };
 
 export const INITIAL_HANDOVER_INSPECTIONS: VehicleHandoverInspection[] = [

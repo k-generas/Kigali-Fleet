@@ -359,6 +359,7 @@ export interface CompanySettings {
   storefront_deposit_percent?: number;
   storefront_whatsapp?: string;
   storefront_published_vehicles?: string[];
+  owner_privacy_mode?: boolean;
   updated_at?: string;
 }
 

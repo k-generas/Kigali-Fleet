@@ -495,6 +495,7 @@
           "maxItems": 200,
           "items": { "type": "string", "maxLength": 128 }
         },
+        "owner_privacy_mode": { "type": "boolean" },
         "updated_at": { "type": "string", "maxLength": 50 }
       },
       "required": ["company_id", "turnaround_buffer_hours", "maintenance_auto_lock", "sms_sender_id"]

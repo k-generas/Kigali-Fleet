@@ -69,6 +69,14 @@ service cloud.firestore {
       return isSameCompany(companyId) && currentUserDoc().role in ['owner', 'manager'];
     }
 
+    function hasCompanyRole(companyId, roles) {
+      return isSameCompany(companyId) && currentUserDoc().role in roles;
+    }
+
+    function isCompanyOwnerOnly(companyId) {
+      return isSameCompany(companyId) && currentUserDoc().role == 'owner';
+    }
+
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -249,7 +257,7 @@ service cloud.firestore {
           'customer_booking_sms', 'cancellation_refund_policy',
           'storefront_tagline', 'storefront_instant_booking',
           'storefront_deposit_percent', 'storefront_whatsapp',
-          'storefront_published_vehicles', 'updated_at'
+          'storefront_published_vehicles', 'owner_privacy_mode', 'updated_at'
         ]) &&
         isValidId(data.company_id) &&
         data.turnaround_buffer_hours is number && data.turnaround_buffer_hours >= 0 &&
@@ -273,6 +281,7 @@ service cloud.firestore {
             data.storefront_published_vehicles[0].size() <= 128
           ))
         )) &&
+        isOptionalBool(data, 'owner_privacy_mode') &&
         isOptionalBoundedString(data, 'updated_at', 50);
     }
 
@@ -873,14 +882,23 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() && isValidId(companyId);
     }
 
-    // 4b. Company Settings (Persisted Operational Rules & Public Booking Website Settings)
+    // 4b. Company Settings (Persisted Operational Rules, Owner Privacy Mode & Public Booking Website Settings)
     match /company_settings/{companyId} {
       allow get: if isValidId(companyId);
       allow list: if isMasterOwner();
-      allow create, update: if isVerifiedUser() && isValidId(companyId) && isValidCompanySettings(incoming()) &&
+      allow create: if isVerifiedUser() && isValidId(companyId) && isValidCompanySettings(incoming()) &&
         incoming().company_id == companyId && (
           isSuperAdmin() ||
-          isSameCompany(companyId)
+          isCompanyOwnerOnly(companyId) ||
+          (hasCompanyRole(companyId, ['manager']) &&
+            (!('owner_privacy_mode' in incoming()) || incoming().owner_privacy_mode == false))
+        );
+      allow update: if isVerifiedUser() && isValidId(companyId) && isValidCompanySettings(incoming()) &&
+        incoming().company_id == companyId && (
+          isSuperAdmin() ||
+          isCompanyOwnerOnly(companyId) ||
+          (hasCompanyRole(companyId, ['manager']) &&
+            incoming().get('owner_privacy_mode', false) == existing().get('owner_privacy_mode', false))
         );
       allow delete: if isSuperAdmin() && isValidId(companyId);
     }
@@ -962,20 +980,20 @@ service cloud.firestore {
       );
     }
 
-    // 6. Customers (Tenant-Isolated Fleet Client Ledger)
+    // 6. Customers (Tenant-Isolated Fleet Client Ledger - Role-Gated)
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']));
       allow create: if isVerifiedUser() && isValidId(customerId) && isValidCustomer(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']))
       );
       allow update: if isVerifiedUser() && isValidId(customerId) && isValidCustomer(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) && (
             incoming().diff(existing()).affectedKeys().hasOnly(['total_spent_rwf', 'total_bookings_count', 'outstanding_balance_rwf']) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -987,25 +1005,25 @@ service cloud.firestore {
       );
       allow delete: if isVerifiedUser() && isValidId(customerId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
       );
     }
 
-    // 7. Payments (Tenant-Isolated Booking Payments & EBM Receipts)
+    // 7. Payments (Tenant-Isolated Booking Payments & EBM Receipts - Finance/Owner Roles Only)
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'accountant']));
       allow create: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
         exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) && (
           isSuperAdmin() ||
-          ('company_id' in incoming() && isSameCompany(incoming().company_id))
+          ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'accountant']))
         );
       allow update: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           existing().status != 'Refunded' && (
             incoming().diff(existing()).affectedKeys().hasOnly(['ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data']) ||
@@ -1017,21 +1035,21 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() && isValidId(paymentId);
     }
 
-    // 8. Maintenance (Tenant-Isolated Workshop & Repair Orders)
+    // 8. Maintenance (Tenant-Isolated Workshop & Repair Orders - Fleet/Workshop Roles)
     match /maintenance/{maintenanceId} {
       allow get: if isValidId(maintenanceId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic', 'dispatcher']))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'fleet_manager', 'mechanic', 'dispatcher']));
       allow create: if isVerifiedUser() && isValidId(maintenanceId) && isValidMaintenanceRecord(incoming()) &&
         exists(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)) && (
           isSuperAdmin() ||
-          ('company_id' in incoming() && isSameCompany(incoming().company_id))
+          ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic']))
         );
       allow update: if isVerifiedUser() && isValidId(maintenanceId) && isValidMaintenanceRecord(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic']) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           existing().status != 'Completed' && incoming().diff(existing()).affectedKeys().hasOnly([
             'status', 'actual_completion_date', 'cost_rwf', 'invoice_ref', 'description', 'parts_replaced', 'technician_name'
@@ -1040,33 +1058,40 @@ service cloud.firestore {
       );
       allow delete: if isVerifiedUser() && isValidId(maintenanceId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager']))
       );
     }
 
-    // 9. Expenses (Tenant-Isolated Direct Operating Expenses)
+    // 9. Expenses (Tenant-Isolated Direct Operating Expenses - Role-Gated Approval)
     match /expenses/{expenseId} {
       allow get: if isValidId(expenseId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant', 'fleet_manager', 'driver']))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'accountant', 'fleet_manager', 'driver']));
       allow create: if isVerifiedUser() && isValidId(expenseId) && isValidExpense(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && (
+          hasCompanyRole(incoming().company_id, ['owner', 'manager', 'accountant']) ||
+          (hasCompanyRole(incoming().company_id, ['fleet_manager', 'driver']) && incoming().status == 'Pending')
+        ))
       );
       allow update: if isVerifiedUser() && isValidId(expenseId) && isValidExpense(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
-          existing().status != 'Paid' && existing().status != 'Rejected' && incoming().diff(existing()).affectedKeys().hasOnly([
+          existing().status != 'Paid' && existing().status != 'Rejected' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
             'status', 'approved_by', 'receipt_ref', 'description', 'amount_rwf'
-          ])
+          ]) && (
+            hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']) ||
+            (hasCompanyRole(existing().company_id, ['fleet_manager', 'driver']) && incoming().status == 'Pending')
+          )
         )
       );
       allow delete: if isVerifiedUser() && isValidId(expenseId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
       );
     }
 

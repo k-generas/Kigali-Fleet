@@ -42,6 +42,7 @@ import { User, Company, UserRole, SuperAdminModuleId, Vehicle, Driver, Booking, 
 import { isSuperAdminUser } from '../utils/auth';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
+import { canAccessTab } from '../utils/rbac';
 
 export interface InAppNotification {
   id: string;
@@ -408,7 +409,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       label: 'Payments',
       shortLabel: 'Money',
       icon: CreditCard,
-      roles: ['owner', 'manager', 'accountant', 'receptionist', 'superadmin'],
+      roles: ['owner', 'manager', 'accountant', 'superadmin'],
     },
     {
       id: 'reports',
@@ -452,22 +453,22 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     { id: 'pricing', label: tr('Plans'), hint: tr('Monthly fleet subscription plans') },
     { id: 'settings', label: tr('Settings'), hint: tr('Company details, staff access, and rules') },
     ...(isSuper ? [{ id: 'super-admin', label: tr('Platform Control'), hint: tr('Platform governance & API keys') }] : []),
-  ];
+  ].filter((page) => canAccessTab(userRole, page.id));
 
   const normalizedSearch = quickSearchQuery.trim().toLowerCase();
   const matchedPages = searchablePages
     .filter((p) => !normalizedSearch || p.label.toLowerCase().includes(normalizedSearch) || p.hint.toLowerCase().includes(normalizedSearch))
     .slice(0, 6);
-  const matchedVehicles = normalizedSearch
+  const matchedVehicles = normalizedSearch && canAccessTab(userRole, 'vehicles')
     ? vehicles.filter((v) => v.model_name.toLowerCase().includes(normalizedSearch) || v.plate_number.toLowerCase().includes(normalizedSearch) || v.category.toLowerCase().includes(normalizedSearch)).slice(0, 4)
     : [];
-  const matchedBookings = normalizedSearch
+  const matchedBookings = normalizedSearch && canAccessTab(userRole, 'bookings')
     ? bookings.filter((b) => b.client_name.toLowerCase().includes(normalizedSearch) || b.id.toLowerCase().includes(normalizedSearch) || b.destination.toLowerCase().includes(normalizedSearch) || (b.flight_number || '').toLowerCase().includes(normalizedSearch)).slice(0, 4)
     : [];
-  const matchedDrivers = normalizedSearch
+  const matchedDrivers = normalizedSearch && canAccessTab(userRole, 'drivers')
     ? drivers.filter((d) => d.name.toLowerCase().includes(normalizedSearch) || d.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
     : [];
-  const matchedCustomers = normalizedSearch
+  const matchedCustomers = normalizedSearch && canAccessTab(userRole, 'customers')
     ? customers.filter((c) => c.name.toLowerCase().includes(normalizedSearch) || (c.organization || '').toLowerCase().includes(normalizedSearch) || c.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
     : [];
 

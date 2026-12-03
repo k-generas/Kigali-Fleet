@@ -91,6 +91,8 @@ export function getStatusBadge(status: PaymentRecordStatus) {
       return 'text-blue-700 dark:text-blue-400';
     case 'Overdue':
       return 'text-rose-700 dark:text-rose-400';
+    case 'Refunded':
+      return 'text-rose-700 dark:text-rose-400';
     default:
       return 'text-slate-600 dark:text-slate-400';
   }
@@ -106,6 +108,8 @@ function getFriendlyStatus(status: PaymentRecordStatus): string {
       return 'Waiting';
     case 'Overdue':
       return 'Late';
+    case 'Refunded':
+      return 'Refunded';
     default:
       return status;
   }
@@ -140,6 +144,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const [ebmSubmittingId, setEbmSubmittingId] = useState<string | null>(null);
   const [paymentActionNotice, setPaymentActionNotice] = useState<string | null>(null);
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
+  const [refundConfirmId, setRefundConfirmId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     booking_id: bookings[0]?.id || '',
@@ -161,8 +166,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     let paidCount = 0;
 
     payments.forEach((p) => {
+      if (p.status === 'Refunded') return;
       totalCollected += p.amount_rwf || 0;
-      const unpaid = (p.expected_amount_rwf || 0) - (p.amount_rwf || 0);
+      const unpaid = Math.max(0, (p.expected_amount_rwf || 0) - (p.amount_rwf || 0));
       if (unpaid > 0) totalUnpaid += unpaid;
       if (p.status === 'Paid') paidCount += 1;
 
@@ -529,6 +535,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               <option value="Partially Paid">Partly paid</option>
               <option value="Pending">Waiting</option>
               <option value="Overdue">Late</option>
+              <option value="Refunded">Refunded</option>
             </select>
           </div>
         </div>
@@ -556,7 +563,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               ) : (
                 filteredPayments.map((p) => {
                   const methodBadge = getMethodBadge(p.payment_method);
-                  const isUnpaid = (p.expected_amount_rwf || 0) > (p.amount_rwf || 0);
+                  const isRefunded = p.status === 'Refunded';
+                  const isUnpaid = !isRefunded && (p.expected_amount_rwf || 0) > (p.amount_rwf || 0);
+                  const canRefund = p.status === 'Paid' || p.status === 'Partially Paid';
 
                   return (
                     <tr
@@ -589,9 +598,20 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        <div
+                          className={`font-mono font-semibold tabular-nums ${
+                            isRefunded
+                              ? 'text-rose-600 dark:text-rose-400 line-through'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
                           {formatMoney(p.amount_rwf)}
                         </div>
+                        {isRefunded && (
+                          <div className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">
+                            Excluded from revenue
+                          </div>
+                        )}
                         {isUnpaid && (
                           <div className="text-xs text-rose-600 dark:text-rose-400 font-mono tabular-nums mt-0.5">
                             Left: {formatMoney(p.expected_amount_rwf - p.amount_rwf)}
@@ -646,7 +666,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                             </button>
                           )}
 
-                          {p.status !== 'Paid' && (
+                          {!isRefunded && p.status !== 'Paid' && (
                             <button
                               type="button"
                               onClick={() => onUpdatePaymentStatus(p.id, 'Paid', p.expected_amount_rwf)}
@@ -654,6 +674,38 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                             >
                               Mark paid
                             </button>
+                          )}
+
+                          {canRefund && (
+                            refundConfirmId === p.id ? (
+                              <span className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdatePaymentStatus(p.id, 'Refunded', p.amount_rwf);
+                                    setRefundConfirmId(null);
+                                  }}
+                                  className="px-2 py-1 rounded-md bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700"
+                                >
+                                  Confirm refund
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRefundConfirmId(null)}
+                                  className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setRefundConfirmId(p.id)}
+                                className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20"
+                              >
+                                Refund
+                              </button>
+                            )
                           )}
                         </div>
                       </td>
