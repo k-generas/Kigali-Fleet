@@ -70,59 +70,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
   const heroSlides = [
     {
-      id: 'laptop-planner',
-      src: '/assets/aistudio/Gemini_Generated_Image_hzijhrhzijhrhzij_58887f98.jpeg',
-      shortLabel: { EN: 'Workspace', RW: 'Ibiro', FR: 'Espace' },
-      title: {
-        EN: 'Full Fleet Workspace',
-        RW: 'Urubuga Rwose rw’Imodoka',
-        FR: 'Espace Flotte Complet',
-      },
-      caption: {
-        EN: 'Run reservations, vehicles, drivers, and payments from one screen.',
-        RW: 'Cunga ingendo, imodoka, abashoferi n’ubwishyu ku rubuga rumwe.',
-        FR: 'Gérez réservations, véhicules, chauffeurs et paiements au même endroit.',
-      },
-      tab: 'calendar',
-      objectPos: 'object-center',
-    },
-    {
-      id: 'overview-dashboard',
-      src: '/assets/aistudio/Modokalinka_images_slides3_bf525902.jpeg',
-      shortLabel: { EN: 'Dashboard', RW: 'Incamake', FR: 'Tableau' },
-      title: {
-        EN: 'Fleet Overview & Revenue',
-        RW: 'Incamake y’Imodoka n’Inyungu',
-        FR: 'Vue Flotte & Revenus',
-      },
-      caption: {
-        EN: 'See cars on trips, money earned, ready drivers, and urgent tasks instantly.',
-        RW: 'Reba imodoka ziri mu rugendo, amafaranga yinjiye n’abashoferi biteguye.',
-        FR: 'Visualisez véhicules en course, revenus, chauffeurs prêts et alertes.',
-      },
-      tab: 'overview',
-      objectPos: 'object-top',
-    },
-    {
-      id: 'booking-storefront',
-      src: '/assets/aistudio/Modokalinka_images_slides4_a3d1b2fc.jpeg',
-      shortLabel: { EN: 'Booking Page', RW: 'Urubuga', FR: 'Vitrine' },
-      title: {
-        EN: 'Online Booking Storefront',
-        RW: 'Urubuga rw’Abakiriya',
-        FR: 'Vitrine de Réservation',
-      },
-      caption: {
-        EN: 'Tourists and companies inspect real photos, daily rates, and book online.',
-        RW: 'Abakiriya bareba amafoto n’ibiciro ku munsi bagatumiza ako kanya.',
-        FR: 'Vos clients consultent photos, tarifs par jour et réservent en ligne.',
-      },
-      tab: 'storefront',
-      objectPos: 'object-top',
-    },
-    {
-      id: 'trip-calendar-bar',
-      src: '/assets/aistudio/Modokalinka_images_slides1_7e45fc38.jpeg',
+      id: 'trip-calendar',
+      src: '/assets/aistudio/image_4a60bb1c.png',
       shortLabel: { EN: 'Trip Calendar', RW: 'Kalendari', FR: 'Calendrier' },
       title: {
         EN: 'Visual Trip Calendar',
@@ -130,62 +79,96 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         FR: 'Calendrier Visuel',
       },
       caption: {
-        EN: 'Filter Booking, Reserved, Rental, and In Service with zero double bookings.',
+        EN: 'Track Booking, Reserved, Rental, and In Service dates with zero overlaps.',
         RW: 'Menya imodoka zafashwe n’iziri mu igaraje nta kwibeshya ku matariki.',
-        FR: 'Filtrez réservations, locations et entretien sans aucun doublon.',
+        FR: 'Suivez réservations, locations et entretien sans aucun doublon.',
       },
       tab: 'calendar',
       objectPos: 'object-top',
     },
     {
-      id: 'drivers-dispatch',
-      src: '/assets/aistudio/Modokalinka_images_slides5_08243ca4.jpeg',
-      shortLabel: { EN: 'Drivers', RW: 'Abashoferi', FR: 'Chauffeurs' },
+      id: 'fleet-overview',
+      src: '/assets/aistudio/image_0a22daef.png',
+      shortLabel: { EN: 'Dashboard', RW: 'Incamake', FR: 'Tableau' },
       title: {
-        EN: 'Drivers & Phone Dispatch',
-        RW: 'Abashoferi & SMS',
-        FR: 'Chauffeurs & Envoi',
+        EN: 'Fleet Overview & Live Totals',
+        RW: 'Incamake y’Imodoka n’Inyungu',
+        FR: 'Vue Flotte & Revenus',
       },
       caption: {
-        EN: 'Check driver availability, contact numbers, assigned plates, and phone sheets.',
-        RW: 'Genzura abashoferi bahari, nimero zabo n’imodoka batwaye.',
-        FR: 'Suivez disponibilité des chauffeurs, véhicules assignés et fiches mobiles.',
+        EN: 'Monitor cars on trips, money earned, ready drivers, and urgent alerts.',
+        RW: 'Reba imodoka ziri mu rugendo, amafaranga yinjiye n’abashoferi biteguye.',
+        FR: 'Suivez véhicules en course, revenus, chauffeurs prêts et alertes.',
       },
-      tab: 'drivers',
+      tab: 'overview',
       objectPos: 'object-top',
     },
     {
-      id: 'wide-schedule',
-      src: '/assets/aistudio/Modokalinka_images_slides2_2a984004.jpeg',
-      shortLabel: { EN: 'Timeline', RW: 'Ingengabihe', FR: 'Planning' },
+      id: 'fleet-cars-pricing',
+      src: '/assets/aistudio/image_b34ccb95.png',
+      shortLabel: { EN: 'Fleet Cars', RW: 'Imodoka', FR: 'Véhicules' },
       title: {
-        EN: 'Multi-Day Schedule Grid',
-        RW: 'Ingengabihe y’Iminsi Myinshi',
-        FR: 'Planning Multi-Jours',
+        EN: 'Fleet Gallery & Daily Rates',
+        RW: 'Imodoka n’Ibiciro ku Munsi',
+        FR: 'Flotte & Tarifs Journaliers',
       },
       caption: {
-        EN: 'Click any open cell to book or inspect any capsule bar for full trip controls.',
-        RW: 'Kanda ku mwanya urimo ubusa wemeze urugendo cyangwa uhindure igihe.',
-        FR: 'Cliquez une case libre pour réserver ou sur une barre pour gérer le trajet.',
+        EN: 'Manage photos, seats, transmission, and RWF/USD daily pricing per plate.',
+        RW: 'Cunga amafoto, imyanya n’ibiciro bya buri modoka mu buryo bworoshye.',
+        FR: 'Gérez photos, places, transmission et tarifs RWF/USD par plaque.',
       },
-      tab: 'calendar',
-      objectPos: 'object-center',
+      tab: 'vehicles',
+      objectPos: 'object-top',
     },
     {
-      id: 'plans-pricing',
-      src: '/assets/aistudio/Modokalinka_images_slides6_9f32e3a7.jpeg',
-      shortLabel: { EN: 'Plans', RW: 'Ibiciro', FR: 'Forfaits' },
+      id: 'cars-safety-checks',
+      src: '/assets/aistudio/image_690faa54.png',
+      shortLabel: { EN: 'Checks & Photos', RW: 'Igenzura', FR: 'Contrôles' },
       title: {
-        EN: 'Clear Monthly Fleet Plans',
-        RW: 'Ibiciro bya Buri Kwezi',
-        FR: 'Forfaits Mensuels Clairs',
+        EN: 'Drivers, Odometer & Compliance',
+        RW: 'Abashoferi, Kirometero n’Impapuro',
+        FR: 'Chauffeurs, Kilométrage & Conformité',
       },
       caption: {
-        EN: 'Built for small garages, growing rental agencies, and large tour fleets.',
-        RW: 'Ibiciro bibereye ibigo bito, ibikura n’ibigo binini bya safari.',
-        FR: 'Adapté aux petits garages, agences en croissance et grandes flottes.',
+        EN: 'Track assigned drivers, safety checks, insurance expiry, and service km.',
+        RW: 'Genzura abashoferi, igenzura ry’imodoka, ubwishingizi n’igihe cya service.',
+        FR: 'Suivez chauffeurs assignés, contrôle technique, assurance et révisions.',
       },
-      tab: 'pricing',
+      tab: 'vehicles',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'payments-momo',
+      src: '/assets/aistudio/image_95701a51.png',
+      shortLabel: { EN: 'Payments', RW: 'Ubwishyu', FR: 'Paiements' },
+      title: {
+        EN: 'Payments & Mobile Money',
+        RW: 'Ubwishyu & Mobile Money',
+        FR: 'Paiements & Mobile Money',
+      },
+      caption: {
+        EN: 'Record MTN MoMo, Airtel Money, bank transfers, and customer receipts.',
+        RW: 'Andika ubwishyu bwa MTN MoMo, Airtel Money, banki n’inyemezabwishyu.',
+        FR: 'Enregistrez MTN MoMo, Airtel Money, virements et reçus clients.',
+      },
+      tab: 'payments',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'reports-money',
+      src: '/assets/aistudio/image_9aa2c29d.png',
+      shortLabel: { EN: 'Reports', RW: 'Raporo', FR: 'Rapports' },
+      title: {
+        EN: 'Reports & Fleet Performance',
+        RW: 'Raporo n’Imikorere y’Imodoka',
+        FR: 'Rapports & Performance',
+      },
+      caption: {
+        EN: 'Review monthly earnings, fleet usage, net profit, and driver ratings.',
+        RW: 'Reba inyungu ya buri kwezi, ikoreshwa ry’imodoka n’amanota y’abashoferi.',
+        FR: 'Analysez revenus mensuels, utilisation, bénéfice net et notes chauffeurs.',
+      },
+      tab: 'reports',
       objectPos: 'object-top',
     },
   ];
@@ -591,9 +574,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
       {typeof document !== 'undefined' && mobileDrawerPortal && createPortal(mobileDrawerPortal, document.body)}
 
-      {/* 2. Hero Section — Bright Animated Real-System Screenshots Backdrop with Crisp Visible Hooks */}
-      <section className="relative overflow-hidden bg-[#F4F7F6] dark:bg-[#111927] text-[#111B21] dark:text-white border-b border-[#E9EDEF] dark:border-slate-700/75">
-        {/* Animated Full-Bleed System Screenshots Background — Full Natural Brightness */}
+      {/* 2. Hero Section — Bright Animated Real-System Screenshots Backdrop with Non-Blocking Hooks */}
+      <section className="relative overflow-hidden bg-[#F4F7F6] dark:bg-[#111927] text-[#111B21] dark:text-white border-b border-[#E9EDEF] dark:border-slate-700/75 min-h-[540px] lg:min-h-[600px] flex flex-col justify-between">
+        {/* Animated Full-Bleed System Screenshots Background — Completely Clear & Unobstructed */}
         <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
           {heroSlides.map((slide, idx) => {
             const isActive = idx === activeHeroSlide;
@@ -617,83 +600,67 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             );
           })}
 
-          {/* Gentle luminous top/bottom edge feather — keeps screenshots vivid & bright, never black */}
-          <div className="absolute inset-0 z-[2] bg-gradient-to-b from-white/25 via-transparent to-[#F0F2F5]/65 dark:from-[#111927]/45 dark:via-transparent dark:to-[#111927]/75" />
-          <div className="hidden lg:block absolute inset-y-0 left-0 w-2/3 z-[2] bg-gradient-to-r from-white/45 via-white/15 to-transparent dark:from-[#111927]/55 dark:via-[#111927]/20 dark:to-transparent" />
+          {/* Feather only the very bottom edge so screenshots stay bright, crisp, and fully animated */}
+          <div className="absolute inset-x-0 bottom-0 h-28 z-[2] bg-gradient-to-t from-[#F0F2F5]/75 via-[#F0F2F5]/20 to-transparent dark:from-[#111927]/80 dark:via-[#111927]/25 dark:to-transparent" />
         </div>
 
-        {/* Foreground Hooks & Interactive Screenshot Switcher */}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-8 sm:pt-12 sm:pb-10 lg:pt-16 lg:pb-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-            {/* Left: Crisp Frosted Hooks Card — High-Contrast Text while Screenshots Animate Around & Behind */}
-            <div className="lg:col-span-6 rounded-2xl bg-white/88 dark:bg-[#151e30]/90 backdrop-blur-md border border-white/90 dark:border-slate-700/75 shadow-lg p-6 sm:p-8 space-y-5">
-              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#075E54] dark:text-emerald-400">
-                {t({
-                  EN: 'MODOKALINKA RWANDA · CAR RENTAL PLATFORM',
-                  RW: 'MODOKALINKA RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
-                  FR: 'MODOKALINKA RWANDA · PLATEFORME DE LOCATION',
-                })}
-              </div>
-
-              <h1 className="kf-page-title text-[30px] sm:text-4xl lg:text-[44px] text-[#111B21] dark:text-white leading-[1.08] text-balance">
-                {t({
-                  EN: 'Stop Managing Your Fleet Through ',
-                  RW: 'Hagarika Gucunga Imodoka Ukoresheje ',
-                  FR: 'Ne Gérez Plus Votre Flotte Par ',
-                })}
-                <span className="text-[#059669] dark:text-emerald-400">
-                  {t({
-                    EN: 'Calls, Spreadsheets and Paperwork.',
-                    RW: 'Telefone, Imbonerahamwe n’Impapuro.',
-                    FR: 'Appels, Tableurs et Paperasse.',
-                  })}
-                </span>
-              </h1>
-
-              <p className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
-                {t({
-                  EN: 'Manage vehicles, bookings, drivers, customers, maintenance, payments and daily operations from one platform. Give your team the tools to coordinate work while keeping control of your entire business.',
-                  RW: 'Cunga imodoka, ingendo, abashoferi, abakiriya, igaraje, ubwishyu n’imirimo ya buri munsi ku rubuga rumwe. Ha ikipe yawe ibikoresho byo gukorana neza ugumane ububasha bwose ku bucuruzi bwawe.',
-                  FR: 'Gérez véhicules, réservations, chauffeurs, clients, entretien, paiements et opérations quotidiennes sur une seule plateforme. Donnez à votre équipe les outils pour se coordonner tout en gardant le contrôle de toute votre entreprise.',
-                })}
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={onEnterApp}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-extrabold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>{tr('Open Fleet Dashboard')}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-extrabold bg-white hover:bg-slate-50 dark:bg-[#1a2438] dark:hover:bg-slate-800 text-[#075E54] dark:text-emerald-300 border border-slate-200 dark:border-slate-700 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Globe className="w-4 h-4 text-[#059669] dark:text-emerald-400" />
-                  <span>{tr('Preview Booking Page')}</span>
-                </button>
-              </div>
+        {/* Foreground Translucent Hooks Card & Bottom Control Strip — Compact so background animations shine */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-8 pb-8 sm:pt-12 sm:pb-10 lg:pt-14 lg:pb-12 flex-1 flex flex-col justify-between gap-8 lg:gap-12">
+          <div className="max-w-xl rounded-2xl bg-white/68 dark:bg-[#151e30]/75 backdrop-blur-md border border-white/80 dark:border-slate-700/70 shadow-lg p-5 sm:p-7 space-y-4">
+            <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#075E54] dark:text-emerald-400">
+              {t({
+                EN: 'MODOKALINKA RWANDA · CAR RENTAL PLATFORM',
+                RW: 'MODOKALINKA RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
+                FR: 'MODOKALINKA RWANDA · PLATEFORME DE LOCATION',
+              })}
             </div>
 
-            {/* Right / Mobile Clear Preview Frame so full uncropped system screenshots are visible at a glance */}
-            <div className="lg:col-span-6">
-              <div className="rounded-2xl overflow-hidden border border-white/90 dark:border-slate-700/80 bg-white dark:bg-[#151e30] shadow-xl aspect-[16/10] relative">
-                <img
-                  src={currentHeroSlide.src}
-                  alt={t(currentHeroSlide.title)}
-                  referrerPolicy="no-referrer"
-                  className={`w-full h-full object-cover ${currentHeroSlide.objectPos}`}
-                />
-              </div>
+            <h1 className="kf-page-title text-[28px] sm:text-4xl lg:text-[42px] text-[#111B21] dark:text-white leading-[1.08] text-balance">
+              {t({
+                EN: 'Stop Managing Your Fleet Through ',
+                RW: 'Hagarika Gucunga Imodoka Ukoresheje ',
+                FR: 'Ne Gérez Plus Votre Flotte Par ',
+              })}
+              <span className="text-[#059669] dark:text-emerald-400">
+                {t({
+                  EN: 'Calls, Spreadsheets and Paperwork.',
+                  RW: 'Telefone, Imbonerahamwe n’Impapuro.',
+                  FR: 'Appels, Tableurs et Paperasse.',
+                })}
+              </span>
+            </h1>
+
+            <p className="text-sm sm:text-base text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
+              {t({
+                EN: 'Manage vehicles, bookings, drivers, customers, maintenance, payments and daily operations from one platform. Give your team the tools to coordinate work while keeping control of your entire business.',
+                RW: 'Cunga imodoka, ingendo, abashoferi, abakiriya, igaraje, ubwishyu n’imirimo ya buri munsi ku rubuga rumwe. Ha ikipe yawe ibikoresho byo gukorana neza ugumane ububasha bwose ku bucuruzi bwawe.',
+                FR: 'Gérez véhicules, réservations, chauffeurs, clients, entretien, paiements et opérations quotidiennes sur une seule plateforme. Donnez à votre équipe les outils pour se coordonner tout en gardant le contrôle de toute votre entreprise.',
+              })}
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onEnterApp}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm sm:text-base font-extrabold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>{tr('Open Fleet Dashboard')}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenStorefront}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm sm:text-base font-extrabold bg-white/90 hover:bg-white dark:bg-[#1a2438]/90 dark:hover:bg-slate-800 text-[#075E54] dark:text-emerald-300 border border-slate-200 dark:border-slate-700 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Globe className="w-4 h-4 text-[#059669] dark:text-emerald-400" />
+                <span>{tr('Preview Booking Page')}</span>
+              </button>
             </div>
           </div>
 
           {/* Interactive Real-Feature Showcase Strip */}
-          <div className="mt-8 lg:mt-10 rounded-2xl bg-white/92 dark:bg-[#151e30]/92 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 shadow-md p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-2xl bg-white/82 dark:bg-[#151e30]/86 backdrop-blur-md border border-white/90 dark:border-slate-700/80 shadow-md p-3.5 sm:p-4 space-y-2.5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2 text-xs font-mono text-[#075E54] dark:text-emerald-400">
