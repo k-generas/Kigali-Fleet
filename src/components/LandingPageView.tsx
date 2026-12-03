@@ -591,9 +591,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
       {typeof document !== 'undefined' && mobileDrawerPortal && createPortal(mobileDrawerPortal, document.body)}
 
-      {/* 2. Hero Section — Animated Real-System Screenshots Backdrop with Crisp Visible Hooks */}
-      <section className="relative overflow-hidden bg-[#081118] text-white border-b border-slate-800/80">
-        {/* Animated Full-Bleed System Screenshots Background */}
+      {/* 2. Hero Section — Bright Animated Real-System Screenshots Backdrop with Crisp Visible Hooks */}
+      <section className="relative overflow-hidden bg-[#F4F7F6] dark:bg-[#111927] text-[#111B21] dark:text-white border-b border-[#E9EDEF] dark:border-slate-700/75">
+        {/* Animated Full-Bleed System Screenshots Background — Full Natural Brightness */}
         <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
           {heroSlides.map((slide, idx) => {
             const isActive = idx === activeHeroSlide;
@@ -617,24 +617,17 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             );
           })}
 
-          {/* Measured directional scrim: deep slate behind hooks on the left, revealing screenshots cleanly on the right */}
-          <div
-            className="hidden lg:block absolute inset-0 z-[2]"
-            style={{
-              background:
-                'linear-gradient(90deg, rgba(8, 17, 24, 0.96) 0%, rgba(8, 17, 24, 0.91) 42%, rgba(8, 17, 24, 0.62) 64%, rgba(8, 17, 24, 0.24) 100%)',
-            }}
-          />
-          <div className="lg:hidden absolute inset-0 z-[2] bg-gradient-to-b from-[#081118]/92 via-[#081118]/86 to-[#081118]/92" />
-          <div className="absolute inset-x-0 bottom-0 h-32 z-[2] bg-gradient-to-t from-[#081118] via-[#081118]/60 to-transparent" />
+          {/* Gentle luminous top/bottom edge feather — keeps screenshots vivid & bright, never black */}
+          <div className="absolute inset-0 z-[2] bg-gradient-to-b from-white/25 via-transparent to-[#F0F2F5]/65 dark:from-[#111927]/45 dark:via-transparent dark:to-[#111927]/75" />
+          <div className="hidden lg:block absolute inset-y-0 left-0 w-2/3 z-[2] bg-gradient-to-r from-white/45 via-white/15 to-transparent dark:from-[#111927]/55 dark:via-[#111927]/20 dark:to-transparent" />
         </div>
 
         {/* Foreground Hooks & Interactive Screenshot Switcher */}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-8 sm:pt-16 sm:pb-10 lg:pt-20 lg:pb-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-end">
-            {/* Left: Preserved Hooks — High-Contrast & Always Visible */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-400">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-8 sm:pt-12 sm:pb-10 lg:pt-16 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+            {/* Left: Crisp Frosted Hooks Card — High-Contrast Text while Screenshots Animate Around & Behind */}
+            <div className="lg:col-span-6 rounded-2xl bg-white/88 dark:bg-[#151e30]/90 backdrop-blur-md border border-white/90 dark:border-slate-700/75 shadow-lg p-6 sm:p-8 space-y-5">
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#075E54] dark:text-emerald-400">
                 {t({
                   EN: 'MODOKALINKA RWANDA · CAR RENTAL PLATFORM',
                   RW: 'MODOKALINKA RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
@@ -642,13 +635,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 })}
               </div>
 
-              <h1 className="kf-page-title text-[32px] sm:text-4xl lg:text-[48px] text-white leading-[1.06] text-balance">
+              <h1 className="kf-page-title text-[30px] sm:text-4xl lg:text-[44px] text-[#111B21] dark:text-white leading-[1.08] text-balance">
                 {t({
                   EN: 'Stop Managing Your Fleet Through ',
                   RW: 'Hagarika Gucunga Imodoka Ukoresheje ',
                   FR: 'Ne Gérez Plus Votre Flotte Par ',
                 })}
-                <span className="text-[#34D399]">
+                <span className="text-[#059669] dark:text-emerald-400">
                   {t({
                     EN: 'Calls, Spreadsheets and Paperwork.',
                     RW: 'Telefone, Imbonerahamwe n’Impapuro.',
@@ -657,7 +650,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl">
+              <p className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
                 {t({
                   EN: 'Manage vehicles, bookings, drivers, customers, maintenance, payments and daily operations from one platform. Give your team the tools to coordinate work while keeping control of your entire business.',
                   RW: 'Cunga imodoka, ingendo, abashoferi, abakiriya, igaraje, ubwishyu n’imirimo ya buri munsi ku rubuga rumwe. Ha ikipe yawe ibikoresho byo gukorana neza ugumane ububasha bwose ku bucuruzi bwawe.',
@@ -665,11 +658,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 })}
               </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={onEnterApp}
-                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-extrabold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>{tr('Open Fleet Dashboard')}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -678,17 +671,17 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-sm shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-extrabold bg-white hover:bg-slate-50 dark:bg-[#1a2438] dark:hover:bg-slate-800 text-[#075E54] dark:text-emerald-300 border border-slate-200 dark:border-slate-700 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Globe className="w-4 h-4 text-emerald-300" />
+                  <Globe className="w-4 h-4 text-[#059669] dark:text-emerald-400" />
                   <span>{tr('Preview Booking Page')}</span>
                 </button>
               </div>
             </div>
 
-            {/* Mobile/Tablet Clear Preview Frame so small screens also see the full screenshot detail */}
-            <div className="lg:hidden">
-              <div className="rounded-2xl overflow-hidden border border-white/20 bg-[#0F172A] shadow-xl aspect-[16/10] relative">
+            {/* Right / Mobile Clear Preview Frame so full uncropped system screenshots are visible at a glance */}
+            <div className="lg:col-span-6">
+              <div className="rounded-2xl overflow-hidden border border-white/90 dark:border-slate-700/80 bg-white dark:bg-[#151e30] shadow-xl aspect-[16/10] relative">
                 <img
                   src={currentHeroSlide.src}
                   alt={t(currentHeroSlide.title)}
@@ -700,15 +693,15 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           </div>
 
           {/* Interactive Real-Feature Showcase Strip */}
-          <div className="mt-10 lg:mt-14 rounded-2xl bg-[#0B161E]/85 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 space-y-3">
+          <div className="mt-8 lg:mt-10 rounded-2xl bg-white/92 dark:bg-[#151e30]/92 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 shadow-md p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-2 text-xs font-mono text-emerald-300">
+                <div className="flex items-center gap-2 text-xs font-mono text-[#075E54] dark:text-emerald-400">
                   <span>{String(activeHeroSlide + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-sans font-bold uppercase tracking-wider">{t(currentHeroSlide.title)}</span>
                 </div>
-                <p className="text-sm text-slate-200 truncate">{t(currentHeroSlide.caption)}</p>
+                <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{t(currentHeroSlide.caption)}</p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -721,7 +714,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       onSelectTab(currentHeroSlide.tab);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#075E54]/10 hover:bg-[#075E54]/15 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-[#075E54] dark:text-emerald-300 border border-[#075E54]/20 dark:border-emerald-500/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>{t({ EN: 'Open Screen', RW: 'Fungura Igice', FR: 'Ouvrir' })}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -730,7 +723,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveHeroSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                   aria-label="Previous screenshot"
                   title="Previous screenshot"
                 >
@@ -740,7 +733,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHeroAutoPlaying((prev) => !prev)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                   aria-label={isHeroAutoPlaying ? 'Pause slideshow' : 'Play slideshow'}
                   title={isHeroAutoPlaying ? 'Pause slideshow' : 'Play slideshow'}
                 >
@@ -750,7 +743,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveHeroSlide((prev) => (prev + 1) % heroSlides.length)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                   aria-label="Next screenshot"
                   title="Next screenshot"
                 >
@@ -769,8 +762,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     onClick={() => setActiveHeroSlide(idx)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#22C55E] text-white border-[#22C55E]'
-                        : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15 hover:text-white'
+                        ? 'bg-[#075E54] text-white border-[#075E54] dark:bg-[#22C55E] dark:border-[#22C55E]'
+                        : 'bg-slate-100/90 text-slate-700 border-slate-200 hover:bg-slate-200/80 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                     }`}
                   >
                     {idx + 1}. {t(slide.shortLabel)}
