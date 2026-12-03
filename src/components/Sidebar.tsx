@@ -21,6 +21,7 @@ import {
   Settings,
   ClipboardCheck,
   CheckSquare,
+  PanelLeftClose,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking, User, Company, Customer } from '../types';
@@ -39,6 +40,8 @@ interface SidebarProps {
   onResetDemoData: () => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
+  isHiddenDesktop?: boolean;
+  onToggleDesktopHidden?: () => void;
   vehicles: Vehicle[];
   drivers: Driver[];
   bookings: Booking[];
@@ -69,6 +72,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onResetDemoData,
   isOpenMobile,
   onCloseMobile,
+  isHiddenDesktop = false,
+  onToggleDesktopHidden,
   vehicles,
   drivers,
   bookings,
@@ -272,15 +277,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 bottom-0 left-0 z-50 lg:z-20 w-64 lg:h-screen flex flex-col bg-white dark:bg-[#151e30] border-r border-slate-200/80 dark:border-slate-700/75 shrink-0 transition-transform duration-200 ${
-          isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 flex flex-col bg-white dark:bg-[#151e30] border-r border-slate-200/80 dark:border-slate-700/75 shrink-0 transition-transform duration-200 ${
+          isOpenMobile ? 'translate-x-0' : '-translate-x-full'
+        } ${
+          isHiddenDesktop
+            ? 'lg:hidden'
+            : 'lg:sticky lg:z-20 lg:h-screen lg:translate-x-0'
         }`}
       >
         {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
+        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 accent-bg shadow-xs">
-              KF
+              ML
             </div>
             <div className="min-w-0">
               <div
@@ -300,6 +309,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </p>
             </div>
           </div>
+
+          {onToggleDesktopHidden && (
+            <button
+              type="button"
+              onClick={onToggleDesktopHidden}
+              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              aria-label={tr('Hide side menu')}
+              title={tr('Hide side menu')}
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
 
           <button
             onClick={onCloseMobile}

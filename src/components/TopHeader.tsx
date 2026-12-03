@@ -34,6 +34,8 @@ import {
   LayoutGrid,
   Search,
   ArrowRight,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
 import { User, Company, UserRole, SuperAdminModuleId, Vehicle, Driver, Booking, Customer } from '../types';
@@ -75,6 +77,8 @@ interface TopHeaderProps {
   onLoginWithGoogle?: () => void;
   onNavigateTab?: (tab: string) => void;
   onOpenSuperAdminModule?: (module: SuperAdminModuleId) => void;
+  isDesktopSidebarHidden?: boolean;
+  onToggleDesktopSidebar?: () => void;
 }
 
 const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
@@ -191,6 +195,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onLoginWithGoogle,
   onNavigateTab,
   onOpenSuperAdminModule,
+  isDesktopSidebarHidden = false,
+  onToggleDesktopSidebar,
 }) => {
   const { tr, formatMoney } = useI18n();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -1155,7 +1161,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-[#E9EDEF] dark:border-slate-700/75 px-4 sm:px-6 lg:px-8 pt-3 pb-0 transition-colors">
       <div className="flex items-center justify-between gap-3 sm:gap-4 pb-3">
-        {/* Left: Drawer menu (mobile/tablet) + Page Title */}
+        {/* Left: Drawer menu (mobile/tablet) + Desktop Sidebar Toggle + Page Title */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onOpenMobileMenu}
@@ -1165,6 +1171,22 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           >
             <Menu className="w-5 h-5" />
           </button>
+
+          {onToggleDesktopSidebar && (
+            <button
+              type="button"
+              onClick={onToggleDesktopSidebar}
+              className="hidden lg:inline-flex items-center justify-center p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer shrink-0"
+              aria-label={isDesktopSidebarHidden ? tr('Show side menu') : tr('Hide side menu')}
+              title={isDesktopSidebarHidden ? tr('Show side menu') : tr('Hide side menu')}
+            >
+              {isDesktopSidebarHidden ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+          )}
 
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-wrap">

@@ -110,6 +110,14 @@ export default function App() {
 
   const [currentTab, setCurrentTab] = useState<string>(() => getTabFromLocation());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDesktopSidebarHidden, setIsDesktopSidebarHidden] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('modokalinka_sidebar_hidden') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [isNewBookingOpen, setIsNewBookingOpen] = useState(false);
   const [selectedVehicleForBooking, setSelectedVehicleForBooking] = useState<string | undefined>();
   const [selectedDateForBooking, setSelectedDateForBooking] = useState<string | undefined>();
@@ -122,6 +130,18 @@ export default function App() {
   const [requestedAdminModule, setRequestedAdminModule] = useState<SuperAdminModuleId | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setIsDesktopSidebarHidden((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('modokalinka_sidebar_hidden', String(next));
+      } catch {
+        // Safe storage fallback
+      }
+      return next;
+    });
+  }, []);
 
   const handleOpenRentalAgreement = (booking: Booking, vehicle: Vehicle) => {
     setAgreementBooking(booking);
@@ -355,6 +375,8 @@ export default function App() {
         onResetDemoData={store.resetToDefaults}
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        isHiddenDesktop={isDesktopSidebarHidden}
+        onToggleDesktopHidden={toggleDesktopSidebar}
         vehicles={store.vehicles}
         drivers={store.drivers}
         bookings={store.bookings}
@@ -363,12 +385,14 @@ export default function App() {
         currentCompany={store.currentCompany}
       />
 
-      {/* 2. Main Workspace Layout (Full width across phone, tablet, and PC; menu opens on click) */}
+      {/* 2. Main Workspace Layout (Full width across phone, tablet, and PC; side menu collapsible on desktop) */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header with Breadcrumb, Quick Search, Theme Dropdown & Light/Dark */}
         <TopHeader
           currentTab={currentTab}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+          isDesktopSidebarHidden={isDesktopSidebarHidden}
+          onToggleDesktopSidebar={toggleDesktopSidebar}
           onOpenNewBooking={() => handleOpenBooking()}
           onOpenStorefront={() => setIsStorefrontOpen(true)}
           currentTheme={store.currentTheme}
@@ -403,7 +427,11 @@ export default function App() {
         />
 
         {/* Dynamic Page Content */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 lg:p-8 min-w-0 space-y-6">
+        <main
+          className={`flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 min-w-0 space-y-6 transition-all ${
+            isDesktopSidebarHidden ? 'max-w-full' : 'max-w-[1440px]'
+          }`}
+        >
           {store.isDemoMode && (
             <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">

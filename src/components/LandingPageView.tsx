@@ -11,6 +11,8 @@ import {
   MapPin,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Plane,
   AlertTriangle,
   CheckCircle2,
@@ -19,7 +21,8 @@ import {
   X,
   Sun,
   Moon,
-  Plus,
+  Play,
+  Pause,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking } from '../types';
@@ -55,7 +58,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const { formatMoney, tr, t, currency, language, setLanguage } = useI18n();
 
   const [activeToolTab, setActiveToolTab] = useState<'calendar' | 'sms' | 'booking_page'>('calendar');
-  const [heroFilter, setHeroFilter] = useState<'all' | '4x4' | 'suv'>('all');
+  const [activeHeroSlide, setActiveHeroSlide] = useState<number>(0);
+  const [isHeroAutoPlaying, setIsHeroAutoPlaying] = useState<boolean>(true);
   const [demoVehicleCategory, setDemoVehicleCategory] = useState<string>('LandCruiser');
   const [demoStartDate, setDemoStartDate] = useState<string>('2026-11-05');
   const [demoEndDate, setDemoEndDate] = useState<string>('2026-11-08');
@@ -64,18 +68,142 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const heroSlides = [
+    {
+      id: 'laptop-planner',
+      src: '/assets/aistudio/Gemini_Generated_Image_hzijhrhzijhrhzij_58887f98.jpeg',
+      shortLabel: { EN: 'Workspace', RW: 'Ibiro', FR: 'Espace' },
+      title: {
+        EN: 'Full Fleet Workspace',
+        RW: 'Urubuga Rwose rw’Imodoka',
+        FR: 'Espace Flotte Complet',
+      },
+      caption: {
+        EN: 'Run reservations, vehicles, drivers, and payments from one screen.',
+        RW: 'Cunga ingendo, imodoka, abashoferi n’ubwishyu ku rubuga rumwe.',
+        FR: 'Gérez réservations, véhicules, chauffeurs et paiements au même endroit.',
+      },
+      tab: 'calendar',
+      objectPos: 'object-center',
+    },
+    {
+      id: 'overview-dashboard',
+      src: '/assets/aistudio/Modokalinka_images_slides3_bf525902.jpeg',
+      shortLabel: { EN: 'Dashboard', RW: 'Incamake', FR: 'Tableau' },
+      title: {
+        EN: 'Fleet Overview & Revenue',
+        RW: 'Incamake y’Imodoka n’Inyungu',
+        FR: 'Vue Flotte & Revenus',
+      },
+      caption: {
+        EN: 'See cars on trips, money earned, ready drivers, and urgent tasks instantly.',
+        RW: 'Reba imodoka ziri mu rugendo, amafaranga yinjiye n’abashoferi biteguye.',
+        FR: 'Visualisez véhicules en course, revenus, chauffeurs prêts et alertes.',
+      },
+      tab: 'overview',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'booking-storefront',
+      src: '/assets/aistudio/Modokalinka_images_slides4_a3d1b2fc.jpeg',
+      shortLabel: { EN: 'Booking Page', RW: 'Urubuga', FR: 'Vitrine' },
+      title: {
+        EN: 'Online Booking Storefront',
+        RW: 'Urubuga rw’Abakiriya',
+        FR: 'Vitrine de Réservation',
+      },
+      caption: {
+        EN: 'Tourists and companies inspect real photos, daily rates, and book online.',
+        RW: 'Abakiriya bareba amafoto n’ibiciro ku munsi bagatumiza ako kanya.',
+        FR: 'Vos clients consultent photos, tarifs par jour et réservent en ligne.',
+      },
+      tab: 'storefront',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'trip-calendar-bar',
+      src: '/assets/aistudio/Modokalinka_images_slides1_7e45fc38.jpeg',
+      shortLabel: { EN: 'Trip Calendar', RW: 'Kalendari', FR: 'Calendrier' },
+      title: {
+        EN: 'Visual Trip Calendar',
+        RW: 'Kalendari y’Ingendo',
+        FR: 'Calendrier Visuel',
+      },
+      caption: {
+        EN: 'Filter Booking, Reserved, Rental, and In Service with zero double bookings.',
+        RW: 'Menya imodoka zafashwe n’iziri mu igaraje nta kwibeshya ku matariki.',
+        FR: 'Filtrez réservations, locations et entretien sans aucun doublon.',
+      },
+      tab: 'calendar',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'drivers-dispatch',
+      src: '/assets/aistudio/Modokalinka_images_slides5_08243ca4.jpeg',
+      shortLabel: { EN: 'Drivers', RW: 'Abashoferi', FR: 'Chauffeurs' },
+      title: {
+        EN: 'Drivers & Phone Dispatch',
+        RW: 'Abashoferi & SMS',
+        FR: 'Chauffeurs & Envoi',
+      },
+      caption: {
+        EN: 'Check driver availability, contact numbers, assigned plates, and phone sheets.',
+        RW: 'Genzura abashoferi bahari, nimero zabo n’imodoka batwaye.',
+        FR: 'Suivez disponibilité des chauffeurs, véhicules assignés et fiches mobiles.',
+      },
+      tab: 'drivers',
+      objectPos: 'object-top',
+    },
+    {
+      id: 'wide-schedule',
+      src: '/assets/aistudio/Modokalinka_images_slides2_2a984004.jpeg',
+      shortLabel: { EN: 'Timeline', RW: 'Ingengabihe', FR: 'Planning' },
+      title: {
+        EN: 'Multi-Day Schedule Grid',
+        RW: 'Ingengabihe y’Iminsi Myinshi',
+        FR: 'Planning Multi-Jours',
+      },
+      caption: {
+        EN: 'Click any open cell to book or inspect any capsule bar for full trip controls.',
+        RW: 'Kanda ku mwanya urimo ubusa wemeze urugendo cyangwa uhindure igihe.',
+        FR: 'Cliquez une case libre pour réserver ou sur une barre pour gérer le trajet.',
+      },
+      tab: 'calendar',
+      objectPos: 'object-center',
+    },
+    {
+      id: 'plans-pricing',
+      src: '/assets/aistudio/Modokalinka_images_slides6_9f32e3a7.jpeg',
+      shortLabel: { EN: 'Plans', RW: 'Ibiciro', FR: 'Forfaits' },
+      title: {
+        EN: 'Clear Monthly Fleet Plans',
+        RW: 'Ibiciro bya Buri Kwezi',
+        FR: 'Forfaits Mensuels Clairs',
+      },
+      caption: {
+        EN: 'Built for small garages, growing rental agencies, and large tour fleets.',
+        RW: 'Ibiciro bibereye ibigo bito, ibikura n’ibigo binini bya safari.',
+        FR: 'Adapté aux petits garages, agences en croissance et grandes flottes.',
+      },
+      tab: 'pricing',
+      objectPos: 'object-top',
+    },
+  ];
+
+  const currentHeroSlide = heroSlides[activeHeroSlide] || heroSlides[0];
+
+  useEffect(() => {
+    if (!isHeroAutoPlaying) return;
+    const timer = window.setInterval(() => {
+      setActiveHeroSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [isHeroAutoPlaying, heroSlides.length]);
+
   const sampleVehicle = vehicles.find((v) => v.category === demoVehicleCategory) || vehicles[0];
   const demoCollisionResult = sampleVehicle
     ? checkBookingCollision(sampleVehicle.id, demoStartDate, demoEndDate, bookings)
     : { hasCollision: false };
-
-  const previewVehicles = vehicles
-    .filter((v) => {
-      if (heroFilter === '4x4') return v.category === 'LandCruiser';
-      if (heroFilter === 'suv') return v.category === 'RAV4';
-      return true;
-    })
-    .slice(0, 2);
 
   const getRecommendedPlanName = (count: number) => {
     if (count <= 5) return `${t({ EN: 'Small Fleet', RW: 'Imodoka Nke', FR: 'Petite Flotte' })} (${formatMoney(35000)})`;
@@ -463,13 +591,50 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
       {typeof document !== 'undefined' && mobileDrawerPortal && createPortal(mobileDrawerPortal, document.body)}
 
-      {/* 2. Hero Section — Clear, Uncluttered First-Time Value Proposition */}
-      <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F7FAF8] to-[#F0F2F5] dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left: Single Clear Message & 2 Bold CTAs */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+      {/* 2. Hero Section — Animated Real-System Screenshots Backdrop with Crisp Visible Hooks */}
+      <section className="relative overflow-hidden bg-[#081118] text-white border-b border-slate-800/80">
+        {/* Animated Full-Bleed System Screenshots Background */}
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
+          {heroSlides.map((slide, idx) => {
+            const isActive = idx === activeHeroSlide;
+            return (
+              <div
+                key={slide.id}
+                className={`absolute inset-0 transition-opacity duration-1000 ease-out ${
+                  isActive ? 'opacity-100 z-[1]' : 'opacity-0 z-0'
+                }`}
+              >
+                <img
+                  key={isActive ? `${slide.id}-active` : slide.id}
+                  src={slide.src}
+                  alt={t(slide.title)}
+                  referrerPolicy="no-referrer"
+                  className={`w-full h-full object-cover ${slide.objectPos} ${
+                    isActive && isHeroAutoPlaying ? 'ml-hero-kenburns' : ''
+                  }`}
+                />
+              </div>
+            );
+          })}
+
+          {/* Measured directional scrim: deep slate behind hooks on the left, revealing screenshots cleanly on the right */}
+          <div
+            className="hidden lg:block absolute inset-0 z-[2]"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(8, 17, 24, 0.96) 0%, rgba(8, 17, 24, 0.91) 42%, rgba(8, 17, 24, 0.62) 64%, rgba(8, 17, 24, 0.24) 100%)',
+            }}
+          />
+          <div className="lg:hidden absolute inset-0 z-[2] bg-gradient-to-b from-[#081118]/92 via-[#081118]/86 to-[#081118]/92" />
+          <div className="absolute inset-x-0 bottom-0 h-32 z-[2] bg-gradient-to-t from-[#081118] via-[#081118]/60 to-transparent" />
+        </div>
+
+        {/* Foreground Hooks & Interactive Screenshot Switcher */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-8 sm:pt-16 sm:pb-10 lg:pt-20 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-end">
+            {/* Left: Preserved Hooks — High-Contrast & Always Visible */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-400">
                 {t({
                   EN: 'MODOKALINKA RWANDA · CAR RENTAL PLATFORM',
                   RW: 'MODOKALINKA RWANDA · UBURYO BW’IBIGO BY’IMODOKA',
@@ -477,13 +642,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 })}
               </div>
 
-              <h1 className="kf-page-title text-[32px] sm:text-4xl lg:text-[46px] text-[#111B21] dark:text-white leading-[1.06] text-balance">
+              <h1 className="kf-page-title text-[32px] sm:text-4xl lg:text-[48px] text-white leading-[1.06] text-balance">
                 {t({
                   EN: 'Stop Managing Your Fleet Through ',
                   RW: 'Hagarika Gucunga Imodoka Ukoresheje ',
                   FR: 'Ne Gérez Plus Votre Flotte Par ',
                 })}
-                <span className="text-[#059669] dark:text-emerald-400">
+                <span className="text-[#34D399]">
                   {t({
                     EN: 'Calls, Spreadsheets and Paperwork.',
                     RW: 'Telefone, Imbonerahamwe n’Impapuro.',
@@ -492,7 +657,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+              <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl">
                 {t({
                   EN: 'Manage vehicles, bookings, drivers, customers, maintenance, payments and daily operations from one platform. Give your team the tools to coordinate work while keeping control of your entire business.',
                   RW: 'Cunga imodoka, ingendo, abashoferi, abakiriya, igaraje, ubwishyu n’imirimo ya buri munsi ku rubuga rumwe. Ha ikipe yawe ibikoresho byo gukorana neza ugumane ububasha bwose ku bucuruzi bwawe.',
@@ -513,7 +678,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStorefront}
-                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-[#075E54] hover:bg-[#064E46] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl text-sm sm:text-base font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-sm shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Globe className="w-4 h-4 text-emerald-300" />
                   <span>{tr('Preview Booking Page')}</span>
@@ -521,95 +686,97 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               </div>
             </div>
 
-            {/* Right: Clean Mobile Booking Storefront Preview Frame */}
-            <div className="lg:col-span-6">
-              <div className="max-w-[390px] mx-auto lg:ml-auto rounded-[28px] border-[6px] border-[#075E54] bg-white dark:bg-[#1a2438] shadow-xl overflow-hidden">
-                <div className="bg-[#075E54] text-white p-5 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs text-emerald-200 font-semibold">
-                    <span>{tr('VERIFIED FLEET')}</span>
-                    <span className="font-mono text-white/90">modokalinka.rw/book</span>
-                  </div>
-                  <div className="text-xl font-black font-display tracking-tight text-white">
-                    ModokaLinka Fleet
-                  </div>
-                  <div className="text-xs text-emerald-100/90">
-                    {tr('4x4 Safari, Airport & City Cars · Kigali')}
-                  </div>
-                </div>
-
-                {/* Clean Interactive Car Filter Tabs */}
-                <div className="px-4 pt-4 pb-2 flex items-center gap-2 bg-slate-50/70 dark:bg-[#151e30] border-b border-slate-100 dark:border-slate-700/75">
-                  {(
-                    [
-                      { id: 'all', label: 'All Cars' },
-                      { id: '4x4', label: '4x4 Safari' },
-                      { id: 'suv', label: 'City SUV' },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setHeroFilter(tab.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                        heroFilter === tab.id
-                          ? 'bg-[#075E54] text-white'
-                          : 'bg-white dark:bg-[#1a2438] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-slate-900'
-                      }`}
-                    >
-                      {tr(tab.label)}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Live Fleet Vehicle Preview Cards */}
-                <div className="p-4 space-y-3 bg-white dark:bg-[#1a2438]">
-                  {previewVehicles.map((car) => {
-                    const img = getVehicleImageUrl(car);
-                    const fallback = CATEGORY_DEFAULT_IMAGES[car.category] || CATEGORY_DEFAULT_IMAGES.LandCruiser;
-                    return (
-                      <div
-                        key={car.id}
-                        className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30] flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={img}
-                            alt={car.model_name}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              e.currentTarget.src = fallback;
-                            }}
-                            className="w-16 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#111B21] dark:text-white truncate">
-                              {car.model_name}
-                            </div>
-                            <div className="text-sm font-extrabold font-mono tabular-nums text-[#059669] dark:text-emerald-400">
-                              {formatMoney(car.daily_rate_rwf)}
-                              <span className="text-xs font-normal text-slate-500 dark:text-slate-400"> / {tr('day')}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={onOpenStorefront}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>{tr('Book')}</span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="px-4 py-3 bg-emerald-50/80 dark:bg-emerald-500/10 border-t border-emerald-100 dark:border-emerald-500/20 flex items-center gap-2 text-xs font-semibold text-[#075E54] dark:text-emerald-300">
-                  <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>{tr('Double bookings blocked automatically by plate number')}</span>
-                </div>
+            {/* Mobile/Tablet Clear Preview Frame so small screens also see the full screenshot detail */}
+            <div className="lg:hidden">
+              <div className="rounded-2xl overflow-hidden border border-white/20 bg-[#0F172A] shadow-xl aspect-[16/10] relative">
+                <img
+                  src={currentHeroSlide.src}
+                  alt={t(currentHeroSlide.title)}
+                  referrerPolicy="no-referrer"
+                  className={`w-full h-full object-cover ${currentHeroSlide.objectPos}`}
+                />
               </div>
+            </div>
+          </div>
+
+          {/* Interactive Real-Feature Showcase Strip */}
+          <div className="mt-10 lg:mt-14 rounded-2xl bg-[#0B161E]/85 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 text-xs font-mono text-emerald-300">
+                  <span>{String(activeHeroSlide + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-sans font-bold uppercase tracking-wider">{t(currentHeroSlide.title)}</span>
+                </div>
+                <p className="text-sm text-slate-200 truncate">{t(currentHeroSlide.caption)}</p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentHeroSlide.tab === 'storefront') {
+                      onOpenStorefront();
+                    } else {
+                      onSelectTab(currentHeroSlide.tab);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <span>{t({ EN: 'Open Screen', RW: 'Fungura Igice', FR: 'Ouvrir' })}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveHeroSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label="Previous screenshot"
+                  title="Previous screenshot"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsHeroAutoPlaying((prev) => !prev)}
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label={isHeroAutoPlaying ? 'Pause slideshow' : 'Play slideshow'}
+                  title={isHeroAutoPlaying ? 'Pause slideshow' : 'Play slideshow'}
+                >
+                  {isHeroAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveHeroSlide((prev) => (prev + 1) % heroSlides.length)}
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label="Next screenshot"
+                  title="Next screenshot"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {heroSlides.map((slide, idx) => {
+                const isSelected = idx === activeHeroSlide;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => setActiveHeroSlide(idx)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#22C55E] text-white border-[#22C55E]'
+                        : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15 hover:text-white'
+                    }`}
+                  >
+                    {idx + 1}. {t(slide.shortLabel)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

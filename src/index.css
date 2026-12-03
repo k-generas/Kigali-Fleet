@@ -134,3 +134,26 @@
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
 }
+
+/* Smooth compositor-only Ken Burns motion for landing hero system screenshots */
+@keyframes mlHeroKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+.ml-hero-kenburns {
+  animation: mlHeroKenBurns 7.5s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-hero-kenburns {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
