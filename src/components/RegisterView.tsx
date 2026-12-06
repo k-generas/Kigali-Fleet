@@ -20,9 +20,8 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
-import { ThemeAppearanceMenu } from './ThemeAppearanceMenu';
-import { useI18n } from '../utils/i18n';
-import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
+import { AppCurrency, useI18n } from '../utils/i18n';
+import { LanguageIconMenu } from './LanguageIconMenu';
 import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface RegisterViewProps {
@@ -52,15 +51,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   onRegisterSuccess,
   onNavigateToLogin,
   onNavigateToLanding,
-  currentTheme,
-  accentColorId = 'amber',
-  onSelectAccentColor,
-  themeMode = 'dark',
-  onToggleThemeMode,
   onRegisterCompany,
   onLoginWithGoogle,
 }) => {
-  const { formatMoney, tr } = useI18n();
+  const { formatMoney, tr, currency, setCurrency } = useI18n();
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   const [companyName, setCompanyName] = useState('');
@@ -208,40 +202,24 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/35 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] text-[#111B21] dark:text-slate-100 flex flex-col justify-between transition-colors">
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-[76px] sm:h-20 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left cursor-pointer" aria-label="ModokaLinka home">
-          <ModokaLinkaLogo variant="full" size="lg" />
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-[72px] sm:h-20 flex items-center justify-between gap-3 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
+        <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left shrink-0 cursor-pointer" aria-label="ModokaLinka home">
+          <ModokaLinkaLogo variant="full" size="md" />
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="hidden sm:block">
-            <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-          </div>
-
-          {onSelectAccentColor && onToggleThemeMode && (
-            <ThemeAppearanceMenu
-              currentTheme={currentTheme}
-              accentColorId={accentColorId}
-              onSelectAccentColor={onSelectAccentColor}
-              themeMode={themeMode}
-              onToggleThemeMode={onToggleThemeMode}
-            />
-          )}
+          <LanguageIconMenu />
 
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="text-sm font-bold text-[#059669] dark:text-emerald-400 hover:underline flex items-center gap-1"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#059669] dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{tr('Sign in')}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
       </header>
-
-      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-      </div>
 
       {/* Guided Onboarding Step Progress Strip */}
       <div className="bg-white/90 dark:bg-[#151e30]/90 border-b border-[#E9EDEF] dark:border-slate-700/75">
@@ -489,9 +467,30 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
             {step === 3 && (
               <div className="space-y-4">
-                <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-700/75">
-                  <Layers className="w-4 h-4 accent-text" />
-                  <span>Choose a monthly plan</span>
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700/75">
+                  <div className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Layers className="w-4 h-4 accent-text" />
+                    <span>{tr('Choose a monthly plan')}</span>
+                  </div>
+                  <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 shrink-0">
+                    {(['RWF', 'USD'] as AppCurrency[]).map((curr) => {
+                      const isActive = currency === curr;
+                      return (
+                        <button
+                          key={curr}
+                          type="button"
+                          onClick={() => setCurrency(curr)}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                            isActive
+                              ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {curr === 'USD' ? 'USD ($)' : 'RWF'}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="space-y-2.5">

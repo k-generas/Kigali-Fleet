@@ -316,28 +316,25 @@ export default function App() {
     return (
       <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
         {store.isDemoMode && store.currentCompany.id === 'comp-kigali-exec' && (
-          <div className="bg-white dark:bg-[#151e30] border-b border-slate-200/80 dark:border-slate-700/75 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>
-                <strong className="font-semibold text-slate-900 dark:text-white">{translateText('Free Demo Storefront Preview', store.language)}</strong> —{' '}
-                {translateText('Sample Kigali cars shown so visitors can test online booking.', store.language)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSelectTab('register')}
-                className="px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
-              >
-                {translateText('Create Real Company', store.language)}
-              </button>
+          <div className="bg-[#075E54] text-white border-b border-[#064E46] px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-center gap-x-4 gap-y-1 print:hidden">
+            <span className="text-emerald-100">
+              {translateText('Sample booking page — test reserving a car below.', store.language)}
+            </span>
+            <div className="flex items-center gap-3 shrink-0 font-semibold">
               <button
                 type="button"
                 onClick={() => handleSelectTab('login')}
-                className="px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 whitespace-nowrap transition-colors"
+                className="text-white hover:underline cursor-pointer"
               >
                 {translateText('Sign in', store.language)}
+              </button>
+              <span aria-hidden="true" className="text-emerald-300/60">·</span>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('register')}
+                className="text-emerald-200 hover:text-white hover:underline cursor-pointer"
+              >
+                {translateText('Register Company', store.language)}
               </button>
             </div>
           </div>

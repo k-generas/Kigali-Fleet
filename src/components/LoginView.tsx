@@ -6,15 +6,12 @@ import {
   Check,
   Eye,
   EyeOff,
-  Phone,
-  User as UserIcon,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { User, UserRole } from '../types';
 import { isSuperAdminEmail, isSuperAdminUser } from '../utils/auth';
-import { ThemeAppearanceMenu } from './ThemeAppearanceMenu';
 import { useI18n } from '../utils/i18n';
-import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
+import { LanguageIconMenu } from './LanguageIconMenu';
 import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface LoginViewProps {
@@ -47,32 +44,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onNavigateToRegister,
   onNavigateToLanding,
   onOpenForgotPassword,
-  currentTheme,
-  accentColorId = 'amber',
-  onSelectAccentColor,
-  themeMode = 'dark',
-  onToggleThemeMode,
   users,
   onSelectUser,
   onLoginWithGoogle,
   onLoginWithCredentials,
-  onCreateUserAccount,
   onLogFailedLogin,
 }) => {
   const { tr } = useI18n();
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [signupName, setSignupName] = useState('');
-  const [signupEmail, setSignupEmail] = useState('');
-  const [signupPhone, setSignupPhone] = useState('+250 788 ');
-  const [signupPassword, setSignupPassword] = useState('');
-  const [signupRole, setSignupRole] = useState<UserRole>('dispatcher');
-
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Strict privacy: never list super admin accounts in public sample user list
@@ -82,7 +65,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const handleManualLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setSuccessMessage(null);
 
     if (!email.trim() || !password.trim()) {
       setErrorMessage('Please enter your email and password.');
@@ -114,52 +96,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Could not sign in. Please check your details.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleManualSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    if (!signupName.trim() || !signupEmail.trim() || !signupPassword.trim()) {
-      setErrorMessage('Please enter your name, email, and password.');
-      return;
-    }
-
-    if (signupPassword.length < 6) {
-      setErrorMessage('Password must be at least 6 characters.');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      if (onCreateUserAccount) {
-        const result = await onCreateUserAccount({
-          name: signupName,
-          email: signupEmail,
-          phone: signupPhone,
-          role: signupRole,
-          password: signupPassword,
-        });
-
-        if (result.success && result.user) {
-          setSuccessMessage(`Welcome, ${result.user.name}. Your account is ready.`);
-          setTimeout(() => {
-            onLoginSuccess(isSuperAdminUser(result.user));
-          }, 400);
-          return;
-        } else {
-          setErrorMessage(result.error || 'Could not create account.');
-          setIsLoading(false);
-          return;
-        }
-      }
-      onLoginSuccess(false);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Could not create account.');
     } finally {
       setIsLoading(false);
     }
@@ -199,40 +135,24 @@ export const LoginView: React.FC<LoginViewProps> = ({
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/35 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] text-[#111B21] dark:text-slate-100 flex flex-col justify-between transition-colors">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-[76px] sm:h-20 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left cursor-pointer" aria-label="ModokaLinka home">
-          <ModokaLinkaLogo variant="full" size="lg" />
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-[72px] sm:h-20 flex items-center justify-between gap-3 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
+        <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left shrink-0 cursor-pointer" aria-label="ModokaLinka home">
+          <ModokaLinkaLogo variant="full" size="md" />
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0 flex-wrap justify-end">
-          <div className="hidden sm:block">
-            <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-          </div>
-
-          {onSelectAccentColor && onToggleThemeMode && (
-            <ThemeAppearanceMenu
-              currentTheme={currentTheme}
-              accentColorId={accentColorId}
-              onSelectAccentColor={onSelectAccentColor}
-              themeMode={themeMode}
-              onToggleThemeMode={onToggleThemeMode}
-            />
-          )}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <LanguageIconMenu />
 
           <button
             type="button"
             onClick={onNavigateToRegister}
-            className="text-sm font-bold text-[#059669] dark:text-emerald-400 hover:underline flex items-center gap-1"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#059669] dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{tr('Register Company')}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
       </header>
-
-      <div className="sm:hidden flex items-center justify-center py-2 px-4 bg-slate-100/80 dark:bg-[#151e30] border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-      </div>
 
       {/* Main Center Card */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8 lg:py-12">
@@ -242,56 +162,29 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <ModokaLinkaLogo variant="full" size="xl" />
             </div>
             <h1 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white leading-[1.06]">
-              {authMode === 'signin' ? (
-                <>
-                  {tr('Sign in to ')}
-                  <span className="text-[#059669] dark:text-emerald-400">{tr('Live Account')}</span>
-                </>
-              ) : (
-                <>
-                  {tr('Create ')}
-                  <span className="text-[#059669] dark:text-emerald-400">{tr('Live Account')}</span>
-                </>
-              )}
+              {tr('Sign in to ')}
+              <span className="text-[#059669] dark:text-emerald-400">{tr('Live Account')}</span>
             </h1>
             <p className="text-base text-slate-600 dark:text-slate-300">
-              {tr(
-                authMode === 'signin'
-                  ? 'Sign in with Google or email to manage your real company garage.'
-                  : 'Create your own isolated company workspace in seconds.'
-              )}
+              {tr('Sign in with Google or email to manage your real company garage.')}
             </p>
           </div>
 
-          {/* Segmented Auth Mode Tabs */}
+          {/* Segmented Auth Mode Tabs — Create account redirects straight to Register Company */}
           <div className="grid grid-cols-2 bg-slate-200/70 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 p-1 rounded-xl">
             <button
               type="button"
-              onClick={() => {
-                setAuthMode('signin');
-                setErrorMessage(null);
-              }}
-              className={`py-2 text-sm rounded-lg transition-all ${
-                authMode === 'signin'
-                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-bold shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
-              }`}
+              onClick={() => setErrorMessage(null)}
+              className="py-2 text-sm rounded-lg transition-all bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-bold shadow-xs cursor-pointer"
             >
-              Sign in
+              {tr('Sign in')}
             </button>
             <button
               type="button"
-              onClick={() => {
-                setAuthMode('signup');
-                setErrorMessage(null);
-              }}
-              className={`py-2 text-sm rounded-lg transition-all ${
-                authMode === 'signup'
-                  ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-bold shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
-              }`}
+              onClick={onNavigateToRegister}
+              className="py-2 text-sm rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer"
             >
-              Create account
+              {tr('Create account')}
             </button>
           </div>
 
@@ -311,18 +204,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
           )}
 
-          {successMessage && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-sm flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {authMode === 'signin' && (
-            <form
-              onSubmit={handleManualLogin}
-              className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-4"
-            >
+          <form
+            onSubmit={handleManualLogin}
+            className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-4"
+          >
               {onLoginWithGoogle && (
                 <button
                   type="button"
@@ -411,127 +296,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 {isLoading ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
-          )}
-
-          {authMode === 'signup' && (
-            <form
-              onSubmit={handleManualSignUp}
-              className="p-6 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-4"
-            >
-              {onLoginWithGoogle && (
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={async () => {
-                    setIsLoading(true);
-                    setErrorMessage(null);
-                    try {
-                      const res = await onLoginWithGoogle();
-                      onLoginSuccess(isSuperAdminEmail(res?.user?.email));
-                    } catch (err: any) {
-                      setErrorMessage(err?.message || 'Google sign up did not finish. Please try again.');
-                    } finally {
-                      setIsLoading(false);
-                    }
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors disabled:opacity-50"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                  </svg>
-                  <span>Sign up with Google</span>
-                </button>
-              )}
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">Full name</label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={signupName}
-                    onChange={(e) => setSignupName(e.target.value)}
-                    placeholder="Jean-Luc Habimana"
-                    className={`${inputClass} pl-9 pr-3`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    value={signupEmail}
-                    onChange={(e) => setSignupEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className={`${inputClass} pl-9 pr-3`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">Phone number</label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    value={signupPhone}
-                    onChange={(e) => setSignupPhone(e.target.value)}
-                    placeholder="+250 788 000 000"
-                    className={`${inputClass} pl-9 pr-3 font-mono`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">Your job</label>
-                <select
-                  value={signupRole}
-                  onChange={(e) => setSignupRole(e.target.value as UserRole)}
-                  className={`${inputClass} px-3`}
-                >
-                  <option value="owner">Company Owner</option>
-                  <option value="manager">Manager</option>
-                  <option value="dispatcher">Booking Staff</option>
-                  <option value="driver">Driver</option>
-                  <option value="accountant">Accountant</option>
-                  <option value="mechanic">Mechanic</option>
-                  <option value="receptionist">Front Desk</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={signupPassword}
-                    onChange={(e) => setSignupPassword(e.target.value)}
-                    placeholder="At least 6 letters or numbers"
-                    className={`${inputClass} pl-9 pr-3`}
-                    required
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3 rounded-xl font-bold text-sm sm:text-base bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors disabled:opacity-50"
-              >
-                {isLoading ? 'Creating...' : 'Create account'}
-              </button>
-            </form>
-          )}
 
           {/* Free Demo Sandbox Explorer */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3">
