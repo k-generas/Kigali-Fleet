@@ -287,47 +287,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }`}
       >
         {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <ModokaLinkaLogo variant="icon" size="md" />
-            <div className="min-w-0">
-              <div
-                className="text-[16px] font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate"
-                title={currentCompany?.name || 'ModokaLinka'}
+        <div className="px-4 pt-3.5 pb-3 border-b border-slate-100 dark:border-slate-700/70 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <ModokaLinkaLogo variant="full" size="md" className="max-w-[186px]" />
+
+            {onToggleDesktopHidden && (
+              <button
+                type="button"
+                onClick={onToggleDesktopHidden}
+                className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                aria-label={tr('Hide side menu')}
+                title={tr('Hide side menu')}
               >
-                {isSuperAdminMode
-                  ? 'ModokaLinka'
-                  : currentCompany?.name
-                  ? currentCompany.name.split(' ')[0] + ' Fleet'
-                  : 'ModokaLinka'}
-              </div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                {currentUser
-                  ? `${currentUser.name.split(' ')[0]} · ${tr(PLAIN_ROLE_LABELS[currentUser.role] || currentUser.role)}`
-                  : tr('Car Rental App')}
-              </p>
-            </div>
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
+
+            <button
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Close menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          {onToggleDesktopHidden && (
-            <button
-              type="button"
-              onClick={onToggleDesktopHidden}
-              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-              aria-label={tr('Hide side menu')}
-              title={tr('Hide side menu')}
+          <div className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#1a2438] border border-slate-200/70 dark:border-slate-700/70 min-w-0">
+            <div
+              className="text-xs font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate"
+              title={currentCompany?.name || 'ModokaLinka'}
             >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-          )}
-
-          <button
-            onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Close menu"
-          >
-            <X className="w-4 h-4" />
-          </button>
+              {isSuperAdminMode
+                ? 'ModokaLinka Platform Admin'
+                : currentCompany?.name || 'ModokaLinka Fleet'}
+            </div>
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              {currentUser
+                ? `${currentUser.name.split(' ')[0]} · ${tr(PLAIN_ROLE_LABELS[currentUser.role] || currentUser.role)}`
+                : tr('Car Rental App')}
+            </p>
+          </div>
         </div>
 
         {/* Primary Action */}

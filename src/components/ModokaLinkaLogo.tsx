@@ -2,20 +2,22 @@ import React from 'react';
 
 interface ModokaLinkaLogoProps {
   variant?: 'full' | 'icon';
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
-const FULL_SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'h-8 w-[124px] rounded-lg',
-  md: 'h-9 w-[144px] sm:h-10 sm:w-[160px] rounded-xl',
-  lg: 'h-11 w-[176px] rounded-xl',
+const FULL_SIZE_CLASSES: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'h-10 aspect-[19/5] rounded-xl',
+  md: 'h-11 sm:h-12 aspect-[19/5] rounded-xl',
+  lg: 'h-12 sm:h-14 aspect-[19/5] rounded-xl',
+  xl: 'h-14 sm:h-16 aspect-[19/5] rounded-2xl',
 };
 
-const ICON_SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'w-8 h-8 rounded-lg',
-  md: 'w-10 h-10 rounded-xl',
+const ICON_SIZE_CLASSES: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'w-9 h-9 rounded-lg',
+  md: 'w-11 h-11 rounded-xl',
   lg: 'w-12 h-12 rounded-xl',
+  xl: 'w-14 h-14 rounded-2xl',
 };
 
 export const LOGO_ASSET_PATH = '/assets/aistudio/modokalinka_real_logo_810eae21.jpeg';
@@ -30,15 +32,15 @@ export const ModokaLinkaLogo: React.FC<ModokaLinkaLogoProps> = ({
 
   return (
     <span
-      className={`relative inline-block overflow-hidden bg-white border border-slate-200/80 dark:border-white/15 shadow-xs shrink-0 ${sizeClass} ${className}`}
+      className={`relative inline-block overflow-hidden bg-transparent dark:bg-white dark:ring-1 dark:ring-white/15 shrink-0 ${sizeClass} ${className}`}
     >
       <img
         src={LOGO_ASSET_PATH}
         alt="ModokaLinka"
         className={
           variant === 'icon'
-            ? 'absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-[19.5%] h-[205%] w-auto max-w-none select-none pointer-events-none'
-            : 'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[225%] w-auto max-w-none select-none pointer-events-none'
+            ? 'absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-[19.5%] h-[205%] w-auto max-w-none select-none pointer-events-none mix-blend-multiply dark:mix-blend-normal'
+            : 'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[112%] h-auto max-w-none select-none pointer-events-none mix-blend-multiply dark:mix-blend-normal'
         }
       />
     </span>

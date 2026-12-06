@@ -3939,7 +3939,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
-              <ModokaLinkaLogo variant="icon" size="sm" />
+              <ModokaLinkaLogo variant="icon" size="md" />
               <span className="font-semibold text-slate-900 dark:text-white text-base">
                 {companyDisplayName}
               </span>

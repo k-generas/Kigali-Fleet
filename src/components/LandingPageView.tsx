@@ -257,7 +257,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       aria-label="ModokaLinka features and navigation"
       className="fixed inset-0 h-[100dvh] max-h-[100dvh] z-[9999] bg-white dark:bg-[#151e30] flex flex-col overflow-hidden lg:hidden"
     >
-      <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
+      <div className="h-[76px] px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
         <ModokaLinkaLogo variant="full" size="md" />
 
         <div className="flex items-center gap-2">
@@ -481,7 +481,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
       {/* 1. Single-Row Sticky Navigation Bar */}
       <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[76px] sm:h-20 flex items-center justify-between gap-4">
           {/* Brand Zone */}
           <button
             type="button"
@@ -489,7 +489,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             className="flex items-center shrink-0 text-left cursor-pointer"
             aria-label="ModokaLinka home"
           >
-            <ModokaLinkaLogo variant="full" size="md" />
+            <ModokaLinkaLogo variant="full" size="lg" />
           </button>
 
           {/* Desktop Links */}
@@ -1472,13 +1472,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
       <footer className="bg-[#F0F2F5] dark:bg-[#111927] py-9 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <ModokaLinkaLogo variant="icon" size="sm" />
-            <div>
-              <span className="font-semibold text-slate-900 dark:text-white">ModokaLinka</span>
-              <span className="mx-2">·</span>
-              <span>{tr('Kigali, Rwanda')}</span>
-            </div>
+          <div className="flex items-center gap-3">
+            <ModokaLinkaLogo variant="full" size="sm" />
+            <span className="text-slate-400">·</span>
+            <span>{tr('Kigali, Rwanda')}</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5 font-medium">

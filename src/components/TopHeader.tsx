@@ -43,6 +43,7 @@ import { isSuperAdminUser } from '../utils/auth';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
 import { canAccessTab } from '../utils/rbac';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 export interface InAppNotification {
   id: string;
@@ -1187,6 +1188,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <PanelLeftClose className="w-4 h-4" />
               )}
             </button>
+          )}
+
+          {isDesktopSidebarHidden && (
+            <div className="hidden lg:flex items-center pr-2 border-r border-slate-200 dark:border-slate-700/75 shrink-0">
+              <ModokaLinkaLogo variant="full" size="sm" />
+            </div>
           )}
 
           <div className="min-w-0">

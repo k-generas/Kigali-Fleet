@@ -199,9 +199,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/35 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] text-[#111B21] dark:text-slate-100 flex flex-col justify-between transition-colors">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
+      <header className="sticky top-0 z-40 px-4 sm:px-6 h-[76px] sm:h-20 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
         <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left cursor-pointer" aria-label="ModokaLinka home">
-          <ModokaLinkaLogo variant="full" size="md" />
+          <ModokaLinkaLogo variant="full" size="lg" />
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 flex-wrap justify-end">
@@ -237,7 +237,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
       {/* Main Center Card */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8 lg:py-12">
         <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2.5">
+          <div className="text-center space-y-3">
+            <div className="flex justify-center">
+              <ModokaLinkaLogo variant="full" size="xl" />
+            </div>
             <h1 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white leading-[1.06]">
               {authMode === 'signin' ? (
                 <>
