@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ShieldCheck,
@@ -27,7 +27,7 @@ import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking } from '../types';
 import { checkBookingCollision } from '../utils/collision';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
-import { useI18n } from '../utils/i18n';
+import { useI18n, AppLanguage, AppCurrency } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
 import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
@@ -55,7 +55,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   vehicles,
   bookings,
 }) => {
-  const { formatMoney, tr, t, currency, language, setLanguage } = useI18n();
+  const { formatMoney, tr, t, currency, setCurrency, language, setLanguage } = useI18n();
 
   const [activeToolTab, setActiveToolTab] = useState<'calendar' | 'sms' | 'booking_page'>('calendar');
   const [activeHeroSlide, setActiveHeroSlide] = useState<number>(0);
@@ -67,6 +67,26 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const [calculatorCars, setCalculatorCars] = useState<number>(12);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [langMenuOpen]);
 
   const heroSlides = [
     {
@@ -515,12 +535,62 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </a>
           </nav>
 
-          {/* Right Controls: Clean on Mobile (Globe + Menu), Crisp on Desktop */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden lg:block">
-              <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
+          {/* Right Controls: Clean Globe Icon + Get Started on Desktop, Globe + Menu on Mobile */}
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Desktop: Single Globe icon opening all languages */}
+            <div ref={langMenuRef} className="relative hidden lg:block">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+                className="w-10 h-10 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#075E54] dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Choose language"
+                aria-expanded={langMenuOpen}
+                aria-haspopup="menu"
+                title="Language"
+              >
+                <Globe className="w-5 h-5" />
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Language options"
+                  className="absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 z-50"
+                >
+                  {(
+                    [
+                      { code: 'EN', label: 'English' },
+                      { code: 'RW', label: 'Kinyarwanda' },
+                      { code: 'FR', label: 'Français' },
+                    ] as { code: AppLanguage; label: string }[]
+                  ).map((item) => {
+                    const isSelected = language === item.code;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          setLanguage(item.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#075E54] dark:text-emerald-300 font-semibold'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {isSelected && <Check className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
+            {/* Mobile: Compact language cycler */}
             <button
               type="button"
               onClick={cycleLanguage}
@@ -532,18 +602,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <span>{language}</span>
             </button>
 
+            {/* Desktop: Single primary CTA redirecting to Login / Register */}
             <button
               type="button"
               onClick={() => onSelectTab('login')}
-              className="hidden lg:inline-flex items-center text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-[#075E54] dark:hover:text-white px-2.5 py-2 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              {tr('Sign in')}
-            </button>
-
-            <button
-              type="button"
-              onClick={onEnterApp}
-              className="hidden lg:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{tr('Get Started')}</span>
               <ArrowRight className="w-4 h-4" />
@@ -1275,6 +1338,25 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <p className="mt-3 text-lg text-slate-600 dark:text-slate-300">
               {tr('One flat monthly price. No extra booking fees.')}
             </p>
+            <div className="mt-5 inline-flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
+              {(['RWF', 'USD'] as AppCurrency[]).map((curr) => {
+                const isActive = currency === curr;
+                return (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => setCurrency(curr)}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {curr === 'USD' ? 'USD ($)' : 'RWF'}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="max-w-xl mx-auto mb-12 p-5 rounded-2xl bg-[#F0F2F5] dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75">
