@@ -26,6 +26,7 @@ import {
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking, User, Company, Customer } from '../types';
 import { useI18n } from '../utils/i18n';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface SidebarProps {
   currentTab: string;
@@ -288,9 +289,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Brand Header */}
         <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 accent-bg shadow-xs">
-              ML
-            </div>
+            <ModokaLinkaLogo variant="icon" size="md" />
             <div className="min-w-0">
               <div
                 className="text-[16px] font-extrabold font-display tracking-tight text-slate-900 dark:text-white truncate"

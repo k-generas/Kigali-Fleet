@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Car,
   Lock,
   Mail,
   ArrowRight,
@@ -16,6 +15,7 @@ import { isSuperAdminEmail, isSuperAdminUser } from '../utils/auth';
 import { ThemeAppearanceMenu } from './ThemeAppearanceMenu';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface LoginViewProps {
   onLoginSuccess: (isSuperAdmin?: boolean) => void;
@@ -200,13 +200,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
     <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/35 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] text-[#111B21] dark:text-slate-100 flex flex-col justify-between transition-colors">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 px-4 sm:px-6 h-16 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <button type="button" onClick={onNavigateToLanding} className="flex items-center gap-2.5 text-left">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shadow-xs">
-            <Car className="w-4 h-4" />
-          </div>
-          <span className="font-black font-display text-xl tracking-tight text-[#111B21] dark:text-white">
-            Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
-          </span>
+        <button type="button" onClick={onNavigateToLanding} className="flex items-center text-left cursor-pointer" aria-label="ModokaLinka home">
+          <ModokaLinkaLogo variant="full" size="md" />
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 flex-wrap justify-end">

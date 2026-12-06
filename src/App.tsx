@@ -38,6 +38,7 @@ import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock } fro
 import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
 import { canAccessTab, PUBLIC_TABS } from './utils/rbac';
+import { ModokaLinkaLogo } from './components/ModokaLinkaLogo';
 
 const VALID_TABS = [
   'landing',
@@ -949,7 +950,8 @@ export default function App() {
         {/* Footer */}
         <footer className="border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 text-sm py-4 px-6">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <ModokaLinkaLogo variant="icon" size="sm" />
               <span className="font-semibold text-slate-900 dark:text-white">ModokaLinka</span>
               <span>·</span>
               <span>{translateText('Kigali, Rwanda', store.language)}</span>

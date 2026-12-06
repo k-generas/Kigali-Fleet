@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Car,
   ShieldCheck,
   Calendar,
   Radio,
@@ -30,6 +29,7 @@ import { checkBookingCollision } from '../utils/collision';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface LandingPageViewProps {
   onEnterApp: () => void;
@@ -258,14 +258,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       className="fixed inset-0 h-[100dvh] max-h-[100dvh] z-[9999] bg-white dark:bg-[#151e30] flex flex-col overflow-hidden lg:hidden"
     >
       <div className="h-16 px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white">
-            <Car className="w-4 h-4" />
-          </div>
-          <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white">
-            Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
-          </span>
-        </div>
+        <ModokaLinkaLogo variant="full" size="md" />
 
         <div className="flex items-center gap-2">
           <button
@@ -493,14 +486,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 shrink-0 text-left cursor-pointer"
+            className="flex items-center shrink-0 text-left cursor-pointer"
+            aria-label="ModokaLinka home"
           >
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shadow-xs">
-              <Car className="w-4 h-4" />
-            </div>
-            <span className="text-xl font-black font-display tracking-tight text-[#111B21] dark:text-white whitespace-nowrap">
-              Modoka<span className="text-[#059669] dark:text-emerald-400">Linka</span>
-            </span>
+            <ModokaLinkaLogo variant="full" size="md" />
           </button>
 
           {/* Desktop Links */}
@@ -1484,9 +1473,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       <footer className="bg-[#F0F2F5] dark:bg-[#111927] py-9 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#075E54] text-white">
-              <Car className="w-4 h-4" />
-            </div>
+            <ModokaLinkaLogo variant="icon" size="sm" />
             <div>
               <span className="font-semibold text-slate-900 dark:text-white">ModokaLinka</span>
               <span className="mx-2">·</span>

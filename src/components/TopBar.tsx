@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sun, Moon, Plus, Car, Calendar, Users, FileText, Share2, Layers, MessageSquare } from 'lucide-react';
 import { useI18n } from '../utils/i18n';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface TopBarProps {
   currentTab: string;
@@ -35,9 +36,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-700/75 text-slate-900 dark:text-slate-100 px-4 lg:px-8 py-3 transition-colors">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 lg:gap-8">
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-8 h-8 rounded-lg accent-bg flex items-center justify-center font-semibold text-sm shadow-xs">
-            KF
-          </div>
+          <ModokaLinkaLogo variant="icon" size="sm" />
           <div className="flex flex-col">
             <span className="text-base font-semibold text-slate-900 dark:text-white whitespace-nowrap">
               ModokaLinka

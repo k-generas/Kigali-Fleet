@@ -47,6 +47,7 @@ import { ThemeAppearanceMenu } from './ThemeAppearanceMenu';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
 import { ModalShell } from './ModalShell';
+import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface PublicStorefrontViewProps {
   vehicles: Vehicle[];
@@ -562,9 +563,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             onClick={() => navigateStorefrontView('home')}
             className="flex items-center gap-2.5 text-left text-[#111B21] dark:text-white min-w-0 shrink"
           >
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#075E54] text-white shrink-0">
-              <Car className="w-4 h-4" />
-            </div>
+            <ModokaLinkaLogo variant="icon" size="md" />
             <span className="text-lg font-black font-display tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
               {companyDisplayName}
             </span>
@@ -3940,9 +3939,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center accent-bg">
-                <Car className="w-4 h-4" />
-              </div>
+              <ModokaLinkaLogo variant="icon" size="sm" />
               <span className="font-semibold text-slate-900 dark:text-white text-base">
                 {companyDisplayName}
               </span>
