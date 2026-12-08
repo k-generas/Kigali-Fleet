@@ -25,6 +25,15 @@ interface NewBookingModalProps {
 const inputCls =
   'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
+const getOffsetIsoDate = (daysOffset = 0): string => {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + daysOffset);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   isOpen,
   onClose,
@@ -37,18 +46,26 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   initialDate,
 }) => {
   const { formatMoney, tr } = useI18n();
-  const defaultStartDate = initialDate || '2026-11-04';
-  const defaultEndDate = initialDate || '2026-11-07';
+  const activeVehicles = vehicles.filter((v) => v.status !== 'Archived' && !v.is_archived);
+  const defaultStartDate = initialDate || getOffsetIsoDate(0);
+  const defaultEndDate = initialDate || getOffsetIsoDate(3);
 
-  const [vehicleId, setVehicleId] = useState(initialVehicleId || vehicles[0]?.id || '');
-  const [driverId, setDriverId] = useState(drivers[0]?.id || '');
+  const [vehicleId, setVehicleId] = useState(initialVehicleId || activeVehicles[0]?.id || '');
+  const [driverId, setDriverId] = useState('');
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
   const [clientName, setClientName] = useState('');
-  const [clientEmail] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('+250 78');
   const [flightNumber, setFlightNumber] = useState('');
   const [destination, setDestination] = useState('Kigali Airport -> Kigali Hotel');
+  const [bookingSource, setBookingSource] = useState<
+    'Walk-in' | 'Phone Call' | 'WhatsApp' | 'Corporate RFP' | 'Storefront'
+  >('Walk-in');
+  const [initialStatus, setInitialStatus] = useState<'Confirmed' | 'Pending Dispatch'>('Confirmed');
+  const [paymentStatus, setPaymentStatus] = useState<
+    'Deposit Paid (MoMo)' | 'Fully Paid' | 'Pending Payment'
+  >('Deposit Paid (MoMo)');
   const [paymentMethod, setPaymentMethod] = useState<'MTN Mobile Money' | 'Airtel Money' | 'Bank Transfer' | 'Credit Card'>('MTN Mobile Money');
   const [notes, setNotes] = useState('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -73,14 +90,18 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   }, [startDate]);
 
   useEffect(() => {
-    if (initialVehicleId) setVehicleId(initialVehicleId);
+    if (initialVehicleId) {
+      setVehicleId(initialVehicleId);
+    } else if (!vehicleId && activeVehicles[0]?.id) {
+      setVehicleId(activeVehicles[0].id);
+    }
     if (initialDate) {
       setStartDate(initialDate);
       setEndDate(initialDate);
     }
-  }, [initialVehicleId, initialDate]);
+  }, [initialVehicleId, initialDate, vehicleId, activeVehicles]);
 
-  const selectedVehicle = vehicles.find((v) => v.id === vehicleId);
+  const selectedVehicle = activeVehicles.find((v) => v.id === vehicleId) || vehicles.find((v) => v.id === vehicleId);
   const days = calculateDays(startDate, endDate);
   const dailyRate = selectedVehicle?.daily_rate_rwf || 0;
   const baseRental = days * dailyRate;
@@ -118,9 +139,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     setIsSubmitting(true);
     try {
       const result = await onSubmitBooking({
-        client_name: clientName,
-        client_email: clientEmail || `${clientName.toLowerCase().replace(/\s+/g, '.')}@client.com`,
-        client_phone: clientPhone,
+        client_name: clientName.trim(),
+        client_email: clientEmail.trim() || `${clientName.trim().toLowerCase().replace(/\s+/g, '.')}@client.com`,
+        client_phone: clientPhone.trim(),
         vehicle_id: vehicleId,
         driver_id: driverId || 'unassigned',
         start_date: startDate,
@@ -129,9 +150,9 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
         flight_number: flightNumber || undefined,
         flight_status: flightNumber ? 'Scheduled' : undefined,
         destination,
-        status: 'Confirmed',
-        source: 'Walk-in',
-        payment_status: 'Deposit Paid (MoMo)',
+        status: initialStatus,
+        source: bookingSource,
+        payment_status: paymentStatus,
         payment_method: paymentMethod,
         notes,
       });
@@ -283,7 +304,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
-                Choose car ({vehicles.length})
+                Choose car ({activeVehicles.length})
               </label>
               {selectedVehicle?.status === 'Maintenance' && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -297,22 +318,26 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               onChange={(e) => setVehicleId(e.target.value)}
               className={inputCls}
             >
-              {vehicles.map((v) => {
-                const isGrounded =
-                  v.status === 'Maintenance' ||
-                  maintenance.some(
-                    (m) =>
-                      m.vehicle_id === v.id &&
-                      m.status !== 'Completed' &&
-                      datesOverlap(startDate, endDate, m.start_date, m.expected_completion_date || m.start_date)
+              {activeVehicles.length === 0 ? (
+                <option value="">No active vehicles available</option>
+              ) : (
+                activeVehicles.map((v) => {
+                  const isGrounded =
+                    v.status === 'Maintenance' ||
+                    maintenance.some(
+                      (m) =>
+                        m.vehicle_id === v.id &&
+                        m.status !== 'Completed' &&
+                        datesOverlap(startDate, endDate, m.start_date, m.expected_completion_date || m.start_date)
+                    );
+                  return (
+                    <option key={v.id} value={v.id}>
+                      {v.model_name}, {v.plate_number} — {formatRwf(v.daily_rate_rwf)}/day
+                      {isGrounded ? ' [In repair]' : ''}
+                    </option>
                   );
-                return (
-                  <option key={v.id} value={v.id}>
-                    {v.model_name}, {v.plate_number} — {formatRwf(v.daily_rate_rwf)}/day
-                    {isGrounded ? ' [In repair]' : ''}
-                  </option>
-                );
-              })}
+                })
+              )}
             </select>
           </div>
 
@@ -325,6 +350,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               onChange={(e) => setDriverId(e.target.value)}
               className={inputCls}
             >
+              <option value="">Assign later via Dispatch Center</option>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name} ({d.phone}) · {d.language} · {d.status}
@@ -333,7 +359,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Customer name</label>
               <input
@@ -354,6 +380,16 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
                 className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Customer email</label>
+              <input
+                type="email"
+                placeholder="client@example.com"
+                value={clientEmail}
+                onChange={(e) => setClientEmail(e.target.value)}
+                className={inputCls}
               />
             </div>
           </div>
@@ -405,6 +441,58 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Booking source</label>
+              <select
+                value={bookingSource}
+                onChange={(e) =>
+                  setBookingSource(
+                    e.target.value as 'Walk-in' | 'Phone Call' | 'WhatsApp' | 'Corporate RFP' | 'Storefront'
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="Walk-in">Walk-in</option>
+                <option value="Phone Call">Phone Call</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Corporate RFP">Corporate RFP</option>
+                <option value="Storefront">Storefront</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Initial status</label>
+              <select
+                value={initialStatus}
+                onChange={(e) =>
+                  setInitialStatus(e.target.value as 'Confirmed' | 'Pending Dispatch')
+                }
+                className={inputCls}
+              >
+                <option value="Confirmed">Confirmed</option>
+                <option value="Pending Dispatch">Pending Dispatch</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Payment status</label>
+              <select
+                value={paymentStatus}
+                onChange={(e) =>
+                  setPaymentStatus(
+                    e.target.value as 'Deposit Paid (MoMo)' | 'Fully Paid' | 'Pending Payment'
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="Deposit Paid (MoMo)">Deposit paid</option>
+                <option value="Fully Paid">Fully paid</option>
+                <option value="Pending Payment">Pending payment</option>
+              </select>
             </div>
           </div>
 

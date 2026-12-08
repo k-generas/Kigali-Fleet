@@ -15,6 +15,14 @@ import {
   buildRraEbmSaveSalesPayload,
   parseUssdStepMenu,
 } from './src/utils/integrationSpecs.ts';
+import {
+  SlidingWindowRateLimiter,
+  decodeFirestoreRestDocument,
+  isAllowedCorsOrigin,
+  isValidPositiveAmount,
+  stripCrlf,
+  timingSafeSecretEqual,
+} from './src/utils/serverSecurity.ts';
 
 interface FirebaseAppletConfig {
   projectId?: string;
@@ -22,8 +30,20 @@ interface FirebaseAppletConfig {
   apiKey?: string;
 }
 
+interface CallerProfile {
+  uid: string;
+  email: string;
+  companyId: string | null;
+  role: string;
+  status: string;
+  isSuperAdmin: boolean;
+  cachedAt: number;
+}
+
 interface AuthedRequest extends Request {
   authUser?: DecodedIdToken;
+  rawIdToken?: string;
+  callerProfile?: CallerProfile;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -90,6 +110,106 @@ function buildAllEnvStatus() {
   });
 }
 
+const apiRateLimiter = new SlidingWindowRateLimiter();
+const callerProfileCache = new Map<string, CallerProfile>();
+const CALLER_CACHE_TTL_MS = 15_000;
+
+function getClientIp(req: Request): string {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(
+  req: Request,
+  res: Response,
+  bucket: string,
+  maxRequests: number,
+  windowMs: number,
+  actorKey?: string
+): boolean {
+  const key = actorKey ? `${bucket}:${actorKey}` : `${bucket}:ip:${getClientIp(req)}`;
+  const verdict = apiRateLimiter.check(key, maxRequests, windowMs);
+  if (!verdict.allowed) {
+    res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+    res.status(429).json({
+      ok: false,
+      error: `Rate limit exceeded. Retry in ${verdict.retryAfterSeconds}s.`,
+    });
+    return false;
+  }
+  return true;
+}
+
+async function fetchFirestoreDocAsCaller(
+  collectionPath: string,
+  docId: string,
+  rawIdToken: string
+): Promise<Record<string, any> | null> {
+  if (!firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId || !rawIdToken) {
+    return null;
+  }
+  const safePath = `${encodeURIComponent(collectionPath)}/${encodeURIComponent(docId)}`;
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/databases/${encodeURIComponent(firebaseConfig.firestoreDatabaseId)}/documents/${safePath}`;
+  const res = await fetchJsonSafe(
+    url,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${rawIdToken}` },
+    },
+    4000
+  );
+  if (!res.ok || !res.json?.fields) return null;
+  return decodeFirestoreRestDocument(res.json.fields);
+}
+
+async function resolveCallerProfile(req: AuthedRequest): Promise<CallerProfile | null> {
+  if (req.callerProfile) return req.callerProfile;
+  const uid = req.authUser?.uid;
+  if (!uid) return null;
+
+  const email = String(req.authUser?.email || '').toLowerCase().trim();
+  const isVerifiedMaster = Boolean(req.authUser?.email_verified && MASTER_OWNER_EMAILS.has(email));
+  const hasAdminClaim = req.authUser?.role === 'superadmin';
+  if (isVerifiedMaster || hasAdminClaim) {
+    const profile: CallerProfile = {
+      uid,
+      email,
+      companyId: null,
+      role: 'superadmin',
+      status: 'Active',
+      isSuperAdmin: true,
+      cachedAt: Date.now(),
+    };
+    req.callerProfile = profile;
+    return profile;
+  }
+
+  const cached = callerProfileCache.get(uid);
+  if (cached && Date.now() - cached.cachedAt < CALLER_CACHE_TTL_MS) {
+    req.callerProfile = cached;
+    return cached;
+  }
+
+  const userDoc = req.rawIdToken ? await fetchFirestoreDocAsCaller('users', uid, req.rawIdToken) : null;
+  if (!userDoc) return null;
+
+  const profile: CallerProfile = {
+    uid,
+    email,
+    companyId: typeof userDoc.company_id === 'string' && userDoc.company_id.trim() ? userDoc.company_id.trim() : null,
+    role: String(userDoc.role || ''),
+    status: String(userDoc.status || 'Active'),
+    isSuperAdmin: userDoc.role === 'superadmin',
+    cachedAt: Date.now(),
+  };
+  callerProfileCache.set(uid, profile);
+  if (callerProfileCache.size > 2000) callerProfileCache.clear();
+  req.callerProfile = profile;
+  return profile;
+}
+
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -105,6 +225,7 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
     // Needs zero IAM roles on any Firebase/AI Studio project
     const decoded = await getAuth(firebaseAdminApp).verifyIdToken(token);
     req.authUser = decoded;
+    req.rawIdToken = token;
     next();
   } catch (err: any) {
     res.status(401).json({
@@ -123,6 +244,64 @@ function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextFunction
     return;
   }
   next();
+}
+
+function requireActiveSignedInUser() {
+  return async (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const profile = await resolveCallerProfile(req);
+    if (profile && (profile.status === 'Suspended' || profile.status === 'Deactivated')) {
+      res.status(403).json({ ok: false, error: 'Account is suspended or deactivated.' });
+      return;
+    }
+    const requestedCompanyId =
+      typeof req.body?.companyId === 'string' && req.body.companyId.trim()
+        ? req.body.companyId.trim()
+        : null;
+    if (
+      profile &&
+      !profile.isSuperAdmin &&
+      requestedCompanyId &&
+      profile.companyId &&
+      profile.companyId !== requestedCompanyId
+    ) {
+      res.status(403).json({ ok: false, error: 'Cross-tenant access denied.' });
+      return;
+    }
+    next();
+  };
+}
+
+function requireStaffRole(allowedRoles: string[]) {
+  return async (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const profile = await resolveCallerProfile(req);
+    if (!profile) {
+      res.status(403).json({
+        ok: false,
+        error: 'Verified company staff profile required to access this endpoint.',
+      });
+      return;
+    }
+    if (profile.status === 'Suspended' || profile.status === 'Deactivated') {
+      res.status(403).json({ ok: false, error: 'Account is suspended or deactivated.' });
+      return;
+    }
+    if (!profile.isSuperAdmin && !allowedRoles.includes(profile.role)) {
+      res.status(403).json({
+        ok: false,
+        error: `Role "${profile.role || 'unknown'}" is not authorized for this action.`,
+      });
+      return;
+    }
+    const requestedCompanyId =
+      typeof req.body?.companyId === 'string' && req.body.companyId.trim()
+        ? req.body.companyId.trim()
+        : null;
+    if (!profile.isSuperAdmin && requestedCompanyId && profile.companyId !== requestedCompanyId) {
+      res.status(403).json({ ok: false, error: 'Cross-tenant access denied.' });
+      return;
+    }
+    next();
+  };
 }
 
 async function fetchJsonSafe(url: string, init: RequestInit = {}, timeoutMs = 8000) {
@@ -176,8 +355,42 @@ async function fetchMtnMomoToken(environment: 'sandbox' | 'production') {
 
 async function createApp() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));
+
+  // Scoped CORS & Baseline API Rate Limiting (skip origin block on server-to-server webhooks)
+  app.use('/api', (req, res, next) => {
+    const isWebhook = req.path.startsWith('/webhooks/');
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (!isWebhook && origin) {
+      const requestHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      const allowed = isAllowedCorsOrigin({
+        origin,
+        requestHost,
+        appUrl: process.env.APP_URL,
+        allowedOriginsEnv: process.env.ALLOWED_CORS_ORIGINS,
+        isProduction: process.env.NODE_ENV === 'production',
+      });
+      if (!allowed) {
+        res.status(403).json({ ok: false, error: 'Origin not allowed by CORS policy.' });
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+
+    if (!checkRateLimit(req, res, isWebhook ? 'webhook' : 'api-global', isWebhook ? 300 : 180, 60_000)) {
+      return;
+    }
+    next();
+  });
 
   // Public Health Endpoint
   app.get('/api/health', (_req, res) => {
@@ -390,6 +603,42 @@ async function createApp() {
         return;
       }
 
+      if (integrationId === 'int-email-engine') {
+        const apiKey = String(process.env.EMAIL_PROVIDER_API_KEY || '').trim();
+        const providerUrl = String(process.env.EMAIL_PROVIDER_URL || 'https://api.resend.com/emails').trim();
+        const fromAddr = String(process.env.EMAIL_FROM_ADDRESS || 'notifications@modokalinka.rw').trim();
+        if (!apiKey) {
+          res.json({
+            ok: false,
+            status: 'Disconnected',
+            latencyMs: 0,
+            missingEnvVars: ['EMAIL_PROVIDER_API_KEY'],
+            endpointTested: providerUrl,
+            message: 'Set EMAIL_PROVIDER_API_KEY to activate live Resend/SMTP delivery.',
+          });
+          return;
+        }
+        const checkUrl = providerUrl.includes('resend.com')
+          ? 'https://api.resend.com/domains'
+          : providerUrl;
+        const result = await fetchJsonSafe(checkUrl, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${apiKey}` },
+        });
+        res.json({
+          ok: result.ok,
+          status: result.ok ? 'Connected' : 'Degraded',
+          latencyMs: result.latencyMs,
+          httpStatus: result.status,
+          endpointTested: checkUrl,
+          missingEnvVars: [],
+          message: result.ok
+            ? `Email gateway verified (From: ${fromAddr}, ${result.latencyMs}ms).`
+            : `Email gateway returned HTTP ${result.status}: ${result.rawText.slice(0, 120)}`,
+        });
+        return;
+      }
+
       res.json({
         ok: false,
         status: 'Disconnected',
@@ -410,12 +659,24 @@ async function createApp() {
   });
 
   // Africa's Talking Real SMS Dispatch Proxy
-  app.post('/api/sms/send', requireAuth, async (req: AuthedRequest, res) => {
-    const { to, message, environment, senderId } = req.body || {};
-    if (!to || !message) {
-      res.status(400).json({ ok: false, error: 'Missing "to" or "message" payload.' });
-      return;
-    }
+  app.post(
+    '/api/sms/send',
+    requireAuth,
+    requireStaffRole([
+      'owner',
+      'general_manager',
+      'operations_manager',
+      'manager',
+      'branch_manager',
+      'dispatcher',
+    ]),
+    async (req: AuthedRequest, res) => {
+      if (!checkRateLimit(req, res, 'sms', 60, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
+      const { to, message, environment, senderId } = req.body || {};
+      if (!to || !message) {
+        res.status(400).json({ ok: false, error: 'Missing "to" or "message" payload.' });
+        return;
+      }
 
     const { vars } = getEnvVarStatus(['AFRICASTALKING_API_KEY', 'AFRICASTALKING_USERNAME']);
     const missing = vars.filter((v) => !v.isSet).map((v) => v.name);
@@ -470,10 +731,16 @@ async function createApp() {
   });
 
   // MTN MoMo Collection API - RequestToPay
-  app.post('/api/payments/momo/request-to-pay', requireAuth, async (req: AuthedRequest, res) => {
+  app.post(
+    '/api/payments/momo/request-to-pay',
+    requireAuth,
+    requireActiveSignedInUser(),
+    async (req: AuthedRequest, res) => {
+    if (!checkRateLimit(req, res, 'payments', 30, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
     const { amountRwf, phone, bookingId, currency, targetEnvironment, environment, payerMessage } = req.body || {};
-    if (!amountRwf || !phone || !bookingId) {
-      res.status(400).json({ ok: false, error: 'Missing amountRwf, phone, or bookingId.' });
+    const validAmount = isValidPositiveAmount(amountRwf);
+    if (!validAmount || !phone || !bookingId) {
+      res.status(400).json({ ok: false, error: 'Valid positive amountRwf, phone, and bookingId are required.' });
       return;
     }
 
@@ -554,7 +821,11 @@ async function createApp() {
   });
 
   // MTN MoMo RequestToPay Status Polling
-  app.get('/api/payments/momo/status/:referenceId', requireAuth, async (req, res) => {
+  app.get(
+    '/api/payments/momo/status/:referenceId',
+    requireAuth,
+    requireActiveSignedInUser(),
+    async (req, res) => {
     const referenceId = String(req.params.referenceId || '').trim();
     if (!referenceId) {
       res.status(400).json({ ok: false, error: 'Missing referenceId.' });
@@ -612,7 +883,12 @@ async function createApp() {
   });
 
   // Flutterwave v3 Rwanda Mobile Money Charge
-  app.post('/api/payments/flutterwave/rwanda-momo', requireAuth, async (req, res) => {
+  app.post(
+    '/api/payments/flutterwave/rwanda-momo',
+    requireAuth,
+    requireActiveSignedInUser(),
+    async (req: AuthedRequest, res) => {
+    if (!checkRateLimit(req, res, 'payments', 30, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
     const secretKey = String(process.env.FLW_SECRET_KEY || '').trim();
     if (!secretKey) {
       res.status(503).json({
@@ -625,10 +901,15 @@ async function createApp() {
     }
 
     const { txRef, amountRwf, email, phone, fullname, network, currency } = req.body || {};
-    const resolvedTxRef = txRef || `KGF-FLW-${Date.now()}`;
+    const validAmount = isValidPositiveAmount(amountRwf);
+    if (!validAmount || !phone) {
+      res.status(400).json({ ok: false, error: 'Valid positive amountRwf and phone are required.' });
+      return;
+    }
+    const resolvedTxRef = txRef || `KGF-FLW-${crypto.randomUUID().slice(0, 8)}`;
     const payload = buildFlutterwaveRwandaMomoPayload({
       txRef: resolvedTxRef,
-      amountRwf: Number(amountRwf || 0),
+      amountRwf: validAmount,
       currency: currency || 'RWF',
       email: email || 'guest@modokalinka.rw',
       phoneNumber: phone || '',
@@ -659,8 +940,111 @@ async function createApp() {
     }
   });
 
+  // Flutterwave v3 Transaction Verification by tx_ref
+  app.get(
+    '/api/payments/flutterwave/status/:txRef',
+    requireAuth,
+    requireActiveSignedInUser(),
+    async (req: AuthedRequest, res) => {
+      if (!checkRateLimit(req, res, 'payments-status', 60, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
+      const txRef = stripCrlf(String(req.params.txRef || ''));
+      if (!txRef || !/^[A-Za-z0-9_-]{3,80}$/.test(txRef)) {
+        res.status(400).json({ ok: false, error: 'Valid txRef parameter is required.' });
+        return;
+      }
+      const secretKey = String(process.env.FLW_SECRET_KEY || '').trim();
+      if (!secretKey) {
+        res.status(503).json({
+          ok: false,
+          fallbackAllowed: true,
+          missingEnvVars: ['FLW_SECRET_KEY'],
+          error: 'Flutterwave FLW_SECRET_KEY not configured on server.',
+        });
+        return;
+      }
+      try {
+        const verifyUrl = `https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`;
+        const result = await fetchJsonSafe(verifyUrl, {
+          headers: { Authorization: `Bearer ${secretKey}` },
+        });
+        const status = String(result.json?.data?.status || 'pending').toLowerCase();
+        res.status(result.ok ? 200 : 502).json({
+          ok: result.ok,
+          txRef,
+          status: status === 'successful' ? 'SUCCESSFUL' : status.toUpperCase(),
+          amount: result.json?.data?.amount || null,
+          currency: result.json?.data?.currency || null,
+          flwRef: result.json?.data?.flw_ref || null,
+          message: result.json?.message || null,
+        });
+      } catch (err: any) {
+        res.status(502).json({ ok: false, error: err?.message || 'Flutterwave verification failed.' });
+      }
+    }
+  );
+
+  // Storefront Safe Booking Status Lookup (Scoped + Rate-Limited)
+  app.get('/api/storefront/track-booking', async (req, res) => {
+    if (!checkRateLimit(req, res, 'storefront-track', 30, 60_000)) return;
+    const rawRef = stripCrlf(String(req.query.ref || '')).trim();
+    const rawPhone = stripCrlf(String(req.query.phone || '')).replace(/\s+/g, '');
+    const companyId = stripCrlf(String(req.query.companyId || '')).trim();
+
+    if (!rawRef || !/^[A-Za-z0-9_-]{3,80}$/.test(rawRef)) {
+      res.status(400).json({ ok: false, error: 'Valid booking reference is required.' });
+      return;
+    }
+
+    const authHeader = req.headers.authorization || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!bearer || !firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId) {
+      res.status(404).json({ ok: false, error: 'Booking not found.' });
+      return;
+    }
+
+    try {
+      const docData = await fetchFirestoreDocAsCaller('bookings', rawRef, bearer);
+      if (!docData) {
+        res.status(404).json({ ok: false, error: 'Booking not found.' });
+        return;
+      }
+      if (companyId && docData.company_id && docData.company_id !== companyId) {
+        res.status(404).json({ ok: false, error: 'Booking not found.' });
+        return;
+      }
+      const docPhone = String(docData.client_phone || '').replace(/\s+/g, '');
+      if (rawPhone && !docPhone.includes(rawPhone)) {
+        res.status(404).json({ ok: false, error: 'Booking not found.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        booking: {
+          id: rawRef,
+          booking_ref: docData.booking_ref || rawRef,
+          client_name: docData.client_name || 'Guest',
+          client_phone: docData.client_phone || '',
+          start_date: docData.start_date || '',
+          end_date: docData.end_date || '',
+          destination: docData.destination || '',
+          status: docData.status || 'Confirmed',
+          dispatch_status: docData.dispatch_status || 'Unassigned',
+          payment_status: docData.payment_status || 'Pending Payment',
+          payment_method: docData.payment_method || 'MTN Mobile Money',
+          total_rwf: Number(docData.total_rwf || 0),
+        },
+      });
+    } catch {
+      res.status(404).json({ ok: false, error: 'Booking not found.' });
+    }
+  });
+
   // AviationStack Flight Arrival Status (KGL)
-  app.get('/api/flights/status', requireAuth, async (req, res) => {
+  app.get(
+    '/api/flights/status',
+    requireAuth,
+    requireActiveSignedInUser(),
+    async (req, res) => {
     const accessKey = String(process.env.AVIATIONSTACK_API_KEY || '').trim();
     const flightIata = String(req.query.flightIata || '').replace(/\s+/g, '').toUpperCase();
     const arrIata = String(req.query.arrIata || 'KGL').toUpperCase();
@@ -733,34 +1117,51 @@ async function createApp() {
   });
 
   // RRA EBM v2.1 VSDC Save Sales Tax Receipt Proxy
-  app.post('/api/ebm/submit-sale', requireAuth, async (req, res) => {
-    const { vars } = getEnvVarStatus(['RRA_VSDC_URL', 'RRA_TIN', 'RRA_BHF_ID', 'RRA_CMC_KEY']);
-    const missing = vars.filter((v) => !v.isSet).map((v) => v.name);
-    if (missing.length > 0) {
-      res.status(503).json({
-        ok: false,
-        fallbackAllowed: true,
-        missingEnvVars: missing,
-        error: `RRA VSDC not configured on server (${missing.join(', ')}).`,
+  app.post(
+    '/api/ebm/submit-sale',
+    requireAuth,
+    requireStaffRole([
+      'owner',
+      'general_manager',
+      'finance_manager',
+      'manager',
+      'accountant',
+    ]),
+    async (req: AuthedRequest, res) => {
+      if (!checkRateLimit(req, res, 'ebm', 30, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
+      const { paymentId, bookingId, customerName, customerTin, totalRwf, vatRatePct } = req.body || {};
+      const validTotal = isValidPositiveAmount(totalRwf);
+      if (!validTotal || !bookingId) {
+        res.status(400).json({ ok: false, error: 'Valid positive totalRwf and bookingId are required.' });
+        return;
+      }
+
+      const { vars } = getEnvVarStatus(['RRA_VSDC_URL', 'RRA_TIN', 'RRA_BHF_ID', 'RRA_CMC_KEY']);
+      const missing = vars.filter((v) => !v.isSet).map((v) => v.name);
+      if (missing.length > 0) {
+        res.status(503).json({
+          ok: false,
+          fallbackAllowed: true,
+          missingEnvVars: missing,
+          error: `RRA VSDC not configured on server (${missing.join(', ')}).`,
+        });
+        return;
+      }
+
+      const vsdcBase = String(process.env.RRA_VSDC_URL || '').replace(/\/+$/, '');
+      const invcNo = Number(String(paymentId || Date.now()).replace(/\D/g, '').slice(-6)) || 1001;
+
+      const payload = buildRraEbmSaveSalesPayload({
+        tin: String(process.env.RRA_TIN || ''),
+        bhfId: String(process.env.RRA_BHF_ID || '00'),
+        cmcKey: String(process.env.RRA_CMC_KEY || ''),
+        invcNo,
+        custTin: customerTin || undefined,
+        custNm: customerName || 'ModokaLinka Guest',
+        itemName: `Car Rental #${bookingId || 'TRIP'}`,
+        totalRwf: validTotal,
+        vatRatePct: Number(vatRatePct || 18),
       });
-      return;
-    }
-
-    const { paymentId, bookingId, customerName, customerTin, totalRwf, vatRatePct } = req.body || {};
-    const vsdcBase = String(process.env.RRA_VSDC_URL || '').replace(/\/+$/, '');
-    const invcNo = Number(String(paymentId || Date.now()).replace(/\D/g, '').slice(-6)) || 1001;
-
-    const payload = buildRraEbmSaveSalesPayload({
-      tin: String(process.env.RRA_TIN || ''),
-      bhfId: String(process.env.RRA_BHF_ID || '00'),
-      cmcKey: String(process.env.RRA_CMC_KEY || ''),
-      invcNo,
-      custTin: customerTin || undefined,
-      custNm: customerName || 'ModokaLinka Guest',
-      itemName: `Car Rental #${bookingId || 'TRIP'}`,
-      totalRwf: Number(totalRwf || 0),
-      vatRatePct: Number(vatRatePct || 18),
-    });
 
     try {
       const result = await fetchJsonSafe(`${vsdcBase}/trnsSales/saveSales`, {
@@ -784,8 +1185,207 @@ async function createApp() {
     }
   });
 
+  // Centralized ModokaLinka Email Engine Proxy (Resend-compatible HTTP relay)
+  async function handleEmailDispatch(req: AuthedRequest, res: Response, isTest = false) {
+    if (!checkRateLimit(req, res, 'email', 60, 60_000, `uid:${req.authUser?.uid || 'anon'}`)) return;
+
+    const {
+      to,
+      subject,
+      html,
+      text,
+      senderDisplay,
+      replyTo,
+      verifiedDomainSender,
+    } = req.body || {};
+
+    const recipient = stripCrlf(String(to || ''));
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      res.status(400).json({ ok: false, error: 'Valid recipient email address is required.' });
+      return;
+    }
+
+    const safeSubject = stripCrlf(String(subject || (isTest ? 'ModokaLinka Test Notification' : '')));
+    if (!safeSubject || (!html && !text)) {
+      res.status(400).json({ ok: false, error: 'Subject and email body (html or text) are required.' });
+      return;
+    }
+
+    // Anti-spoofing & quota enforcement against company_settings and verified server domains
+    const centralSender = String(process.env.EMAIL_FROM_ADDRESS || 'notifications@modokalinka.rw').trim();
+    const verifiedServerDomains = new Set(
+      String(process.env.VERIFIED_SENDER_DOMAINS || 'modokalinka.rw')
+        .split(',')
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    const profile = req.callerProfile;
+    let chosenSender = centralSender;
+
+    if (profile?.companyId && req.rawIdToken) {
+      const settingsDoc = await fetchFirestoreDocAsCaller('company_settings', profile.companyId, req.rawIdToken);
+      const emailCfg = settingsDoc?.company_email_config;
+      if (
+        !isTest &&
+        emailCfg &&
+        typeof emailCfg.monthly_email_limit === 'number' &&
+        emailCfg.monthly_email_limit > 0 &&
+        Number(emailCfg.monthly_emails_sent || 0) >= emailCfg.monthly_email_limit
+      ) {
+        res.status(429).json({
+          ok: false,
+          status: 'Queued',
+          error: 'Monthly company email quota reached. Upgrade plan or wait for monthly reset.',
+        });
+        return;
+      }
+
+      if (
+        typeof verifiedDomainSender === 'string' &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifiedDomainSender.trim())
+      ) {
+        const candidateSender = stripCrlf(verifiedDomainSender).toLowerCase();
+        const candidateDomain = candidateSender.split('@')[1] || '';
+        const companyDomainVerified =
+          emailCfg?.domain_verification_status === 'Verified' &&
+          typeof emailCfg?.verified_sender_address === 'string' &&
+          emailCfg.verified_sender_address.trim().toLowerCase() === candidateSender &&
+          verifiedServerDomains.has(candidateDomain);
+        if (companyDomainVerified || (profile.isSuperAdmin && verifiedServerDomains.has(candidateDomain))) {
+          chosenSender = candidateSender;
+        }
+      }
+    } else if (
+      profile?.isSuperAdmin &&
+      typeof verifiedDomainSender === 'string' &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifiedDomainSender.trim())
+    ) {
+      const candidateSender = stripCrlf(verifiedDomainSender).toLowerCase();
+      const candidateDomain = candidateSender.split('@')[1] || '';
+      if (verifiedServerDomains.has(candidateDomain)) {
+        chosenSender = candidateSender;
+      }
+    }
+
+    const cleanDisplay = stripCrlf(String(senderDisplay || 'ModokaLinka Dispatch'))
+      .replace(/[<>"]/g, '')
+      .slice(0, 80);
+    const fromHeader = `${cleanDisplay} <${chosenSender}>`;
+    const cleanReplyTo =
+      typeof replyTo === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(stripCrlf(replyTo))
+        ? stripCrlf(replyTo)
+        : undefined;
+
+    // Strip any accidental secret/PIN leaks before outbound relay
+    const scrub = (val: string) =>
+      val
+        .replace(/\b(pin|passcode|otp|password|secret|token|cvv|cvc)\s*[:=]\s*[^\s,;]+/gi, '$1: [REDACTED]')
+        .replace(/\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
+
+    const apiKey = String(process.env.EMAIL_PROVIDER_API_KEY || '').trim();
+    const providerUrl = String(process.env.EMAIL_PROVIDER_URL || 'https://api.resend.com/emails').trim();
+
+    if (!apiKey || apiKey.startsWith('MY_')) {
+      res.status(503).json({
+        ok: false,
+        fallbackAllowed: true,
+        missingEnvVars: ['EMAIL_PROVIDER_API_KEY'],
+        senderUsed: chosenSender,
+        error: 'EMAIL_PROVIDER_API_KEY not configured on server; queued in local delivery log.',
+      });
+      return;
+    }
+
+    try {
+      const result = await fetchJsonSafe(providerUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromHeader,
+          to: [recipient],
+          ...(cleanReplyTo ? { reply_to: cleanReplyTo } : {}),
+          subject: scrub(safeSubject).slice(0, 200),
+          ...(html ? { html: scrub(String(html)) } : {}),
+          ...(text ? { text: scrub(String(text)) } : {}),
+        }),
+      });
+
+      recordWebhookEvent(
+        'EmailEngine',
+        `${isTest ? 'TEST ' : ''}to=${recipient} status=${result.ok ? 'Sent' : `HTTP ${result.status}`}`
+      );
+
+      res.status(result.ok ? 200 : 502).json({
+        ok: result.ok,
+        provider: 'Resend API',
+        providerMessageId: result.json?.id || null,
+        senderUsed: chosenSender,
+        status: result.ok ? 'Sent' : 'Failed',
+        error: result.ok ? undefined : result.json?.message || result.rawText.slice(0, 160),
+      });
+    } catch (err: any) {
+      res.status(502).json({
+        ok: false,
+        status: 'Failed',
+        error: err?.message || 'Outbound email relay failed.',
+      });
+    }
+  }
+
+  const emailDispatchRoles = [
+    'owner',
+    'general_manager',
+    'operations_manager',
+    'finance_manager',
+    'manager',
+    'branch_manager',
+    'fleet_manager',
+    'dispatcher',
+    'accountant',
+    'receptionist',
+    'driver',
+  ];
+  const emailAdminRoles = [
+    'owner',
+    'general_manager',
+    'operations_manager',
+    'finance_manager',
+    'manager',
+    'branch_manager',
+    'dispatcher',
+    'accountant',
+    'receptionist',
+  ];
+
+  app.post('/api/email/send', requireAuth, requireStaffRole(emailDispatchRoles), (req, res) => {
+    void handleEmailDispatch(req as AuthedRequest, res, false);
+  });
+
+  app.post('/api/email/test', requireAuth, requireStaffRole(emailAdminRoles), (req, res) => {
+    void handleEmailDispatch(req as AuthedRequest, res, true);
+  });
+
+  const requireSignedWebhooksInProd =
+    process.env.NODE_ENV === 'production' && process.env.ALLOW_UNSIGNED_WEBHOOKS !== 'true';
+
   // Webhooks: Africa's Talking USSD (*134#) Callback
   app.post('/api/webhooks/ussd', (req, res) => {
+    const expectedSecret = String(process.env.AT_WEBHOOK_SECRET || '').trim();
+    const providedSecret = String(req.headers['x-at-webhook-secret'] || req.query.secret || '').trim();
+    if (expectedSecret) {
+      if (!timingSafeSecretEqual(providedSecret, expectedSecret)) {
+        res.status(401).json({ ok: false, error: 'Invalid USSD webhook signature.' });
+        return;
+      }
+    } else if (requireSignedWebhooksInProd) {
+      res.status(503).json({ ok: false, error: 'AT_WEBHOOK_SECRET must be configured in production.' });
+      return;
+    }
+
     const { text = '', phoneNumber = '', sessionId = '' } = req.body || {};
     const parsed = parseUssdStepMenu(String(text));
     recordWebhookEvent(
@@ -798,6 +1398,18 @@ async function createApp() {
 
   // Webhooks: MTN MoMo / Airtel Callback
   app.post('/api/webhooks/momo', (req, res) => {
+    const expectedSecret = String(process.env.MTN_MOMO_WEBHOOK_SECRET || '').trim();
+    const providedSecret = String(req.headers['x-momo-webhook-secret'] || req.query.secret || '').trim();
+    if (expectedSecret) {
+      if (!timingSafeSecretEqual(providedSecret, expectedSecret)) {
+        res.status(401).json({ ok: false, error: 'Invalid MoMo webhook signature.' });
+        return;
+      }
+    } else if (requireSignedWebhooksInProd) {
+      res.status(503).json({ ok: false, error: 'MTN_MOMO_WEBHOOK_SECRET must be configured in production.' });
+      return;
+    }
+
     const referenceId = String(req.body?.externalId || req.body?.referenceId || req.headers['x-reference-id'] || '');
     const status = String(req.body?.status || 'SUCCESSFUL');
     if (referenceId) {
@@ -816,9 +1428,14 @@ async function createApp() {
   // Webhooks: Flutterwave v3 Verif-Hash Verified Callback
   app.post('/api/webhooks/flutterwave', (req, res) => {
     const configuredHash = (process.env.FLW_SECRET_HASH || '').trim();
-    const signature = String(req.headers['verif-hash'] || '');
-    if (configuredHash && signature !== configuredHash) {
-      res.status(401).json({ ok: false, error: 'Invalid verif-hash webhook signature.' });
+    const signature = String(req.headers['verif-hash'] || '').trim();
+    if (configuredHash) {
+      if (!timingSafeSecretEqual(signature, configuredHash)) {
+        res.status(401).json({ ok: false, error: 'Invalid verif-hash webhook signature.' });
+        return;
+      }
+    } else if (requireSignedWebhooksInProd) {
+      res.status(503).json({ ok: false, error: 'FLW_SECRET_HASH must be configured in production.' });
       return;
     }
     const txRef = String(req.body?.data?.tx_ref || 'unknown');

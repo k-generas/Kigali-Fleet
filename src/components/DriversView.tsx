@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Driver, DriverLanguage, DriverStatus, Vehicle, Booking, User } from '../types';
 import { checkDriverCollision } from '../utils/collision';
 import { formatHumanDateRange, formatHumanDate } from '../utils/dates';
@@ -40,6 +40,7 @@ interface DriversViewProps {
   ) => void;
   onCompleteTrip?: (bookingId: string) => void;
   onDispatchSMS?: (bookingId: string, language?: 'RW' | 'EN') => void;
+  initialSearchHint?: { query: string; nonce: number } | null;
 }
 
 const formatDriverLanguages = (lang: string) => {
@@ -59,6 +60,7 @@ export const DriversView: React.FC<DriversViewProps> = ({
   onDeleteDriver,
   onAcknowledgeCheckin,
   onCompleteTrip,
+  initialSearchHint,
 }) => {
   const { formatMoney, tr } = useI18n();
 
@@ -77,6 +79,15 @@ export const DriversView: React.FC<DriversViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLanguageFilter, setSelectedLanguageFilter] = useState<string>('All');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('All');
+
+  useEffect(() => {
+    if (initialSearchHint?.nonce) {
+      setSelectedLanguageFilter('All');
+      setSelectedStatusFilter('All');
+      if (!isDriverUser) setActiveTab('roster');
+      setSearchQuery(initialSearchHint.query);
+    }
+  }, [initialSearchHint, isDriverUser]);
 
   // Modals & Drawers
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);

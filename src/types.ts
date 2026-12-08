@@ -1,20 +1,62 @@
 export type VehicleCategory = 'RAV4' | 'LandCruiser' | 'Coaster' | 'Safari Van' | 'Luxury Sedan';
 
-export type VehicleStatus = 'Available' | 'Booked' | 'Maintenance';
+export type VehicleStatus = 'Available' | 'Booked' | 'Maintenance' | 'Archived';
+
+export type VehicleOwnershipType = 'Company Owned' | 'Partner / Leased' | 'Chauffeur Supplied';
+
+export type DispatchServiceType =
+  | 'Airport Pickup'
+  | 'Chauffeur Transfer'
+  | 'Self-Drive Rental'
+  | 'Safari Expedition'
+  | 'Corporate Contract';
+
+export type DriverShiftStatus = 'On Shift' | 'Off Shift' | 'On Break';
+
+export type LocationTrackingPolicy =
+  | 'Disabled'
+  | 'Shift Only'
+  | 'Active Trip Only'
+  | 'Dispatcher Override Allowed';
+
+export interface Branch {
+  id: string;
+  company_id: string;
+  name: string;
+  city: string;
+  address: string;
+  lat: number;
+  lng: number;
+  service_zones: string[];
+  is_default?: boolean;
+  created_at?: string;
+}
 
 export interface Vehicle {
   id: string;
   company_id?: string;
+  branch_id?: string;
   category: VehicleCategory;
   model_name: string;
   plate_number: string;
   daily_rate_rwf: number;
   status: VehicleStatus;
+  is_archived?: boolean;
+  archived_at?: string;
+  ownership_type?: VehicleOwnershipType;
+  owner_entity_name?: string;
+  partner_commission_pct?: number;
   transmission: 'Automatic' | 'Manual';
   fuel_type: 'Diesel' | 'Petrol';
   seating_capacity: number;
   current_odometer_km: number;
   location: string;
+  lat?: number;
+  lng?: number;
+  location_updated_at?: string;
+  location_source?: 'Driver GPS' | 'Vehicle Tracker' | 'Branch Check-in';
+  speed_kmh?: number;
+  permitted_services?: DispatchServiceType[];
   image_url?: string;
   gallery_urls?: string[]; // Additional / ordered car photos (max 6)
   description?: string; // Customer-facing description written by car owner
@@ -72,6 +114,7 @@ export type DriverStatus = 'Available' | 'On Trip' | 'Off Duty' | 'On Leave' | '
 export interface Driver {
   id: string;
   company_id?: string;
+  branch_id?: string;
   name: string;
   phone: string;
   email?: string;
@@ -81,6 +124,14 @@ export interface Driver {
   emergency_phone?: string;
   language: DriverLanguage;
   status: DriverStatus;
+  shift_status?: DriverShiftStatus;
+  shift_started_at?: string;
+  location_sharing_enabled?: boolean;
+  lat?: number;
+  lng?: number;
+  location_updated_at?: string;
+  qualified_categories?: VehicleCategory[];
+  qualified_services?: DispatchServiceType[];
   license_number: string;
   trips_completed: number;
   rating: number;
@@ -90,12 +141,28 @@ export interface Driver {
 
 export type BookingStatus = 'Confirmed' | 'Pending Dispatch' | 'In Progress' | 'Completed' | 'Cancelled';
 
-export type DispatchStatus =
+export type CanonicalDispatchStatus =
+  | 'Unassigned'
+  | 'Assigned'
+  | 'Awaiting acceptance'
+  | 'Accepted'
+  | 'Rejected'
+  | 'En route'
+  | 'Arrived'
+  | 'Passenger onboard'
+  | 'In progress'
+  | 'Completed'
+  | 'Cancelled'
+  | 'Failed';
+
+export type LegacyDispatchStatus =
   | 'Not Sent'
   | 'Dispatched (SMS)'
   | 'Acknowledged by Driver'
   | 'Driver at Terminal'
   | 'Client Onboard';
+
+export type DispatchStatus = CanonicalDispatchStatus | LegacyDispatchStatus;
 
 export type PaymentStatus = 'Deposit Paid (MoMo)' | 'Fully Paid' | 'Pending Payment';
 
@@ -108,15 +175,23 @@ export type PaymentMethod =
 
 export type PaymentRecordStatus = 'Paid' | 'Partially Paid' | 'Pending' | 'Overdue' | 'Refunded';
 
+export type PaymentRecordType = 'Payment' | 'Invoice' | 'Deposit' | 'Refund';
+
 export interface PaymentRecord {
   id: string;
   company_id?: string;
   booking_id: string;
+  record_type?: PaymentRecordType;
+  invoice_number?: string;
   customer_name: string;
   customer_phone?: string;
   organization?: string;
   amount_rwf: number;
   expected_amount_rwf: number;
+  deposit_status?: 'Held' | 'Released' | 'Forfeited';
+  refund_amount_rwf?: number;
+  refund_reason?: string;
+  approved_by?: string;
   payment_method: PaymentMethod;
   momo_tx_id?: string;
   provider_ref?: string;
@@ -132,7 +207,9 @@ export interface PaymentRecord {
 
 export interface Booking {
   id: string;
+  booking_ref?: string;
   company_id?: string;
+  branch_id?: string;
   client_name: string;
   client_email: string;
   client_phone: string;
@@ -141,6 +218,14 @@ export interface Booking {
   start_date: string; // YYYY-MM-DD
   end_date: string;   // YYYY-MM-DD
   total_rwf: number;
+  deposit_rwf?: number;
+  service_type?: DispatchServiceType;
+  rental_mode?: 'Chauffeur Driven' | 'Self-Drive';
+  passenger_count?: number;
+  pickup_location?: string;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  pickup_time?: string; // HH:mm
   flight_number?: string;
   flight_status?: 'On Time' | 'Delayed' | 'Landed' | 'Scheduled';
   flight_delay_minutes?: number;
@@ -150,10 +235,84 @@ export interface Booking {
   dispatch_status: DispatchStatus;
   payment_status: PaymentStatus;
   payment_method: 'MTN Mobile Money' | 'Airtel Money' | 'Bank Transfer' | 'Credit Card';
+  refund_status?: 'None' | 'Requested' | 'Approved' | 'Refunded';
+  cancellation_reason?: string;
   notes?: string;
   source?: 'Storefront' | 'Phone Call' | 'WhatsApp' | 'Walk-in' | 'Corporate RFP';
   handover_pickup_id?: string;
   handover_return_id?: string;
+  created_at: string;
+}
+
+export interface DispatchAssignment {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  vehicle_id: string;
+  driver_id: string;
+  branch_id?: string;
+  service_type: DispatchServiceType;
+  status: CanonicalDispatchStatus;
+  assigned_by: string;
+  assigned_at: string;
+  responded_at?: string;
+  en_route_at?: string;
+  arrived_at?: string;
+  onboard_at?: string;
+  started_at?: string;
+  completed_at?: string;
+  rejection_reason?: string;
+  delay_minutes?: number;
+  delay_reason?: string;
+  incident_report?: string;
+  trip_notes?: string;
+  driver_can_view_customer_phone: boolean;
+  eligibility_summary?: string;
+  updated_at: string;
+}
+
+export interface DispatchEventRecord {
+  id: string;
+  company_id: string;
+  assignment_id?: string;
+  booking_id: string;
+  vehicle_id?: string;
+  driver_id?: string;
+  event_type:
+    | 'booking_queued'
+    | 'assigned'
+    | 'reassigned'
+    | 'driver_accepted'
+    | 'driver_rejected'
+    | 'en_route'
+    | 'arrived'
+    | 'passenger_onboard'
+    | 'in_progress'
+    | 'completed'
+    | 'cancelled'
+    | 'failed'
+    | 'delay_reported'
+    | 'incident_reported'
+    | 'trip_note_added';
+  from_status?: CanonicalDispatchStatus;
+  to_status: CanonicalDispatchStatus;
+  actor_name: string;
+  actor_role: UserRole | 'system';
+  reason?: string;
+  metadata?: string;
+  created_at: string;
+}
+
+export interface DriverInAppNotification {
+  id: string;
+  company_id: string;
+  driver_id: string;
+  booking_id?: string;
+  assignment_id?: string;
+  title: string;
+  message: string;
+  type: 'assignment' | 'status_change' | 'delay' | 'shift' | 'system';
+  is_read: boolean;
   created_at: string;
 }
 
@@ -290,6 +449,10 @@ export interface SubscriptionTier {
 
 export type UserRole =
   | 'owner'
+  | 'general_manager'
+  | 'operations_manager'
+  | 'finance_manager'
+  | 'branch_manager'
   | 'manager'
   | 'dispatcher'
   | 'accountant'
@@ -299,6 +462,20 @@ export type UserRole =
   | 'receptionist'
   | 'superadmin';
 
+export interface CompanyMembership {
+  id: string;
+  user_id?: string;
+  user_email: string;
+  company_id: string;
+  company_name: string;
+  role: Exclude<UserRole, 'superadmin'>;
+  branch_id?: string;
+  allowed_branch_ids?: string[];
+  status: 'Active' | 'Invited' | 'Deactivated' | 'Suspended';
+  created_at: string;
+  updated_at?: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -306,6 +483,8 @@ export interface User {
   phone: string;
   role: UserRole;
   company_id: string;
+  branch_id?: string;
+  allowed_branch_ids?: string[];
   avatar_url?: string;
   driver_id?: string;
   status?: 'Active' | 'Invited' | 'Deactivated' | 'Suspended';
@@ -324,6 +503,8 @@ export interface StaffInvite {
   email: string;
   phone?: string;
   role: Exclude<UserRole, 'superadmin'>;
+  branch_id?: string;
+  allowed_branch_ids?: string[];
   status: 'Pending' | 'Accepted' | 'Revoked';
   invited_by?: string;
   created_at: string;
@@ -343,6 +524,139 @@ export interface VehicleLock {
   updated_at?: string;
 }
 
+export type RecipientGroup = 'Customer' | 'Employee' | 'Platform User';
+
+export type NotificationChannel = 'Email' | 'In-App' | 'SMS' | 'WhatsApp';
+
+export type NotificationEventKey =
+  | 'booking.request_received'
+  | 'booking.confirmed'
+  | 'payment.confirmed'
+  | 'booking.changed'
+  | 'booking.cancelled'
+  | 'trip.reminder'
+  | 'dispatch.driver_en_route'
+  | 'dispatch.driver_arrived'
+  | 'trip.completed'
+  | 'invoice.receipt'
+  | 'support.response'
+  | 'dispatch.assigned'
+  | 'dispatch.accepted'
+  | 'dispatch.rejected'
+  | 'dispatch.changed'
+  | 'fleet.maintenance_reminder'
+  | 'approval.requested'
+  | 'report.operational'
+  | 'platform.company_registered'
+  | 'platform.subscription_invoice'
+  | 'platform.subscription_expiring'
+  | 'platform.payment_notice'
+  | 'platform.security_alert'
+  | 'platform.announcement';
+
+export interface CompanyEmailIdentityConfig {
+  sender_display_name: string;
+  reply_to_email: string;
+  custom_domain?: string;
+  domain_verification_status: 'Unverified' | 'Pending DNS' | 'Verified';
+  verified_sender_address: string;
+  brand_logo_url?: string;
+  brand_color: string;
+  email_footer_text?: string;
+  monthly_email_limit: number;
+  monthly_emails_sent: number;
+}
+
+export interface RecipientEmailPreference {
+  email: string;
+  opted_out_categories: RecipientGroup[];
+  unsubscribed_events?: NotificationEventKey[];
+  updated_at: string;
+}
+
+export interface CompanyEmailTemplate {
+  id: string;
+  company_id: string;
+  event_key: NotificationEventKey;
+  recipient_group: RecipientGroup;
+  name: string;
+  subject: string;
+  body_html: string;
+  body_text: string;
+  variables: string[];
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface CompanyNotificationRule {
+  id: string;
+  company_id: string;
+  event_key: NotificationEventKey;
+  recipient_group: RecipientGroup;
+  label: string;
+  description: string;
+  enabled: boolean;
+  channels: NotificationChannel[];
+  template_id?: string;
+  updated_at: string;
+}
+
+export type EmailDeliveryStatus = 'Queued' | 'Sent' | 'Delivered' | 'Bounced' | 'Failed' | 'Opened';
+
+export interface EmailDeliveryRecord {
+  id: string;
+  company_id: string;
+  event_key: NotificationEventKey;
+  recipient_group: RecipientGroup;
+  recipient_name: string;
+  recipient_email: string;
+  sender_display: string;
+  sender_address: string;
+  reply_to_email: string;
+  subject: string;
+  body_preview: string;
+  status: EmailDeliveryStatus;
+  provider: 'ModokaLinka Gateway' | 'Resend API' | 'Custom Verified Domain';
+  provider_message_id?: string;
+  booking_id?: string;
+  assignment_id?: string;
+  retry_count: number;
+  max_retries: number;
+  next_retry_at?: string;
+  error_message?: string;
+  opened_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type OwnerPrivacyModeLevel = 'strict' | 'balanced' | 'transparent';
+
+export interface StorefrontReview {
+  id: string;
+  author_name: string;
+  trip_label: string;
+  rating: number;
+  comment: string;
+  verified_booking_id?: string;
+  created_at: string;
+}
+
+export interface QuoteRequest {
+  id: string;
+  company_id: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  vehicle_id?: string;
+  vehicle_label?: string;
+  start_date: string;
+  end_date: string;
+  passengers?: number;
+  message: string;
+  status: 'New' | 'Quoted' | 'Converted' | 'Closed';
+  created_at: string;
+}
+
 export interface CompanySettings {
   company_id?: string;
   turnaround_buffer_hours: number;
@@ -354,12 +668,22 @@ export interface CompanySettings {
   auto_flight_delay_alerts: boolean;
   customer_booking_sms: boolean;
   cancellation_refund_policy: 'Full Refund 24h' | '50% Retained' | 'Non-refundable within 48h';
+  operating_model?: 'rental' | 'transport' | 'hybrid';
+  auto_dispatch_services?: DispatchServiceType[];
+  default_driver_assignment_channels?: NotificationChannel[];
+  location_tracking_policy?: LocationTrackingPolicy;
+  driver_can_view_customer_phone?: boolean;
+  company_email_config?: CompanyEmailIdentityConfig;
+  email_opt_outs?: RecipientEmailPreference[];
   storefront_tagline?: string;
   storefront_instant_booking?: boolean;
   storefront_deposit_percent?: number;
   storefront_whatsapp?: string;
   storefront_published_vehicles?: string[];
+  storefront_reviews?: StorefrontReview[];
   owner_privacy_mode?: boolean;
+  privacy_mode?: OwnerPrivacyModeLevel;
+  private_owner_notes?: string;
   updated_at?: string;
 }
 

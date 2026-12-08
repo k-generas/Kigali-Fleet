@@ -297,16 +297,47 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-sm">
               <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Driver SMS</div>
-                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">100% used</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Driver Dispatch</div>
+                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                  {bookings.length
+                    ? Math.round(
+                        (bookings.filter((b) => b.driver_id && b.driver_id !== 'unassigned').length /
+                          bookings.length) *
+                          100
+                      )
+                    : 0}
+                  % assigned
+                </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
-                <div className="text-xs text-slate-500 dark:text-slate-400">MoMo Pay</div>
-                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">78% used</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">MoMo Share</div>
+                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                  {bookings.length
+                    ? Math.round(
+                        (bookings.filter(
+                          (b) =>
+                            b.payment_method === 'MTN Mobile Money' ||
+                            b.payment_method === 'Airtel Money'
+                        ).length /
+                          bookings.length) *
+                          100
+                      )
+                    : 0}
+                  % MoMo
+                </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
                 <div className="text-xs text-slate-500 dark:text-slate-400">Tax receipts</div>
-                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">67% used</div>
+                <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                  {saasPayments.length
+                    ? Math.round(
+                        (saasPayments.filter((p) => Boolean(p.ebm_invoice_ref)).length /
+                          saasPayments.length) *
+                          100
+                      )
+                    : 0}
+                  % issued
+                </div>
               </div>
             </div>
           </div>

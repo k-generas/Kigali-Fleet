@@ -22,6 +22,10 @@ import {
   Moon,
   Play,
   Pause,
+  Compass,
+  Wrench,
+  Tag,
+  LogIn,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking } from '../types';
@@ -1291,8 +1295,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 md:gap-6">
+            <div className="w-[82vw] max-w-[330px] shrink-0 snap-center md:w-auto md:max-w-none p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                 <DollarSign className="w-6 h-6" />
               </div>
@@ -1302,7 +1306,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               </p>
             </div>
 
-            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+            <div className="w-[82vw] max-w-[330px] shrink-0 snap-center md:w-auto md:max-w-none p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400">
                 <Plane className="w-6 h-6" />
               </div>
@@ -1312,7 +1316,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               </p>
             </div>
 
-            <div className="p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
+            <div className="w-[82vw] max-w-[330px] shrink-0 snap-center md:w-auto md:max-w-none p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card space-y-3.5">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400">
                 <MapPin className="w-6 h-6" />
               </div>
@@ -1383,9 +1387,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 md:gap-6 max-w-6xl mx-auto items-stretch">
             {/* Plan 1 */}
-            <div className="p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Small Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
@@ -1411,7 +1415,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
 
             {/* Plan 2 — Rich Deep Forest-Teal Featured Card */}
-            <div className="p-7 sm:p-8 rounded-2xl bg-gradient-to-b from-[#0C2029] to-[#073B32] text-white border border-emerald-500/40 shadow-lg flex flex-col justify-between">
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none p-7 sm:p-8 rounded-2xl bg-gradient-to-b from-[#0C2029] to-[#073B32] text-white border border-emerald-500/40 shadow-lg flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-extrabold uppercase tracking-wider text-emerald-300">{tr('Growing Fleet')}</span>
@@ -1444,7 +1448,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
 
             {/* Plan 3 */}
-            <div className="p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700/75 kf-card flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">{tr('Large Fleet')}</div>
                 <div className="flex items-baseline gap-1.5">
@@ -1552,7 +1556,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      <footer className="bg-[#F0F2F5] dark:bg-[#111927] py-9 text-sm text-slate-500 dark:text-slate-400">
+      <footer className="bg-[#F0F2F5] dark:bg-[#111927] pt-9 pb-24 lg:pb-9 text-sm text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <ModokaLinkaLogo variant="full" size="sm" />
@@ -1582,6 +1586,50 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* Fixed Mobile Bottom App Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-700/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 h-16 max-w-lg mx-auto">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 text-[#059669] dark:text-emerald-400 font-semibold cursor-pointer"
+          >
+            <Compass className="w-5 h-5 shrink-0" />
+            <span className="text-[11px] leading-tight">{tr('Top')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => scrollToSection('how-it-works')}
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <Wrench className="w-5 h-5 shrink-0" />
+            <span className="text-[11px] leading-tight">{tr('Tools')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => scrollToSection('prices')}
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <Tag className="w-5 h-5 shrink-0" />
+            <span className="text-[11px] leading-tight">{tr('Prices')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('login')}
+            className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 text-slate-700 dark:text-slate-200 hover:text-[#059669] dark:hover:text-emerald-400 font-semibold cursor-pointer"
+          >
+            <LogIn className="w-5 h-5 shrink-0 text-[#059669] dark:text-emerald-400" />
+            <span className="text-[11px] leading-tight">{tr('Sign in')}</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };

@@ -9,6 +9,7 @@ import {
   updateDoc,
   deleteDoc,
   runTransaction,
+  writeBatch,
   disableNetwork,
   enableNetwork,
   setLogLevel,
@@ -270,6 +271,46 @@ export async function smartDeleteDoc(docRef: DocumentReference<DocumentData, Doc
     return deleteDoc(docRef);
   }
   return liteDeleteDoc(liteDoc(liteDb, docRef.path));
+}
+
+export interface SmartBatchOperation {
+  type: 'set' | 'update' | 'delete';
+  collectionName: string;
+  docId: string;
+  data?: Record<string, any>;
+}
+
+export async function smartWriteBatch(operations: SmartBatchOperation[]): Promise<void> {
+  if (operations.length === 0 || transportMode === 'offline') return;
+
+  if (transportMode === 'streaming') {
+    const batch = writeBatch(db);
+    for (const op of operations) {
+      const ref = doc(db, op.collectionName, op.docId);
+      if (op.type === 'set') {
+        batch.set(ref, op.data || {});
+      } else if (op.type === 'update') {
+        batch.update(ref, op.data || {});
+      } else if (op.type === 'delete') {
+        batch.delete(ref);
+      }
+    }
+    await batch.commit();
+    return;
+  }
+
+  const batch = liteWriteBatch(liteDb);
+  for (const op of operations) {
+    const ref = liteDoc(liteDb, op.collectionName, op.docId);
+    if (op.type === 'set') {
+      batch.set(ref, op.data || {});
+    } else if (op.type === 'update') {
+      batch.update(ref, op.data || {});
+    } else if (op.type === 'delete') {
+      batch.delete(ref);
+    }
+  }
+  await batch.commit();
 }
 
 export async function commitAtomicBooking(params: {

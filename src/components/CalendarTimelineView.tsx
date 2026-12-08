@@ -1,7 +1,18 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Vehicle, Driver, Booking, VehicleCategory, BookingStatus, MaintenanceRecord } from '../types';
 import { datesOverlap, checkDriverCollision, calculateDays } from '../utils/collision';
-import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
+import { formatHumanDate, formatHumanDateRange, getTodayIso } from '../utils/dates';
+import {
+  CALENDAR_BOOKING_STATUSES,
+  CALENDAR_VEHICLE_CATEGORIES,
+  CategoryVisibilityMap,
+  StatusVisibilityMap,
+  createAllStatusVisibility,
+  createDefaultCategoryVisibility,
+  createDefaultStatusVisibility,
+  filterCalendarVehicles,
+  filterVehicleMonthBookings,
+} from '../utils/calendarFilter';
 import { useI18n, AppCurrency, USD_RATE } from '../utils/i18n';
 import {
   ChevronLeft,
@@ -270,8 +281,12 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
 }) => {
   const { currency, language, formatMoney, tr } = useI18n();
 
-  const [currentMonthDate, setCurrentMonthDate] = useState<Date>(new Date('2026-11-01T00:00:00'));
-  const [selectedAnchorDate, setSelectedAnchorDate] = useState<string>('2026-11-01');
+  const todayIso = useMemo(() => getTodayIso(), []);
+  const [currentMonthDate, setCurrentMonthDate] = useState<Date>(() => {
+    const [y, m] = getTodayIso().split('-').map(Number);
+    return new Date(y, (m || 1) - 1, 1);
+  });
+  const [selectedAnchorDate, setSelectedAnchorDate] = useState<string>(() => getTodayIso());
   const [zoomLevel, setZoomLevel] = useState<number>(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 640) return 2;
     return 1;
@@ -283,8 +298,14 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [selectedCarId, setSelectedCarId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<'All' | PlannerLegendStatus | 'Cancelled'>('All');
+  const [visibleStatuses, setVisibleStatuses] = useState<StatusVisibilityMap>(() =>
+    createDefaultStatusVisibility()
+  );
+  const [visibleCategories, setVisibleCategories] = useState<CategoryVisibilityMap>(() =>
+    createDefaultCategoryVisibility()
+  );
+  const [showMaintenanceBars, setShowMaintenanceBars] = useState<boolean>(true);
+  const [legendFocus, setLegendFocus] = useState<PlannerLegendStatus | null>(null);
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [assignmentNotice, setAssignmentNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -337,7 +358,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       const dateStr = `${currentYear}-${padMonth}-${padDay}`;
       const weekdayShort = d.toLocaleDateString(dateLocale, { weekday: 'short' });
       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-      const isToday = dateStr === '2026-11-01';
+      const isToday = dateStr === todayIso;
 
       list.push({
         dayIndex: day,
@@ -349,7 +370,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       });
     }
     return list;
-  }, [currentYear, currentMonth, daysInMonth, dateLocale]);
+  }, [currentYear, currentMonth, daysInMonth, dateLocale, todayIso]);
 
   const shiftMonth = (delta: number) => {
     const next = new Date(currentYear, currentMonth + delta, 1);
@@ -368,8 +389,10 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
   };
 
   const jumpToToday = () => {
-    setCurrentMonthDate(new Date('2026-11-01T00:00:00'));
-    setSelectedAnchorDate('2026-11-01');
+    const today = getTodayIso();
+    const [y, m] = today.split('-').map(Number);
+    setCurrentMonthDate(new Date(y, (m || 1) - 1, 1));
+    setSelectedAnchorDate(today);
   };
 
   const monthStartStr = daysList[0]?.dateStr || '';
@@ -403,15 +426,19 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
     return map;
   }, [vehicles, bookings, daysList, daysInMonth, monthStartStr, monthEndStr]);
 
+  const activeVehicles = useMemo(
+    () => vehicles.filter((v) => v.status !== 'Archived' && !v.is_archived),
+    [vehicles]
+  );
+
   const fleetMetrics = useMemo(() => {
-    const todayStr = '2026-11-01';
-    const activeTodayCount = vehicles.filter((v) =>
+    const activeTodayCount = activeVehicles.filter((v) =>
       bookings.some(
         (b) =>
           b.vehicle_id === v.id &&
           b.status !== 'Cancelled' &&
-          todayStr >= b.start_date &&
-          todayStr <= b.end_date
+          todayIso >= b.start_date &&
+          todayIso <= b.end_date
       )
     ).length;
 
@@ -419,49 +446,84 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
     vehicleStats.forEach((stat) => {
       totalFleetDaysBooked += stat.daysBooked;
     });
-    const totalPossibleFleetDays = vehicles.length * daysInMonth;
+    const totalPossibleFleetDays = activeVehicles.length * daysInMonth;
     const fleetUtilPct = totalPossibleFleetDays > 0 ? Math.round((totalFleetDaysBooked / totalPossibleFleetDays) * 100) : 0;
 
     return {
       activeTodayCount,
-      totalVehicles: vehicles.length,
+      totalVehicles: activeVehicles.length,
       fleetUtilPct,
     };
-  }, [vehicles, bookings, vehicleStats, daysInMonth]);
+  }, [activeVehicles, bookings, vehicleStats, daysInMonth, todayIso]);
 
   const selectedCar = useMemo(() => {
     if (selectedCarId === 'all') return null;
-    return vehicles.find((v) => v.id === selectedCarId) || null;
-  }, [vehicles, selectedCarId]);
+    return activeVehicles.find((v) => v.id === selectedCarId) || null;
+  }, [activeVehicles, selectedCarId]);
 
   const filteredVehicles = useMemo(() => {
-    if (selectedCar) return [selectedCar];
-    return vehicles.filter((v) => {
-      if (categoryFilter !== 'All' && v.category !== categoryFilter) return false;
-      if (viewMode === 'Booked') {
-        const hasBookingsInMonth = bookings.some(
-          (b) =>
-            b.vehicle_id === v.id &&
-            b.status !== 'Cancelled' &&
-            datesOverlap(monthStartStr, monthEndStr, b.start_date, b.end_date)
-        );
-        if (!hasBookingsInMonth) return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+    return filterCalendarVehicles(
+      activeVehicles,
+      bookings,
+      maintenance,
+      {
+        visibleStatuses,
+        visibleCategories,
+        showMaintenance: showMaintenanceBars,
+        viewMode,
+        selectedCarId,
+        searchQuery,
+        monthStartStr,
+        monthEndStr,
+      },
+      (v) => {
         const { nickname, subtitle } = getVehicleNickname(v);
-        if (
-          !nickname.toLowerCase().includes(q) &&
-          !subtitle.toLowerCase().includes(q) &&
-          !v.plate_number.toLowerCase().includes(q) &&
-          !v.model_name.toLowerCase().includes(q)
-        ) {
-          return false;
-        }
+        return `${nickname} ${subtitle}`;
       }
-      return true;
+    );
+  }, [
+    activeVehicles,
+    bookings,
+    maintenance,
+    visibleStatuses,
+    visibleCategories,
+    showMaintenanceBars,
+    viewMode,
+    selectedCarId,
+    searchQuery,
+    monthStartStr,
+    monthEndStr,
+  ]);
+
+  const bookingStatusCounts = useMemo(() => {
+    const counts: Record<BookingStatus, number> = {
+      Confirmed: 0,
+      'Pending Dispatch': 0,
+      'In Progress': 0,
+      Completed: 0,
+      Cancelled: 0,
+    };
+    bookings.forEach((b) => {
+      if (datesOverlap(monthStartStr, monthEndStr, b.start_date, b.end_date)) {
+        counts[b.status] = (counts[b.status] || 0) + 1;
+      }
     });
-  }, [vehicles, selectedCar, bookings, categoryFilter, viewMode, searchQuery, monthStartStr, monthEndStr]);
+    return counts;
+  }, [bookings, monthStartStr, monthEndStr]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<VehicleCategory, number> = {
+      LandCruiser: 0,
+      RAV4: 0,
+      Coaster: 0,
+      'Safari Van': 0,
+      'Luxury Sedan': 0,
+    };
+    activeVehicles.forEach((v) => {
+      counts[v.category] = (counts[v.category] || 0) + 1;
+    });
+    return counts;
+  }, [activeVehicles]);
 
   const statusCounts = useMemo(() => {
     const monthBookings = bookings.filter((b) =>
@@ -492,7 +554,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
 
   const detectedConflicts = useMemo(() => {
     const conflicts: { vehicle: Vehicle; bookings: [Booking, Booking] }[] = [];
-    vehicles.forEach((veh) => {
+    activeVehicles.forEach((veh) => {
       const vehBookings = bookings.filter((b) => b.vehicle_id === veh.id && b.status !== 'Cancelled');
       for (let i = 0; i < vehBookings.length; i++) {
         for (let j = i + 1; j < vehBookings.length; j++) {
@@ -510,13 +572,39 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       }
     });
     return conflicts;
-  }, [vehicles, bookings]);
+  }, [activeVehicles, bookings]);
+
+  const hiddenStatusCount = CALENDAR_BOOKING_STATUSES.filter((s) => !visibleStatuses[s]).length;
+  const hiddenCategoryCount = CALENDAR_VEHICLE_CATEGORIES.filter((c) => !visibleCategories[c]).length;
+  const isCustomStatusVisibility =
+    hiddenStatusCount !== 1 || visibleStatuses.Cancelled || !showMaintenanceBars;
 
   const activeFiltersCount =
     (viewMode !== 'Fleet' ? 1 : 0) +
-    (categoryFilter !== 'All' ? 1 : 0) +
-    (statusFilter !== 'All' ? 1 : 0) +
+    hiddenCategoryCount +
+    (isCustomStatusVisibility ? 1 : 0) +
+    (legendFocus ? 1 : 0) +
     (selectedCarId !== 'all' ? 1 : 0);
+
+  const toggleStatusVisibility = (status: BookingStatus) => {
+    setLegendFocus(null);
+    setVisibleStatuses((prev) => ({ ...prev, [status]: !prev[status] }));
+  };
+
+  const toggleCategoryVisibility = (category: VehicleCategory) => {
+    setSelectedCarId('all');
+    setVisibleCategories((prev) => ({ ...prev, [category]: !prev[category] }));
+  };
+
+  const resetAllFilters = () => {
+    setVisibleStatuses(createDefaultStatusVisibility());
+    setVisibleCategories(createDefaultCategoryVisibility());
+    setShowMaintenanceBars(true);
+    setLegendFocus(null);
+    setViewMode('Fleet');
+    setSearchQuery('');
+    setSelectedCarId('all');
+  };
 
   const handleReassignDriver = (bookingId: string, driverId: string) => {
     setAssignmentNotice(null);
@@ -564,7 +652,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onOpenBookingForVehicle(vehicles[0]?.id || '', monthStartStr)}
+            onClick={() => onOpenBookingForVehicle(activeVehicles[0]?.id || '', selectedAnchorDate || todayIso)}
             className="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap"
           >
             + {tr('New Booking')}
@@ -591,7 +679,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
       >
         {/* Top Planner Toolbar (Status Legend Filters + Controls) */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#1a2438]">
-          {/* Left: Info Button + Colorful Interactive Status Filter Pills */}
+          {/* Left: Info Button + Colorful Interactive Status Legend Focus Pills */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -611,15 +699,15 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               {(Object.keys(LEGEND_META) as PlannerLegendStatus[]).map((key) => {
                 const meta = LEGEND_META[key];
-                const isSelected = statusFilter === key;
-                const isDimmed = statusFilter !== 'All' && !isSelected;
+                const isSelected = legendFocus === key;
+                const isDimmed = legendFocus !== null && !isSelected;
                 const count = statusCounts[key] || 0;
 
                 return (
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setStatusFilter(isSelected ? 'All' : key)}
+                    onClick={() => setLegendFocus(isSelected ? null : key)}
                     className={`px-3 py-1 rounded-full text-xs font-bold tracking-tight transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 shadow-2xs ${
                       meta.pillBg
                     } ${
@@ -629,7 +717,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                         ? 'opacity-45 hover:opacity-85'
                         : 'hover:brightness-105'
                     }`}
-                    title={`Filter by ${meta.label} (${count})`}
+                    title={`Focus on ${meta.label} (${count})`}
                   >
                     <span>{tr(meta.label)}</span>
                     {count > 0 && (
@@ -639,10 +727,10 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 );
               })}
 
-              {statusFilter !== 'All' && (
+              {legendFocus !== null && (
                 <button
                   type="button"
-                  onClick={() => setStatusFilter('All')}
+                  onClick={() => setLegendFocus(null)}
                   className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-2 py-1 underline"
                 >
                   {tr('Show all')}
@@ -744,22 +832,154 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
         {showGuideTip && (
           <div className="px-5 py-2.5 border-b border-slate-200/80 dark:border-slate-700/75 bg-blue-50/70 dark:bg-blue-500/10 text-xs text-slate-700 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
             <span>
-              Click any status badge above to filter trips · Click any empty calendar square to create a booking · Overlapping trips automatically stack into an <strong>Overbooking</strong> lane below the vehicle.
+              Toggle booking statuses or vehicle categories below to declutter peak hours · Click any empty square to book · Overlapping trips automatically stack into an <strong>Overbooking</strong> lane.
             </span>
             <button
               type="button"
               onClick={jumpToToday}
               className="font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
             >
-              Jump to Nov 1
+              {tr('Jump to Today')}
             </button>
           </div>
         )}
 
+        {/* Quick Visibility Toggles Bar (Booking Statuses & Vehicle Categories) */}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/60 dark:bg-[#151e30]/75 flex flex-col gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold uppercase tracking-wider text-[10px] text-slate-500 dark:text-slate-400 mr-1">
+                {tr('Statuses')}:
+              </span>
+              {CALENDAR_BOOKING_STATUSES.map((status) => {
+                const active = visibleStatuses[status];
+                const count = bookingStatusCounts[status] || 0;
+                const dotColor =
+                  status === 'Confirmed'
+                    ? 'bg-blue-500'
+                    : status === 'Pending Dispatch'
+                    ? 'bg-violet-500'
+                    : status === 'In Progress'
+                    ? 'bg-orange-500'
+                    : status === 'Completed'
+                    ? 'bg-emerald-500'
+                    : 'bg-slate-400';
+
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => toggleStatusVisibility(status)}
+                    aria-pressed={active}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold transition-all whitespace-nowrap ${
+                      active
+                        ? 'bg-white dark:bg-[#1a2438] border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 shadow-2xs'
+                        : 'bg-transparent border-slate-200/80 dark:border-slate-700/60 text-slate-400 dark:text-slate-500 opacity-70 hover:opacity-100'
+                    }`}
+                    title={`Toggle ${status} bookings (${count})`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${active ? dotColor : 'bg-slate-300 dark:bg-slate-600'}`} />
+                    <span>{status === 'Pending Dispatch' ? tr('Pending') : tr(status)}</span>
+                    <span className="text-[10px] font-mono opacity-75 tabular-nums">({count})</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setShowMaintenanceBars((prev) => !prev)}
+                aria-pressed={showMaintenanceBars}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold transition-all whitespace-nowrap ${
+                  showMaintenanceBars
+                    ? 'bg-white dark:bg-[#1a2438] border-rose-200 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 shadow-2xs'
+                    : 'bg-transparent border-slate-200/80 dark:border-slate-700/60 text-slate-400 dark:text-slate-500 opacity-70 hover:opacity-100'
+                }`}
+                title="Toggle in-service maintenance blocks"
+              >
+                <span className={`w-2 h-2 rounded-full ${showMaintenanceBars ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                <span>{tr('Maintenance')}</span>
+                <span className="text-[10px] font-mono opacity-75 tabular-nums">({statusCounts.Service})</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setLegendFocus(null);
+                  setShowMaintenanceBars(true);
+                  setVisibleStatuses({
+                    Confirmed: true,
+                    'Pending Dispatch': true,
+                    'In Progress': true,
+                    Completed: false,
+                    Cancelled: false,
+                  });
+                }}
+                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+              >
+                {tr('Active Only')}
+              </button>
+              <span className="text-slate-300 dark:text-slate-600">|</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setLegendFocus(null);
+                  setShowMaintenanceBars(true);
+                  setVisibleStatuses(createAllStatusVisibility(true));
+                }}
+                className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:underline whitespace-nowrap"
+              >
+                {tr('All Statuses')}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold uppercase tracking-wider text-[10px] text-slate-500 dark:text-slate-400 mr-1">
+                {tr('Categories')}:
+              </span>
+              {CALENDAR_VEHICLE_CATEGORIES.map((category) => {
+                const active = visibleCategories[category];
+                const meta = getCategoryBadge(category);
+                const count = categoryCounts[category] || 0;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => toggleCategoryVisibility(category)}
+                    aria-pressed={active}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold transition-all whitespace-nowrap ${
+                      active
+                        ? 'bg-white dark:bg-[#1a2438] border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 shadow-2xs'
+                        : 'bg-transparent border-slate-200/80 dark:border-slate-700/60 text-slate-400 dark:text-slate-500 opacity-70 hover:opacity-100'
+                    }`}
+                    title={`Toggle ${meta.label} vehicles (${count})`}
+                  >
+                    <span className={`w-2 h-2 rounded-[2px] ${active ? meta.swatchClass : 'bg-slate-300 dark:bg-slate-600'}`} />
+                    <span>{meta.shortLabel}</span>
+                    <span className="text-[10px] font-mono opacity-75 tabular-nums">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {(hiddenCategoryCount > 0 || activeFiltersCount > 0) && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="text-[11px] font-semibold accent-text hover:underline whitespace-nowrap"
+              >
+                {tr('Reset Filters')}
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Collapsible Filters Drawer */}
         {showFilters && (
           <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75 bg-slate-50/70 dark:bg-slate-800/30 space-y-3 text-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -786,8 +1006,8 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 aria-label={tr('Select car')}
                 className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
               >
-                <option value="all">{tr('All Cars')} ({vehicles.length})</option>
-                {vehicles.map((v) => {
+                <option value="all">{tr('All Cars')} ({activeVehicles.length})</option>
+                {activeVehicles.map((v) => {
                   const { nickname } = getVehicleNickname(v);
                   const st = vehicleStats.get(v.id);
                   return (
@@ -796,19 +1016,6 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                     </option>
                   );
                 })}
-              </select>
-
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-xs font-medium"
-              >
-                <option value="All">{tr('All Types')} ({vehicles.length})</option>
-                <option value="LandCruiser">Land Cruiser 4x4</option>
-                <option value="RAV4">RAV4</option>
-                <option value="Coaster">Coaster Bus</option>
-                <option value="Safari Van">Safari Van</option>
-                <option value="Luxury Sedan">{tr('VIP Car')}</option>
               </select>
 
               <div className="flex items-center gap-2">
@@ -822,35 +1029,13 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 </select>
                 <button
                   type="button"
-                  onClick={() => setStatusFilter(statusFilter === 'Cancelled' ? 'All' : 'Cancelled')}
-                  className={`px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap ${
-                    statusFilter === 'Cancelled'
-                      ? 'border-slate-600 bg-slate-700 text-white'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300'
-                  }`}
+                  onClick={jumpToToday}
+                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap"
                 >
-                  Cancelled ({statusCounts.Cancelled})
+                  {tr('Today')}
                 </button>
               </div>
             </div>
-
-            {activeFiltersCount > 0 && (
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('All');
-                    setCategoryFilter('All');
-                    setViewMode('Fleet');
-                    setSearchQuery('');
-                    setSelectedCarId('all');
-                  }}
-                  className="text-xs font-semibold accent-text hover:underline"
-                >
-                  {tr('Clear All')}
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -949,13 +1134,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                 {tr('No cars match your filters.')}{' '}
                 <button
                   type="button"
-                  onClick={() => {
-                    setStatusFilter('All');
-                    setCategoryFilter('All');
-                    setViewMode('Fleet');
-                    setSearchQuery('');
-                    setSelectedCarId('all');
-                  }}
+                  onClick={resetAllFilters}
                   className="font-semibold accent-text hover:underline"
                 >
                   {tr('Show all cars')}
@@ -967,19 +1146,20 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
                   const stats = vehicleStats.get(vehicle.id) || { daysBooked: 0, tripCount: 0, ratePct: 0 };
                   const catBadge = getCategoryBadge(vehicle.category);
 
-                  const vehBookings = bookings
-                    .filter((b) => {
-                      if (b.vehicle_id !== vehicle.id) return false;
-                      if (!datesOverlap(monthStartStr, monthEndStr, b.start_date, b.end_date)) return false;
-                      const visualCat = getBookingVisualCategory(b);
-                      if (statusFilter === 'All') return visualCat !== 'Cancelled';
-                      if (statusFilter === 'Service') return false;
-                      return visualCat === statusFilter;
-                    })
-                    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+                  const vehBookings = filterVehicleMonthBookings(
+                    bookings,
+                    vehicle.id,
+                    monthStartStr,
+                    monthEndStr,
+                    visibleStatuses
+                  ).filter((b) => {
+                    if (!legendFocus) return true;
+                    if (legendFocus === 'Service') return false;
+                    return getBookingVisualCategory(b) === legendFocus;
+                  });
 
                   const vehMaintenance =
-                    statusFilter === 'All' || statusFilter === 'Service'
+                    showMaintenanceBars && (legendFocus === null || legendFocus === 'Service')
                       ? maintenance.filter(
                           (m) =>
                             m.vehicle_id === vehicle.id &&
@@ -1484,7 +1664,7 @@ export const CalendarTimelineView: React.FC<CalendarTimelineViewProps> = ({
               onChange={(e) => setBlockSelectedVehicleId(e.target.value)}
               className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm outline-none"
             >
-              {vehicles.map((v) => (
+              {activeVehicles.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.model_name} ({v.plate_number}) · {tr(v.status)}
                 </option>

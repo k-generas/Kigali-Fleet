@@ -1,5 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { PaymentRecord, PaymentMethod, PaymentRecordStatus, Booking, Customer } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  PaymentRecord,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentRecordType,
+  Booking,
+  Customer,
+} from '../types';
 import {
   Search,
   Download,
@@ -13,7 +20,7 @@ import {
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
-import { formatHumanDate } from '../utils/dates';
+import { formatHumanDate, getTodayIso } from '../utils/dates';
 import { ModalShell } from './ModalShell';
 
 interface PaymentsViewProps {
@@ -24,7 +31,22 @@ interface PaymentsViewProps {
   currentCompany?: any;
   currentUser?: any;
   onAddPayment: (payment: Omit<PaymentRecord, 'id' | 'created_at'>) => void;
-  onUpdatePaymentStatus: (id: string, status: PaymentRecordStatus, amountPaid?: number) => void;
+  onUpdatePaymentStatus: (
+    id: string,
+    status: PaymentRecordStatus,
+    amountPaid?: number,
+    extra?: {
+      refund_amount_rwf?: number;
+      refund_reason?: string;
+      approved_by?: string;
+      deposit_status?: 'Held' | 'Released' | 'Forfeited';
+    }
+  ) => void;
+  onUpdatePaymentDetails?: (
+    id: string,
+    updates: Partial<Pick<PaymentRecord, 'deposit_status' | 'record_type' | 'invoice_number' | 'notes'>>
+  ) => void;
+  onReconcileBookingPayment?: (bookingId: string, method?: PaymentMethod) => PaymentRecord | null;
   onGenerateEBM: (paymentId: string) => string | null;
   onInitiateMoMo?: (params: {
     paymentId: string;
@@ -43,7 +65,9 @@ interface PaymentsViewProps {
     fullname: string;
     network?: 'MTN' | 'AIRTEL';
   }) => Promise<any>;
+  onCheckFlutterwaveMoMoStatus?: (txRef: string) => Promise<any>;
   onSubmitRealEbm?: (paymentId: string) => Promise<any>;
+  openCreateNonce?: number;
 }
 
 export function getMethodBadge(method: PaymentMethod) {
@@ -119,13 +143,18 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   payments,
   bookings,
   currentCompany,
+  currentUser,
   onAddPayment,
   onUpdatePaymentStatus,
+  onUpdatePaymentDetails,
+  onReconcileBookingPayment,
   onGenerateEBM,
   onInitiateMoMo,
   onCheckMoMoStatus,
   onInitiateFlutterwaveMoMo,
+  onCheckFlutterwaveMoMoStatus,
   onSubmitRealEbm,
+  openCreateNonce,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
 
@@ -144,10 +173,19 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   const [ebmSubmittingId, setEbmSubmittingId] = useState<string | null>(null);
   const [paymentActionNotice, setPaymentActionNotice] = useState<string | null>(null);
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
+
+  useEffect(() => {
+    if (openCreateNonce && openCreateNonce > 0) {
+      setIsAddPaymentOpen(true);
+    }
+  }, [openCreateNonce]);
   const [refundConfirmId, setRefundConfirmId] = useState<string | null>(null);
+  const [refundReasonInput, setRefundReasonInput] = useState('Booking cancelled / deposit returned');
 
   const [formData, setFormData] = useState({
     booking_id: bookings[0]?.id || '',
+    record_type: 'Payment' as PaymentRecordType,
+    invoice_number: '',
     customer_name: bookings[0]?.client_name || '',
     customer_phone: bookings[0]?.client_phone || '+250 788 000 000',
     organization: '',
@@ -180,6 +218,13 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     return { totalCollected, totalUnpaid, momoTotal, paidCount };
   }, [payments]);
 
+  const unreconciledBookings = useMemo(() => {
+    const paymentBookingIds = new Set(payments.map((p) => p.booking_id));
+    return bookings.filter(
+      (b) => b.status !== 'Cancelled' && !paymentBookingIds.has(b.id)
+    );
+  }, [bookings, payments]);
+
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
       if (methodFilter !== 'All' && p.payment_method !== methodFilter) return false;
@@ -200,11 +245,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   }, [payments, methodFilter, statusFilter, searchQuery]);
 
   const handleDownloadList = () => {
-    const headers = 'Payment ID,Booking ID,Guest,Company,Paid By,Amount (RWF),Expected (RWF),Status,Date,Receipt #,MoMo Code\n';
+    const headers = 'Payment ID,Type,Invoice #,Booking ID,Guest,Company,Paid By,Amount (RWF),Expected (RWF),Status,Deposit Status,Date,Receipt #,MoMo Code\n';
     const rows = filteredPayments
       .map(
         (p) =>
-          `"${p.id}","${p.booking_id}","${p.customer_name}","${p.organization || ''}","${p.payment_method}",${p.amount_rwf},${p.expected_amount_rwf},"${p.status}","${p.date}","${p.ebm_receipt_number || ''}","${p.momo_tx_id || ''}"`
+          `"${p.id}","${p.record_type || 'Payment'}","${p.invoice_number || ''}","${p.booking_id}","${p.customer_name}","${p.organization || ''}","${p.payment_method}",${p.amount_rwf},${p.expected_amount_rwf},"${p.status}","${p.deposit_status || ''}","${p.date}","${p.ebm_receipt_number || ''}","${p.momo_tx_id || ''}"`
       )
       .join('\n');
 
@@ -212,7 +257,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `modokalinka-payments-${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `modokalinka-payments-${getTodayIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -220,8 +265,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 
   const handleSubmitNewPayment = (e: React.FormEvent) => {
     e.preventDefault();
+    const today = getTodayIso();
     onAddPayment({
       booking_id: formData.booking_id,
+      record_type: formData.record_type,
+      invoice_number:
+        formData.invoice_number.trim() ||
+        (formData.record_type === 'Invoice' ? `INV-${today.slice(0, 4)}-${Math.floor(1000 + Math.random() * 9000)}` : undefined),
+      deposit_status: formData.record_type === 'Deposit' ? 'Held' : undefined,
       customer_name: formData.customer_name,
       customer_phone: formData.customer_phone,
       organization: formData.organization || undefined,
@@ -229,7 +280,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       expected_amount_rwf: Number(formData.expected_amount_rwf),
       payment_method: formData.payment_method,
       momo_tx_id: formData.momo_tx_id || undefined,
-      date: new Date().toISOString().split('T')[0],
+      date: today,
       status: formData.status,
       notes: formData.notes || undefined,
     });
@@ -307,19 +358,24 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   };
 
   const handlePollMoMoStatus = async () => {
-    if (!momoModalPayment || !momoRefId || !onCheckMoMoStatus) return;
+    if (!momoModalPayment || !momoRefId) return;
+    const poller =
+      momoGateway === 'flutterwave' ? onCheckFlutterwaveMoMoStatus : onCheckMoMoStatus;
+    if (!poller) return;
     setMomoSending(true);
     try {
-      const res = await onCheckMoMoStatus(momoRefId);
+      const res = await poller(momoRefId);
       if (res?.status === 'SUCCESSFUL') {
         onUpdatePaymentStatus(momoModalPayment.id, 'Paid', momoModalPayment.expected_amount_rwf);
-        setMomoNotice('Confirmed paid via MTN MoMo (' + momoRefId + ').');
+        setMomoNotice(
+          `Confirmed paid via ${momoGateway === 'flutterwave' ? 'Flutterwave' : 'MTN MoMo'} (${momoRefId}).`
+        );
         setTimeout(() => {
           setMomoModalPayment(null);
           setMomoNotice(null);
         }, 1200);
       } else {
-        setMomoNotice(`MTN MoMo status for ${momoRefId}: ${res?.status || res?.error || 'PENDING'}`);
+        setMomoNotice(`Payment gateway status for ${momoRefId}: ${res?.status || res?.error || 'PENDING'}`);
       }
     } finally {
       setMomoSending(false);
@@ -480,6 +536,59 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
         </div>
       </div>
 
+      {/* Bookings Awaiting Payment Reconciliation */}
+      {onReconcileBookingPayment && unreconciledBookings.length > 0 && (
+        <div className="bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-4 sm:p-5 space-y-3 kf-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                {tr('Bookings Awaiting Payment Reconciliation')} ({unreconciledBookings.length})
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Record settlement for completed or active bookings without a ledger receipt yet.
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-amber-200/70 dark:divide-amber-500/20 bg-white dark:bg-[#1a2438] rounded-xl border border-amber-200/80 dark:border-amber-500/25">
+            {unreconciledBookings.slice(0, 6).map((b) => (
+              <div
+                key={b.id}
+                className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900 dark:text-white">
+                    #{b.id} · {b.client_name}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {formatHumanDate(b.start_date)} · {b.status} · {b.payment_status} ({b.payment_method})
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
+                    {formatMoney(b.total_rwf)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const created = onReconcileBookingPayment(b.id, b.payment_method);
+                      if (created) {
+                        setPaymentActionNotice(
+                          `Payment reconciled for #${b.id}, booking marked paid, and customer receipt triggered.`
+                        );
+                        setTimeout(() => setPaymentActionNotice(null), 5000);
+                      }
+                    }}
+                    className="accent-bg px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-95 cursor-pointer"
+                  >
+                    Reconcile as Paid
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Main Payments Card */}
       <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
@@ -573,9 +682,17 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                       className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors"
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-mono font-medium text-slate-900 dark:text-white">{p.id}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-medium text-slate-900 dark:text-white">{p.id}</span>
+                          {p.record_type && p.record_type !== 'Payment' && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                              {p.record_type}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                           #{p.booking_id} · {formatHumanDate(p.date)}
+                          {p.invoice_number ? ` · ${p.invoice_number}` : ''}
                         </div>
                       </td>
 
@@ -609,7 +726,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         </div>
                         {isRefunded && (
                           <div className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">
-                            Excluded from revenue
+                            {p.refund_reason ? `Refunded: ${p.refund_reason}` : 'Excluded from revenue'}
                           </div>
                         )}
                         {isUnpaid && (
@@ -623,6 +740,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         <span className={`font-medium text-xs ${getStatusBadge(p.status)}`}>
                           {getFriendlyStatus(p.status)}
                         </span>
+                        {p.record_type === 'Deposit' && p.deposit_status && (
+                          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                            Deposit: {p.deposit_status}
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -669,20 +791,64 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                           {!isRefunded && p.status !== 'Paid' && (
                             <button
                               type="button"
-                              onClick={() => onUpdatePaymentStatus(p.id, 'Paid', p.expected_amount_rwf)}
+                              onClick={() => {
+                                onUpdatePaymentStatus(p.id, 'Paid', p.expected_amount_rwf);
+                                setPaymentActionNotice(
+                                  `Payment #${p.id} reconciled as Paid and customer receipt triggered.`
+                                );
+                                setTimeout(() => setPaymentActionNotice(null), 5000);
+                              }}
                               className="accent-bg px-2.5 py-1 rounded-md text-xs font-medium hover:opacity-95"
                             >
                               Mark paid
                             </button>
                           )}
 
+                          {p.record_type === 'Deposit' && p.deposit_status === 'Held' && onUpdatePaymentDetails && (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdatePaymentDetails(p.id, { deposit_status: 'Released' });
+                                  setPaymentActionNotice(`Security deposit #${p.id} released back to guest.`);
+                                  setTimeout(() => setPaymentActionNotice(null), 4000);
+                                }}
+                                className="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                              >
+                                Release deposit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdatePaymentDetails(p.id, { deposit_status: 'Forfeited' });
+                                  setPaymentActionNotice(`Security deposit #${p.id} marked forfeited for damages.`);
+                                  setTimeout(() => setPaymentActionNotice(null), 4000);
+                                }}
+                                className="px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-500/10 text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-100"
+                              >
+                                Forfeit
+                              </button>
+                            </span>
+                          )}
+
                           {canRefund && (
                             refundConfirmId === p.id ? (
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={refundReasonInput}
+                                  onChange={(e) => setRefundReasonInput(e.target.value)}
+                                  placeholder="Refund reason..."
+                                  className="w-36 bg-white dark:bg-[#151e30] border border-rose-200 dark:border-rose-500/40 rounded-md px-2 py-1 text-xs text-slate-900 dark:text-white outline-none"
+                                />
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    onUpdatePaymentStatus(p.id, 'Refunded', p.amount_rwf);
+                                    onUpdatePaymentStatus(p.id, 'Refunded', p.amount_rwf, {
+                                      refund_amount_rwf: p.amount_rwf,
+                                      refund_reason: refundReasonInput.trim() || 'Refund issued by finance',
+                                      approved_by: currentUser?.name || currentUser?.email || 'Finance',
+                                    });
                                     setRefundConfirmId(null);
                                   }}
                                   className="px-2 py-1 rounded-md bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700"
@@ -848,7 +1014,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                 Cancel
               </button>
               <div className="flex items-center gap-2">
-                {momoRefId && momoGateway === 'mtn-direct' && onCheckMoMoStatus && (
+                {momoRefId &&
+                  ((momoGateway === 'mtn-direct' && onCheckMoMoStatus) ||
+                    (momoGateway === 'flutterwave' && onCheckFlutterwaveMoMoStatus)) && (
                   <button
                     type="button"
                     disabled={momoSending}
@@ -990,6 +1158,32 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           </div>
         }
       >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-slate-600 dark:text-slate-400 text-xs font-medium block mb-1">Record type</label>
+            <select
+              value={formData.record_type}
+              onChange={(e) => setFormData({ ...formData, record_type: e.target.value as PaymentRecordType })}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none cursor-pointer"
+            >
+              <option value="Payment">Payment</option>
+              <option value="Invoice">Invoice</option>
+              <option value="Deposit">Security Deposit</option>
+              <option value="Refund">Refund</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-slate-600 dark:text-slate-400 text-xs font-medium block mb-1">Invoice # (optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. INV-2026-0042"
+              value={formData.invoice_number}
+              onChange={(e) => setFormData({ ...formData, invoice_number: e.target.value })}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-slate-400"
+            />
+          </div>
+        </div>
+
         <div>
           <label className="text-slate-600 dark:text-slate-400 text-xs font-medium block mb-1">Which booking?</label>
           <select

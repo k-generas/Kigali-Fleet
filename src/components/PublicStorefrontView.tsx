@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Vehicle, Driver, Booking, Company, CompanySettings, SupportTicket } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Vehicle, Driver, Booking, Company, CompanySettings, SupportTicket, QuoteRequest } from '../types';
 import { calculateDays, checkBookingCollision } from '../utils/collision';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
 import {
@@ -35,6 +35,7 @@ import {
   List,
   RotateCcw,
   Luggage,
+  HelpCircle,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
 import {
@@ -67,6 +68,9 @@ interface PublicStorefrontViewProps {
   onSubmitSupportTicket?: (
     ticketData: Omit<SupportTicket, 'id' | 'ticket_ref' | 'status' | 'created_at'>
   ) => SupportTicket | void;
+  onSubmitQuoteRequest?: (
+    req: Omit<QuoteRequest, 'id' | 'status' | 'created_at'>
+  ) => Promise<QuoteRequest> | QuoteRequest;
   onReturnToManager: (newBookingId?: string) => void;
 }
 
@@ -90,6 +94,15 @@ export type StorefrontViewMode =
 
 type ServiceType = 'self-drive' | 'chauffeur' | 'airport' | 'safari';
 
+function getStorefrontOffsetIsoDate(daysOffset = 0): string {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + daysOffset);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   vehicles,
   drivers,
@@ -101,6 +114,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   companySettings,
   onCompleteClientBooking,
   onSubmitSupportTicket,
+  onSubmitQuoteRequest,
   onReturnToManager,
 }) => {
   const { formatMoney, tr, t, currency, setCurrency } = useI18n();
@@ -124,8 +138,8 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     [vehicles, quickDetailVehicleState]
   );
 
-  const [startDate, setStartDate] = useState('2026-11-15');
-  const [endDate, setEndDate] = useState('2026-11-18');
+  const [startDate, setStartDate] = useState(() => getStorefrontOffsetIsoDate(0));
+  const [endDate, setEndDate] = useState(() => getStorefrontOffsetIsoDate(3));
   const [pickupLocation, setPickupLocation] = useState('Kigali International Airport (KIA)');
   const [returnLocation, setReturnLocation] = useState('Kigali International Airport (KIA)');
   const [vehicleSearchQuery, setVehicleSearchQuery] = useState<string>('');
@@ -141,9 +155,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [filterPopUpRoofOnly, setFilterPopUpRoofOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'price-asc' | 'price-desc' | 'capacity' | 'rating'>('price-asc');
 
-  const [flightNumber, setFlightNumber] = useState('WB 402');
-  const [flightAirline, setFlightAirline] = useState('RwandAir');
-  const [hotelDestination, setHotelDestination] = useState('Kigali Marriott Hotel, KN 3 Ave');
+  const [flightNumber, setFlightNumber] = useState('');
+  const [flightAirline, setFlightAirline] = useState('');
+  const [hotelDestination, setHotelDestination] = useState('');
   const [passengerCount, setPassengerCount] = useState(2);
   const [luggageCount, setLuggageCount] = useState(3);
   const [meetGreetSign, setMeetGreetSign] = useState(true);
@@ -153,47 +167,46 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
   const hiddenVehicleIds = companySettings?.storefront_published_vehicles || [];
   const visibleVehicles = useMemo(() => {
-    const published = vehicles.filter((v) => !hiddenVehicleIds.includes(v.id));
-    return published.length > 0 ? published : vehicles;
+    return vehicles.filter(
+      (v) => v.status !== 'Archived' && !v.is_archived && !hiddenVehicleIds.includes(v.id)
+    );
   }, [vehicles, hiddenVehicleIds]);
 
-  const [selectedVehicleState, setSelectedVehicle] = useState<Vehicle>(
-    visibleVehicles[0] || vehicles[0] || null
+  const [selectedVehicleState, setSelectedVehicle] = useState<Vehicle | null>(
+    visibleVehicles[0] || null
   );
   const selectedVehicle = useMemo(
     () =>
       selectedVehicleState
-        ? vehicles.find((v) => v.id === selectedVehicleState.id) || selectedVehicleState
-        : visibleVehicles[0] || vehicles[0] || null,
-    [vehicles, visibleVehicles, selectedVehicleState]
+        ? visibleVehicles.find((v) => v.id === selectedVehicleState.id) || visibleVehicles[0] || null
+        : visibleVehicles[0] || null,
+    [visibleVehicles, selectedVehicleState]
   );
 
   const [bookingStep, setBookingStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [isCorporateBooking, setIsCorporateBooking] = useState(false);
-  const [clientName, setClientName] = useState('Elizabeth Thorne');
-  const [clientPhone, setClientPhone] = useState('+250 788 456 789');
-  const [clientEmail, setClientEmail] = useState('e.thorne@awf-conservation.org');
-  const [countryResidence, setCountryResidence] = useState('United Kingdom');
-  const [organization, setOrganization] = useState('African Wildlife Foundation');
-  const [tinNumber, setTinNumber] = useState('109823471');
-  const [purchaseOrderRef, setPurchaseOrderRef] = useState('PO-AWF-2026-081');
-  const [specialRequests, setSpecialRequests] = useState(
-    'Need English-speaking driver and 4x4 car for park roads.'
-  );
+  const [clientName, setClientName] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [countryResidence, setCountryResidence] = useState('');
+  const [organization, setOrganization] = useState('');
+  const [tinNumber, setTinNumber] = useState('');
+  const [purchaseOrderRef, setPurchaseOrderRef] = useState('');
+  const [specialRequests, setSpecialRequests] = useState('');
 
-  const [drivingLicenseNumber, setDrivingLicenseNumber] = useState('DL-UK-884920194');
-  const [passportNumber, setPassportNumber] = useState('GB99201481');
+  const [drivingLicenseNumber, setDrivingLicenseNumber] = useState('');
+  const [passportNumber, setPassportNumber] = useState('');
 
   const [addonChauffeur, setAddonChauffeur] = useState(false);
   const [addonChildSeat, setAddonChildSeat] = useState(false);
-  const [addonWifiHotspot, setAddonWifiHotspot] = useState(true);
+  const [addonWifiHotspot, setAddonWifiHotspot] = useState(false);
   const [addonSafariKit] = useState(false);
 
   const [paymentOption, setPaymentOption] = useState<'deposit' | 'full'>('deposit');
   const [paymentMethod, setPaymentMethod] = useState<
     'MTN Mobile Money' | 'Airtel Money' | 'Bank Transfer' | 'Credit Card'
   >('MTN Mobile Money');
-  const [momoNumber, setMomoNumber] = useState('+250 788 456 789');
+  const [momoNumber, setMomoNumber] = useState('');
   const [termsAgreed, setTermsAgreed] = useState(true);
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
@@ -208,13 +221,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [quoteLandCruisers, setQuoteLandCruisers] = useState(2);
   const [quoteCoasters, setQuoteCoasters] = useState(1);
   const [quoteDays, setQuoteDays] = useState(4);
-  const [quoteOrganization, setQuoteOrganization] = useState('UNDP Regional Delegation');
-  const [quoteContactName, setQuoteContactName] = useState('Marcus Vance');
-  const [quoteEmail, setQuoteEmail] = useState('marcus.vance@undp.org');
-  const [quotePhone, setQuotePhone] = useState('+250 788 901 234');
-  const [quoteNotes, setQuoteNotes] = useState(
-    'Need 3 English-speaking drivers for a 4-day trip in Kigali and Musanze.'
-  );
+  const [quoteOrganization, setQuoteOrganization] = useState('');
+  const [quoteContactName, setQuoteContactName] = useState('');
+  const [quoteEmail, setQuoteEmail] = useState('');
+  const [quotePhone, setQuotePhone] = useState('');
+  const [quoteNotes, setQuoteNotes] = useState('');
   const [quoteSuccessMsg, setQuoteSuccessMsg] = useState<string | null>(null);
 
   const [ticketName, setTicketName] = useState('');
@@ -244,6 +255,15 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     companySettings?.storefront_tagline ||
     'Book clean 4x4 safari cars, city SUVs, and airport rides. Pick your dates, see real open cars, and pay easily with MTN MoMo.';
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = `${companyDisplayName} | Car Rental & Safari Booking`;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', heroTagline);
+    }
+  }, [companyDisplayName, heroTagline]);
+
   const activeDailyRate = selectedVehicle?.daily_rate_rwf || 120000;
   const baseRentalRwf = days * activeDailyRate;
 
@@ -269,10 +289,12 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const totalAddonsRwf = chauffeurCostRwf + childSeatCostRwf + wifiHotspotCostRwf + safariKitCostRwf;
   const subtotalBeforeVatRwf = baseRentalRwf + safariSurgeRwf + upcountrySurgeRwf + totalAddonsRwf;
   const vatRwf = Math.round(subtotalBeforeVatRwf * 0.18);
-  const securityDepositRwf = 150000;
   const grandTotalRwf = subtotalBeforeVatRwf + vatRwf;
 
   const depositPercent = companySettings?.storefront_deposit_percent || 30;
+  const securityDepositRwf = selectedVehicle
+    ? Math.max(50000, Math.round(grandTotalRwf * (depositPercent / 100)))
+    : 150000;
   const depositToPayNowRwf =
     paymentOption === 'deposit' ? Math.round(grandTotalRwf * (depositPercent / 100)) : grandTotalRwf;
 
@@ -366,6 +388,10 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
   const handleConfirmReservation = async () => {
     if (!selectedVehicle || isSubmittingBooking) return;
+    if (!clientName.trim() || !clientPhone.trim() || !clientEmail.trim()) {
+      setSubmissionError('Please enter your full name, phone number, and email address before confirming.');
+      return;
+    }
     setIsSubmittingBooking(true);
     setSubmissionError(null);
 
@@ -384,7 +410,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
     const effectiveDestination =
       serviceType === 'airport'
-        ? `${pickupLocation} (${flightAirline} ${flightNumber}) -> ${hotelDestination}`
+        ? `${pickupLocation} (${[flightAirline, flightNumber].filter(Boolean).join(' ') || 'Arrival'}) -> ${hotelDestination || 'Kigali'}`
         : serviceType === 'safari'
         ? `Kigali -> ${safariPark}`
         : `${pickupLocation} -> ${returnLocation}`;
@@ -392,29 +418,47 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     try {
       const res = await onCompleteClientBooking({
         company_id: selectedVehicle.company_id || currentCompany?.id,
-        client_name: isCorporateBooking ? `${clientName} (${organization})` : clientName,
-        client_email: clientEmail,
-        client_phone: clientPhone,
+        client_name: isCorporateBooking && organization.trim()
+          ? `${clientName.trim()} (${organization.trim()})`
+          : clientName.trim(),
+        client_email: clientEmail.trim(),
+        client_phone: clientPhone.trim(),
         vehicle_id: selectedVehicle.id,
         driver_id: availableDriver?.id ? availableDriver.id : 'unassigned',
         start_date: startDate,
         end_date: endDate,
         total_rwf: grandTotalRwf,
+        deposit_rwf: paymentOption === 'deposit' ? depositToPayNowRwf : undefined,
+        service_type:
+          serviceType === 'airport'
+            ? 'Airport Pickup'
+            : serviceType === 'safari'
+            ? 'Safari Expedition'
+            : serviceType === 'chauffeur'
+            ? 'Chauffeur Transfer'
+            : 'Self-Drive Rental',
         destination: effectiveDestination,
-        flight_number: serviceType === 'airport' ? `${flightAirline} ${flightNumber}` : undefined,
+        flight_number:
+          serviceType === 'airport' && (flightAirline || flightNumber)
+            ? [flightAirline, flightNumber].filter(Boolean).join(' ')
+            : undefined,
         flight_status: serviceType === 'airport' ? 'Scheduled' : undefined,
-        status: 'Confirmed',
+        status: companySettings?.storefront_instant_booking === false ? 'Pending Dispatch' : 'Confirmed',
         source: 'Storefront',
-        payment_status: paymentOption === 'deposit' ? 'Deposit Paid (MoMo)' : 'Fully Paid',
+        payment_status: 'Pending Payment',
         payment_method: paymentMethod,
-        notes: `${serviceType.toUpperCase()} | Extras: ${addonWifiHotspot ? 'Wi-Fi ' : ''}${
-          addonChildSeat ? 'ChildSeat ' : ''
-        }${isSafariPeak ? 'PeakSafari ' : ''}| Ref: ${refCode} | ${specialRequests}`.slice(0, 490),
+        notes: `${serviceType.toUpperCase()} | Plan: ${
+          paymentOption === 'deposit' ? `${depositPercent}% deposit` : 'Full pay'
+        }${momoNumber.trim() ? ` (${momoNumber.trim()})` : ''} | Extras: ${
+          addonWifiHotspot ? 'Wi-Fi ' : ''
+        }${addonChildSeat ? 'ChildSeat ' : ''}${isSafariPeak ? 'PeakSafari ' : ''}| Ref: ${refCode}${
+          specialRequests.trim() ? ` | ${specialRequests.trim()}` : ''
+        }`.slice(0, 490),
       });
 
       if (res.success && res.booking) {
         setConfirmedBooking(res.booking);
-        setBookingReferenceId(refCode);
+        setBookingReferenceId(res.booking.id || refCode);
         setCurrentView('confirmation');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
@@ -432,14 +476,19 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const lookupBookingByRefAndPhone = (refInput: string, phoneInput: string) => {
     const ref = refInput.trim().toLowerCase();
     const phone = phoneInput.trim().replace(/\s+/g, '');
+    if (!ref) return undefined;
     return bookings.find((b) => {
-      const matchId = b.id.toLowerCase().includes(ref) || ref.includes(b.id.toLowerCase());
+      const matchId =
+        b.id.toLowerCase().includes(ref) ||
+        ref.includes(b.id.toLowerCase()) ||
+        Boolean(b.booking_ref && b.booking_ref.toLowerCase().includes(ref)) ||
+        Boolean(b.notes && b.notes.toLowerCase().includes(ref));
       const matchPhone = !phone || b.client_phone.replace(/\s+/g, '').includes(phone);
       return matchId && matchPhone;
     });
   };
 
-  const handleTrackBookingLookup = (e: React.FormEvent) => {
+  const handleTrackBookingLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setTrackError(null);
     setTrackedBooking(null);
@@ -447,18 +496,70 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     const found = lookupBookingByRefAndPhone(trackRefInput, trackPhoneInput);
     if (found) {
       setTrackedBooking(found);
-    } else {
-      setTrackError(
-        'We could not find a booking with that code and phone number. Check your text message or call our help desk.'
-      );
+      return;
     }
+
+    try {
+      const params = new URLSearchParams({
+        ref: trackRefInput.trim(),
+        phone: trackPhoneInput.trim(),
+        ...(currentCompany?.id ? { companyId: currentCompany.id } : {}),
+      });
+      const resp = await fetch(`/api/storefront/track-booking?${params.toString()}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.ok && data?.booking) {
+          setTrackedBooking(data.booking as Booking);
+          return;
+        }
+      }
+    } catch {
+      // Fallback error shown below when lookup fails
+    }
+
+    setTrackError(
+      'We could not find a booking with that code and phone number. Check your text message or call our help desk.'
+    );
   };
 
-  const handleSubmitQuote = (e: React.FormEvent) => {
+  const handleSubmitQuote = async (e: React.FormEvent) => {
     e.preventDefault();
+    const orgLabel = quoteOrganization.trim() || quoteContactName.trim();
+    const vehicleReqSummary = [
+      quoteLandCruisers > 0 ? `${quoteLandCruisers}x Land Cruiser 4x4` : '',
+      quoteCoasters > 0 ? `${quoteCoasters}x Coaster Bus` : '',
+    ]
+      .filter(Boolean)
+      .join(', ') || 'Fleet rental';
+
+    if (onSubmitQuoteRequest) {
+      try {
+        const quoteEndDate = getStorefrontOffsetIsoDate(Math.max(1, quoteDays));
+        const created = await onSubmitQuoteRequest({
+          company_id: currentCompany?.id || 'comp-kigali-fleet',
+          customer_name: quoteOrganization.trim()
+            ? `${quoteContactName.trim() || orgLabel} (${quoteOrganization.trim()})`
+            : quoteContactName.trim() || orgLabel,
+          customer_email: quoteEmail.trim(),
+          customer_phone: quotePhone.trim(),
+          vehicle_label: vehicleReqSummary,
+          start_date: startDate,
+          end_date: quoteEndDate,
+          message: `${vehicleReqSummary} for ${quoteDays} days${
+            quoteNotes.trim() ? ` | Notes: ${quoteNotes.trim()}` : ''
+          }`,
+        });
+        setQuoteSuccessMsg(
+          `Request #${created.id} saved for ${orgLabel}. We will email your price sheet within 2 business hours.`
+        );
+        return;
+      } catch {
+        // Fallback notice below
+      }
+    }
     const rfqId = `RFQ-KGF-${Math.floor(1000 + Math.random() * 9000)}`;
     setQuoteSuccessMsg(
-      `Request #${rfqId} sent for ${quoteOrganization}. We will email your price sheet within 2 business hours.`
+      `Request #${rfqId} sent for ${orgLabel}. We will email your price sheet within 2 business hours.`
     );
   };
 
@@ -490,9 +591,31 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
   const handleSubmitCancellation = (e: React.FormEvent) => {
     e.preventDefault();
+    if (onSubmitSupportTicket) {
+      const created = onSubmitSupportTicket({
+        requester_type: 'Storefront Customer',
+        company_id: currentCompany?.id,
+        company_name: currentCompany?.name,
+        customer_name: `Cancellation (${cancelBookingRef.trim()})`,
+        customer_email: currentCompany?.email || 'support@modokalinka.rw',
+        customer_phone: cancelPhone.trim(),
+        booking_ref: cancelBookingRef.trim(),
+        issue_category: 'Cancellation & Refund Request',
+        priority: 'Urgent',
+        message: cancelReason.trim() || 'Customer requested booking cancellation via storefront.',
+      });
+      const canRef =
+        created && 'ticket_ref' in created
+          ? created.ticket_ref
+          : `CAN-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      setCancelSuccessMsg(
+        `Cancel request #${canRef} saved for booking ${cancelBookingRef}. Our team will check and refund eligible deposits to ${cancelPhone}.`
+      );
+      return;
+    }
     const canId = `CAN-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     setCancelSuccessMsg(
-      `Cancel request #${canId} saved for booking ${cancelBookingRef}. Our team will check and refund your money to ${cancelPhone}.`
+      `Cancel request #${canId} saved for booking ${cancelBookingRef}. Our team will check and refund eligible deposits to ${cancelPhone}.`
     );
   };
 
@@ -620,43 +743,13 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 lg:hidden transition-colors shrink-0"
+              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 lg:hidden transition-colors shrink-0"
               aria-label="Open menu"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
           </div>
         </div>
-
-        {/* Sticky Quick Navigation Strip for Phone & Small Tablet */}
-        <nav
-          aria-label="Quick storefront navigation"
-          className="lg:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-700/75 mt-2.5 pt-1.5"
-        >
-          {[
-            { id: 'home' as StorefrontViewMode, label: tr('Home') },
-            { id: 'vehicles' as StorefrontViewMode, label: tr('Cars') },
-            { id: 'track' as StorefrontViewMode, label: tr('Trips') },
-            { id: 'quote' as StorefrontViewMode, label: tr('Plans') },
-            { id: 'contact' as StorefrontViewMode, label: tr('Help') },
-          ].map((tab) => {
-            const isActive = currentView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => navigateStorefrontView(tab.id)}
-                className={`py-1.5 px-1 rounded-md text-[13px] text-center truncate transition-colors ${
-                  isActive
-                    ? 'font-semibold accent-tint accent-text'
-                    : 'font-normal text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
 
         {mobileMenuOpen && (
           <div className="lg:hidden mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/75 flex flex-col gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 pb-2">
@@ -1213,7 +1306,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-5">
                 {(homeCategoryFilter === 'All'
                   ? visibleVehicles
                   : visibleVehicles.filter((v) => v.category === homeCategoryFilter)
@@ -1227,7 +1320,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   return (
                     <div
                       key={vehicle.id}
-                      className={`${cardClass} overflow-hidden flex flex-col justify-between`}
+                      className={`${cardClass} w-[84vw] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none overflow-hidden flex flex-col justify-between`}
                     >
                       <div>
                         <div className="p-2 pb-0">
@@ -1346,7 +1439,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-4 md:gap-4">
                 {[
                   {
                     icon: Car,
@@ -1371,7 +1464,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 ].map((svc) => {
                   const Icon = svc.icon;
                   return (
-                    <div key={svc.title} className={`${cardClass} p-5 space-y-2.5`}>
+                    <div key={svc.title} className={`${cardClass} w-[74vw] max-w-[280px] shrink-0 snap-start md:w-auto md:max-w-none p-5 space-y-2.5`}>
                       <Icon className="w-5 h-5 accent-text" />
                       <h3 className="text-base font-semibold text-slate-900 dark:text-white">{svc.title}</h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{svc.body}</p>
@@ -1416,39 +1509,43 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </div>
                 </div>
 
-                {/* 3 Traveler Quotes */}
-                <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-700/75">
-                  {[
-                    {
-                      name: 'Dr. Arthur Mugabo',
-                      org: 'UNDP Rwanda',
-                      quote:
-                        'Rented a Land Cruiser for a 4-day work trip in Musanze. The car was clean, driver Emmanuel was on time, and we got our tax receipt right away.',
-                    },
-                    {
-                      name: 'Sarah Jenkins',
-                      org: 'Visitor from Netherlands',
-                      quote:
-                        'Our flight from Amsterdam landed 2 hours late, and the driver still waited at Gate 1 with water and our name sign. Very easy!',
-                    },
-                    {
-                      name: 'Patrick Habimana',
-                      org: 'Kigali Event Team',
-                      quote:
-                        'Booked two safari vans for event guests. Confirmed in minutes and paying with MTN MoMo was fast.',
-                    },
-                  ].map((rev) => (
-                    <div
-                      key={rev.name}
-                      className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-2"
-                    >
-                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.quote}&rdquo;</p>
-                      <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-                        {rev.name}, {rev.org}
+                {/* Customer Reviews (Dynamic per Company) */}
+                {companySettings?.storefront_reviews && companySettings.storefront_reviews.length > 0 ? (
+                  <div className="p-5 sm:p-6 flex overflow-x-auto snap-x snap-mandatory gap-3.5 md:grid md:grid-cols-3 md:gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                    {companySettings.storefront_reviews.slice(0, 3).map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="w-[80vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-2"
+                      >
+                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
+                        <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                          {rev.author_name}{rev.trip_label ? `, ${rev.trip_label}` : ''}
+                        </div>
                       </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">Real-Time Fleet Dispatch</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Confirmed bookings go straight to our dispatch queue with driver tracking and SMS/email updates.
+                      </p>
                     </div>
-                  ))}
-                </div>
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">RRA EBM Tax Compliance</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Corporate and NGO clients receive official EBM receipts upon payment settlement.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">24/7 Kigali Desk Support</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Reach our local team anytime by phone, WhatsApp, or booking reference tracker.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* 4 Numbered Steps */}
                 <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 dark:border-slate-700/75">
@@ -2712,32 +2809,35 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Full Name</label>
+                    <label className="block text-[13px] font-medium mb-1">Full Name *</label>
                     <input
                       type="text"
                       required
                       value={clientName}
                       onChange={(e) => setClientName(e.target.value)}
+                      placeholder="e.g. Jean Paul Nkurunziza"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Phone / WhatsApp</label>
+                    <label className="block text-[13px] font-medium mb-1">Phone / WhatsApp *</label>
                     <input
                       type="text"
                       required
                       value={clientPhone}
                       onChange={(e) => setClientPhone(e.target.value)}
+                      placeholder="+250 788 123 456"
                       className={`${inputClass} font-mono`}
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Email (for your receipt)</label>
+                    <label className="block text-[13px] font-medium mb-1">Email (for your receipt) *</label>
                     <input
                       type="email"
                       required
                       value={clientEmail}
                       onChange={(e) => setClientEmail(e.target.value)}
+                      placeholder="name@company.com"
                       className={inputClass}
                     />
                   </div>
@@ -2747,6 +2847,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       type="text"
                       value={countryResidence}
                       onChange={(e) => setCountryResidence(e.target.value)}
+                      placeholder="e.g. Rwanda"
                       className={inputClass}
                     />
                   </div>
@@ -2764,6 +2865,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           type="text"
                           value={organization}
                           onChange={(e) => setOrganization(e.target.value)}
+                          placeholder="Organization name"
                           className={inputClass}
                         />
                       </div>
@@ -2773,6 +2875,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           type="text"
                           value={tinNumber}
                           onChange={(e) => setTinNumber(e.target.value)}
+                          placeholder="100000000"
                           className={`${inputClass} font-mono`}
                         />
                       </div>
@@ -2782,6 +2885,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           type="text"
                           value={purchaseOrderRef}
                           onChange={(e) => setPurchaseOrderRef(e.target.value)}
+                          placeholder="PO-2026-001"
                           className={`${inputClass} font-mono`}
                         />
                       </div>
@@ -2795,6 +2899,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     rows={2}
                     value={specialRequests}
                     onChange={(e) => setSpecialRequests(e.target.value)}
+                    placeholder="Pickup instructions, child seat needs, or itinerary notes..."
                     className={inputClass}
                   />
                 </div>
@@ -3049,7 +3154,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   >
                     {isSubmittingBooking
                       ? 'Saving Your Car...'
-                      : `Confirm & Pay ${formatMoney(depositToPayNowRwf)}`}
+                      : `Confirm Reservation (${formatMoney(depositToPayNowRwf)} due)`}
                   </button>
                 </div>
               </div>
@@ -3062,13 +3167,19 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
           <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
             <div className="p-6 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30 text-center space-y-2.5">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
-              <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">Your Car Is <span className="text-[#059669] dark:text-emerald-400">Booked!</span></h1>
+              <h1 className="kf-page-title text-3xl sm:text-[40px] text-[#111B21] dark:text-white">
+                {confirmedBooking.status === 'Pending Dispatch' ? (
+                  <>Booking Request <span className="text-[#059669] dark:text-emerald-400">Saved!</span></>
+                ) : (
+                  <>Your Car Is <span className="text-[#059669] dark:text-emerald-400">Booked!</span></>
+                )}
+              </h1>
               <div className="font-mono text-sm font-semibold accent-text">
-                Booking code: #{bookingReferenceId || confirmedBooking.id}
+                Booking code: #{confirmedBooking.id || bookingReferenceId}
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
                 We sent a text and email to <strong className="font-mono">{confirmedBooking.client_phone}</strong>. Your
-                car is saved just for you.
+                payment status is <strong className="font-semibold">{confirmedBooking.payment_status}</strong> — settle via {confirmedBooking.payment_method} or at pickup verification.
               </p>
             </div>
 
@@ -3111,7 +3222,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setTrackRefInput(bookingReferenceId || confirmedBooking.id);
+                  setTrackRefInput(confirmedBooking.id || bookingReferenceId);
                   setTrackPhoneInput(confirmedBooking.client_phone);
                   setTrackedBooking(confirmedBooking);
                   setCurrentView('track');
@@ -3346,42 +3457,46 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <form onSubmit={handleSubmitQuote} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Group or Company Name</label>
+                    <label className="block text-[13px] font-medium mb-1">Group or Company Name *</label>
                     <input
                       type="text"
                       required
                       value={quoteOrganization}
                       onChange={(e) => setQuoteOrganization(e.target.value)}
+                      placeholder="e.g. Kigali Conference Delegation"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Your Name</label>
+                    <label className="block text-[13px] font-medium mb-1">Your Name *</label>
                     <input
                       type="text"
                       required
                       value={quoteContactName}
                       onChange={(e) => setQuoteContactName(e.target.value)}
+                      placeholder="Full name"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Email</label>
+                    <label className="block text-[13px] font-medium mb-1">Email *</label>
                     <input
                       type="email"
                       required
                       value={quoteEmail}
                       onChange={(e) => setQuoteEmail(e.target.value)}
+                      placeholder="contact@organization.org"
                       className={inputClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Phone / WhatsApp</label>
+                    <label className="block text-[13px] font-medium mb-1">Phone / WhatsApp *</label>
                     <input
                       type="text"
                       required
                       value={quotePhone}
                       onChange={(e) => setQuotePhone(e.target.value)}
+                      placeholder="+250 788 123 456"
                       className={`${inputClass} font-mono`}
                     />
                   </div>
@@ -3717,9 +3832,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <h3 className="text-slate-900 dark:text-white font-semibold text-base">04. Deposit</h3>
                   <p>
                     {t({
-                      EN: `A ${formatMoney(150000)} deposit is held when you take the car and given back within 24 hours after return.`,
-                      RW: `Ingwate ya ${formatMoney(150000)} ifatwa igihe ufata imodoka ikasubizwa mu masaha 24 nyuma yo kuyisubiza.`,
-                      FR: `Une caution de ${formatMoney(150000)} est retenue au départ et remboursée sous 24 heures après le retour.`,
+                      EN: `A ${depositPercent}% booking deposit (from ${formatMoney(securityDepositRwf)}) secures your reservation and refundable security holds are returned within 24 hours after inspection.`,
+                      RW: `Ingwate ya ${depositPercent}% (${formatMoney(securityDepositRwf)}) yemeza imodoka yawe kandi ingwate y'umutekano isubizwa mu masaha 24 nyuma yo kugenzura.`,
+                      FR: `Un acompte de ${depositPercent}% (à partir de ${formatMoney(securityDepositRwf)}) confirme votre réservation et la caution est remboursée sous 24 heures après contrôle.`,
                     })}
                   </p>
                 </div>
@@ -3864,7 +3979,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 },
                 {
                   q: 'How do I get my deposit back?',
-                  a: `After you return the car in good shape, we send back your ${formatMoney(150000)} deposit via MoMo or card within 24 hours.`,
+                  a: `After you return the car in good shape, we release any refundable security deposit (${formatMoney(securityDepositRwf)}) via MoMo or card within 24 hours.`,
                 },
                 {
                   q: 'Can my office book several cars together?',
@@ -3903,7 +4018,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         )}
       </main>
 
-      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] py-10 px-4 sm:px-6 text-sm print:hidden">
+      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] pt-10 pb-24 lg:pb-10 px-4 sm:px-6 text-sm print:hidden">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
@@ -4043,6 +4158,52 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         </div>
       </footer>
 
+      {/* Fixed Mobile Bottom App Tab Bar */}
+      <nav
+        aria-label="Mobile storefront navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 print:hidden bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-700/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
+          {[
+            { id: 'home' as StorefrontViewMode, label: tr('Home'), icon: Compass },
+            { id: 'vehicles' as StorefrontViewMode, label: tr('Cars'), icon: Car },
+            { id: 'track' as StorefrontViewMode, label: tr('Trips'), icon: Search },
+            { id: 'quote' as StorefrontViewMode, label: tr('Quote'), icon: FileText },
+            { id: 'contact' as StorefrontViewMode, label: tr('Help'), icon: HelpCircle },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive =
+              currentView === tab.id ||
+              (tab.id === 'vehicles' && currentView === 'checkout') ||
+              (tab.id === 'contact' && (currentView === 'faq' || currentView === 'terms' || currentView === 'cancellation'));
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => navigateStorefrontView(tab.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'accent-text font-semibold'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    className="absolute top-0 inset-x-3 h-0.5 rounded-full accent-bg"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="text-[11px] leading-tight truncate max-w-full">
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
       {/* Floating WhatsApp Chat Button */}
       <a
         href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
@@ -4052,7 +4213,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         rel="noreferrer"
         aria-label="Chat on WhatsApp"
         title="Chat on WhatsApp"
-        className="fixed bottom-5 right-5 z-50 print:hidden inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all"
+        className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-50 print:hidden inline-flex items-center gap-2.5 px-3.5 py-3 sm:px-4 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all"
       >
         <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.33-1.66a11.87 11.87 0 0 0 5.72 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.44-8.42ZM12.06 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.88-9.89 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />

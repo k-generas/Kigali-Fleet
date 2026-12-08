@@ -810,6 +810,27 @@ export const INITIAL_PLATFORM_INTEGRATIONS: PlatformIntegration[] = [
     latency_ms: 420,
     recent_errors: [],
   },
+  {
+    id: 'int-email-engine',
+    name: 'ModokaLinka Centralized Email Engine',
+    category: 'Messaging',
+    provider: 'Resend / Verified Platform Relay',
+    status: 'Connected',
+    is_enabled: true,
+    environment: 'sandbox',
+    masked_key: 'ENV: EMAIL_PROVIDER_API_KEY',
+    endpoint_label: 'notifications@modokalinka.rw',
+    docs_url: 'https://resend.com/docs/api-reference/emails/send-email',
+    api_spec_summary: 'POST /api/email/send with centralized anti-spoofing sender, tenant Reply-To, and retry delivery ledger.',
+    required_env_vars: ['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM_ADDRESS'],
+    config: {
+      default_sender_address: 'notifications@modokalinka.rw',
+      default_monthly_quota: 2000,
+    },
+    last_checked_at: '2026-11-14T09:00:00Z',
+    latency_ms: 95,
+    recent_errors: [],
+  },
 ];
 
 export const INITIAL_BACKGROUND_JOBS: BackgroundJob[] = [

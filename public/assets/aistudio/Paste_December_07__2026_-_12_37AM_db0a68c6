@@ -1,0 +1,844 @@
+
+ModokaLinka Production Readiness & Release Acceptance Specification
+(Master release checklist) (Target: 200 companies)
+
+We are going to break down all 10 requirements into individual features, sub-features and tests.
+
+This document will become the checklist used to decide whether ModokaLinka is ready for real businesses.
+
+Important implementation rule: This is a specification, not an instruction to rebuild everything. For every item:
+
+If it already works, verify it and leave it alone.
+If it exists but is broken or incomplete, fix it.
+If it is missing, implement it.
+If it is not applicable to a particular company type, make it configurable rather than forcing it.
+Do not mark a feature complete just because its screen exists. Test its actual behavior.
+The 10 release-readiness areas
+01. Complete feature inventory
+Objective: Know every module, feature, sub-feature, route, API, database collection and integration in the existing ModokaLinka application.
+
+Do not start by adding features. First establish what the application actually contains.
+
+1.1 Platform and company management
+Company registration.
+Company verification and approval.
+Company profile management.
+Company logo and branding.
+Company settings.
+Multiple company accounts per user.
+Multiple branches.
+Branch configuration.
+Company activation and suspension.
+Company subscription management.
+Company data export.
+Company data retention and deletion policies.
+1.2 Fleet and vehicle management
+Register vehicles.
+Edit vehicle information.
+Archive vehicles.
+Vehicle registration numbers.
+Vehicle categories.
+Vehicle specifications.
+Vehicle images and documents.
+Vehicle ownership information.
+Vehicle availability.
+Vehicle assignment history.
+Vehicle condition.
+Vehicle inspection records.
+Insurance and document expiration reminders.
+Vehicle maintenance history.
+Vehicle operating status.
+Vehicle branch assignment.
+1.3 Booking management
+Create bookings.
+Edit bookings.
+Confirm bookings.
+Reject booking requests.
+Cancel bookings.
+Reschedule bookings.
+Booking references.
+Booking calendar.
+Booking source tracking.
+Customer details.
+Pickup and destination information.
+Booking pricing.
+Additional services.
+Deposits.
+Booking agreements.
+Booking history.
+Booking conflict prevention.
+1.4 Customers and employees
+Customer profiles.
+Customer booking history.
+Customer contact information.
+Customer documents where legitimately required.
+Customer communication history.
+Driver profiles.
+Employee invitations.
+Employee accounts.
+Employee activation and deactivation.
+Employee branch assignments.
+Employee roles.
+Employee permissions.
+Driver availability and shift records.
+1.5 Dispatch and operations
+Dispatch booking queue.
+Vehicle availability checks.
+Driver availability checks.
+Manual assignment.
+Assignment acceptance.
+Assignment rejection.
+Reassignment.
+Trip status updates.
+Driver interface.
+Live vehicle tracking, if enabled.
+Last location update.
+Trip history.
+Dispatch activity logs.
+Telephone booking workflow.
+Incident reporting.
+1.6 Maintenance and finances
+Maintenance scheduling.
+Maintenance work orders.
+Vehicle inspections.
+Expense records.
+Expense categories.
+Expense approvals.
+Payment records.
+Partial payments.
+Deposits.
+Refunds.
+Outstanding balances.
+Invoices.
+Receipts.
+Financial reports.
+Financial audit history.
+1.7 Storefront and customer portal
+Public company website.
+Vehicle listings.
+Vehicle detail pages.
+Search and filters.
+Availability display.
+Booking request form.
+Booking checkout.
+Payment workflow.
+Booking confirmation.
+Customer booking tracking.
+Contact information.
+Customer reviews.
+FAQs and policies.
+Mobile responsiveness.
+Search engine metadata.
+1.8 Platform administration
+Superadmin dashboard.
+Company management.
+User management.
+Platform administrator roles.
+Subscription plans.
+Billing.
+Platform payment records.
+Platform revenue.
+Support management.
+Platform announcements.
+Integration management.
+System health.
+Security monitoring.
+Audit logs.
+Deliverable: A feature inventory showing each feature's current status: Working, Incomplete, Broken, Missing, Not Applicable.
+
+02. Module-by-module acceptance criteria
+Objective: Prove that every module performs its intended job correctly.
+
+This is different from the inventory. Section 1 asks whether a feature exists. Section 2 asks whether it works.
+
+2.1 Authentication and account management
+Feature	What must be verified
+Registration	Valid users can create accounts
+Login	Correct credentials authenticate successfully
+Logout	Sessions are terminated
+Password reset	Secure recovery works
+Email verification	Verification links work and expire appropriately
+Session management	Expired or revoked sessions cannot be reused
+Account invitations	Invitations reach the correct users
+Account deactivation	Deactivated users lose access
+Multiple companies	Users can switch between authorized companies
+Error handling	Invalid login and registration attempts produce useful errors
+2.2 Company management
+Company profile changes save correctly.
+Company settings persist after logout.
+Company branding appears on the correct storefront.
+Branches can be created, edited and deactivated.
+Users can be assigned to permitted branches.
+Company suspension prevents unauthorized operations.
+Company reactivation restores permitted access.
+Company-specific configuration does not leak into another tenant.
+2.3 Fleet management
+A vehicle can be registered with valid information.
+Required fields are validated.
+Vehicle registration numbers cannot be duplicated within the applicable company rules.
+Vehicle status updates correctly.
+Archived vehicles are excluded from new bookings.
+Vehicles under maintenance cannot be assigned to unsuitable trips.
+Vehicle documents can be uploaded and retrieved securely.
+Document expiry reminders use correct dates.
+Vehicle assignment history remains accessible.
+Changes are reflected in relevant dashboards and reports.
+2.4 Booking management
+Customers can request bookings.
+Staff can create telephone and walk-in bookings.
+Booking references are unique.
+Availability is checked on the server.
+Conflicting reservations are prevented.
+Pricing calculations are consistent.
+Discounts and additional charges are validated.
+Booking status transitions follow allowed rules.
+Changes are recorded in booking history.
+Cancellation policies are applied correctly.
+Customers receive the correct booking updates.
+2.5 Dispatch management
+Eligible bookings enter the dispatch queue.
+Dispatchers see only authorized company and branch operations.
+Vehicle and driver eligibility is checked.
+Assignment conflicts are prevented.
+Drivers receive assignments.
+Drivers can accept or reject assignments.
+Rejected assignments return to the appropriate queue.
+Reassignment preserves previous assignment history.
+Trip statuses update correctly.
+GPS timestamps distinguish current from stale locations.
+Completed trips update relevant operational records.
+2.6 Maintenance management
+Maintenance work orders can be created.
+Vehicles can be marked unavailable.
+Maintenance completion restores availability only when appropriate.
+Maintenance expenses link to the correct vehicle.
+Service reminders use actual recorded dates and intervals.
+Maintenance history cannot be silently overwritten.
+2.7 Financial management
+Payments are recorded against the correct booking.
+Partial payments update balances correctly.
+Duplicate payment callbacks do not create duplicate records.
+Refunds are recorded accurately.
+Deposits have clear statuses.
+Outstanding balances are correct.
+Invoices match their underlying transactions.
+Financial changes have an audit trail.
+Reports reconcile with underlying financial records.
+2.8 Storefront
+Each company has the correct public storefront.
+Only that company's published vehicles appear.
+Unavailable vehicles are handled correctly.
+Prices and booking terms are accurate.
+Booking forms validate customer information.
+Checkout handles failures and retries safely.
+Confirmation is shown only after the appropriate booking state is reached.
+Customers can access their booking information securely.
+Mobile layouts work on common screen sizes.
+2.9 Reports and analytics
+Date filters work.
+Branch filters work.
+Service-type filters work.
+Revenue figures reconcile with transaction records.
+Expenses reconcile with approved expense records.
+Booking counts use correct booking statuses.
+Fleet utilization uses a documented formula.
+Exports match the filtered dashboard data.
+Users cannot export information beyond their permissions.
+Empty states are displayed when there is insufficient data.
+2.10 Support and notifications
+Users can create support tickets.
+Authorized staff can assign tickets.
+Ticket statuses update.
+Replies are visible to the correct participants.
+Resolution notifications are sent.
+Email delivery failures are recorded.
+In-app notifications are not duplicated.
+Notification preferences are respected.
+Acceptance rule: Every module must have documented test results. A green dashboard or a successful page load does not count as proof.
+
+03. Roles and permission testing
+Objective: Verify that each person has exactly the access they need.
+
+3.1 Platform-level roles
+Role	Required access
+Platform Owner	Platform-wide configuration and oversight
+Platform Administrator	Authorized company and platform administration
+Finance Administrator	Platform subscriptions and financial records
+Support Administrator	Support tickets and authorized diagnostics
+Technical Administrator	System health and technical configuration
+Security Administrator	Security monitoring and access controls
+3.2 Company-level roles
+Role	Required access
+Company Owner	Authorized company-wide oversight and private business information
+General Manager	Management functions according to permissions
+Operations Manager	Fleet, bookings and operations
+Finance Manager	Financial records and reporting
+Branch Manager	Assigned branch operations
+Dispatcher	Booking assignments and trip operations
+Fleet Manager	Vehicle and maintenance operations
+Driver	Own assignments and permitted trip information
+Accountant	Authorized financial records
+Receptionist	Customer and booking operations
+3.3 Permission tests
+Create a user with each role.
+Verify dashboard navigation.
+Verify API access.
+Verify record-level access.
+Verify create permissions.
+Verify edit permissions.
+Verify delete/archive permissions.
+Verify export permissions.
+Verify financial permissions.
+Verify branch restrictions.
+Verify owner privacy settings.
+Verify permission overrides.
+Verify permission changes take effect promptly.
+Verify removed employees lose access.
+Verify users cannot grant themselves privileges.
+3.4 Owner privacy modes
+Test all three proposed presets:
+
+Strict Privacy.
+Balanced Access.
+Transparent Business.
+Check access to:
+
+Revenue and profit.
+Expenses.
+Salaries, if recorded.
+Employee performance.
+Private owner notes.
+Sensitive reports.
+Company settings.
+Operational information.
+Also test multiple owners and business partners with different permissions.
+
+Acceptance rule: Permission enforcement must happen on the backend, not only through hiding buttons or menu items.
+
+04. Multi-company security
+Objective: Ensure 200 companies can use the same platform without accessing each other's data.
+
+4.1 Tenant isolation
+Create at least three separate test companies:
+
+Company A.
+Company B.
+Company C.
+Give each company its own users, vehicles, bookings, payments and documents.
+
+Test:
+
+Company A cannot read Company B's records.
+Company B cannot modify Company A's records.
+Company C cannot access Company A's files.
+Company IDs cannot be manipulated to bypass authorization.
+Search results are tenant-scoped.
+Dashboard queries are tenant-scoped.
+API endpoints are tenant-scoped.
+Exports are tenant-scoped.
+Notifications are tenant-scoped.
+Background jobs are tenant-scoped.
+Reports are tenant-scoped.
+File downloads verify authorization.
+4.2 Multi-company users
+Test a user who:
+
+Owns Company A.
+Works as a manager in Company B.
+Has limited permissions in Company C.
+Verify that switching companies changes the user's access correctly.
+
+4.3 Data isolation at the database layer
+Inspect:
+
+Database security rules.
+Query filters.
+Server authorization middleware.
+File-storage permissions.
+Background task ownership.
+Database indexes and tenant-scoped lookups.
+4.4 Company lifecycle
+Company registration.
+Verification.
+Activation.
+Suspension.
+Reactivation.
+Subscription expiration.
+Data export.
+Deletion or retention according to policy.
+Acceptance rule: No confirmed cross-tenant data exposure. This is a release blocker, not a cosmetic bug.
+
+05. End-to-end business workflow testing
+Objective: Prove that all major modules work together.
+
+Test complete journeys from beginning to end.
+
+Scenario A: Customer books a rental vehicle
+Customer visits a company's storefront.
+Searches available vehicles.
+Selects a vehicle and rental period.
+Submits customer details.
+System validates availability and pricing.
+Booking is created with the correct status.
+Customer receives the appropriate notification.
+Company staff sees the booking.
+Payment is recorded.
+Booking is completed and reflected in reports.
+Scenario B: Telephone transport booking and dispatch
+Receptionist records the customer request.
+Dispatcher receives the booking.
+System identifies eligible vehicles.
+Dispatcher assigns a vehicle and driver.
+Driver receives the assignment.
+Driver accepts.
+Customer receives appropriate updates.
+Driver reports arrival.
+Trip starts.
+Trip completes.
+Payment and trip history are updated.
+Scenario C: Vehicle breakdown
+Driver or employee reports a vehicle problem.
+Incident is recorded.
+Vehicle availability is updated.
+Affected future bookings are identified.
+Dispatcher is alerted.
+Replacement vehicle is assigned if appropriate.
+Maintenance work order is created.
+Expenses are recorded.
+Vehicle returns to service only after authorization.
+Scenario D: Partial payment and refund
+Booking receives an initial payment.
+Outstanding balance is calculated.
+A second payment is recorded.
+Receipt is generated.
+Refund is requested.
+Refund is authorized.
+Financial records are updated.
+Reports reflect the correct amounts.
+Scenario E: Employee leaves the company
+Owner or authorized manager deactivates the employee.
+Active sessions are revoked.
+API access is denied.
+Assigned responsibilities are reassigned.
+Historical records remain available to authorized users.
+Private company information remains protected.
+Scenario F: Company subscription expires
+Expiration is detected.
+Company administrators receive notification.
+Subscription status updates.
+Access restrictions follow the published policy.
+Payment and renewal restore access appropriately.
+Company data is retained according to policy.
+Scenario G: GPS and connectivity failure
+Driver begins a trip.
+GPS updates are received.
+Internet connection is interrupted.
+System shows the last known position and timestamp.
+Stale location is not represented as live.
+Driver can recover connectivity.
+New location updates resume.
+Trip history remains consistent.
+Acceptance rule: Test each journey with successful, failed, delayed, cancelled and retried operations.
+
+06. Performance and load testing
+Objective: Prove that ModokaLinka can support 200 companies under realistic operating conditions.
+
+A key distinction: 200 registered companies are not the same as 200 simultaneous users.
+
+6.1 Define the capacity assumptions
+Before load testing, document:
+
+Expected registered companies: 200.
+Expected active users per company.
+Expected peak concurrent users.
+Expected vehicles per company.
+Expected monthly bookings per company.
+Expected daily booking requests.
+Expected simultaneous storefront visitors.
+Expected GPS updates per minute.
+Expected email and notification volume.
+Expected report and export requests.
+Expected file-storage usage.
+These assumptions determine the actual infrastructure requirements.
+
+6.2 API performance
+Test every important API category:
+
+Authentication.
+Company management.
+Vehicle management.
+Booking creation.
+Booking search.
+Dispatch assignment.
+Driver status updates.
+Payment recording.
+Financial reports.
+Customer storefront.
+Notifications.
+File uploads.
+Measure response times, error rates and resource consumption.
+
+6.3 Database performance
+Check slow database queries.
+Add appropriate indexes where needed.
+Test large booking histories.
+Test large vehicle inventories.
+Test concurrent booking creation.
+Test reporting queries.
+Test database connection limits.
+Test transaction consistency.
+Test backup performance.
+Check for unnecessary repeated queries.
+6.4 Load-testing scenarios
+Test	Example
+Normal load	Expected active users
+Peak load	Busy business hours
+Stress test	Increase load until limits are reached
+Spike test	Sudden traffic increase
+Soak test	Sustained traffic over several hours
+Recovery test	Restore service after overload
+6.5 Background jobs and queues
+Emails are queued rather than blocking booking requests.
+Failed jobs can retry safely.
+Jobs do not execute twice unintentionally.
+One company's jobs cannot modify another company's data.
+Queue backlogs are visible.
+Failed jobs can be inspected and recovered.
+Long-running exports do not block normal operations.
+6.6 GPS performance
+Multiple drivers can send location updates simultaneously.
+Location updates are associated with the correct company, vehicle and driver.
+Stale GPS records are identified.
+GPS update frequency is configurable.
+Map loading remains responsive.
+Location history does not grow without retention controls.
+6.7 Infrastructure monitoring
+Monitor:
+
+CPU utilization.
+Memory usage.
+Database CPU and connections.
+Storage consumption.
+API latency.
+API error rates.
+Queue depth.
+Network usage.
+External provider failures.
+Suggested starting performance targets: Define targets based on user journeys. For example, aim for ordinary dashboard/API requests to complete within approximately 500 ms at the 95th percentile under the agreed normal load, while recognizing that complex reports and exports may take longer.
+
+Do not treat this example as a universal guarantee. Benchmark the existing infrastructure and establish targets from actual measurements.
+
+Acceptance rule: Demonstrate capacity at expected peak load and test above it. Record the actual breaking point.
+
+07. Security, backups and disaster recovery
+Objective: Protect company data, user accounts, financial records and platform availability.
+
+7.1 Authentication security
+Secure password hashing.
+Password reset token expiration.
+Email verification.
+Session expiration.
+Session revocation.
+Login rate limiting.
+Protection against brute-force attempts.
+Multi-factor authentication for privileged accounts.
+Secure authentication cookies or token handling.
+No credentials exposed in browser code or logs.
+7.2 Application security
+Server-side authorization.
+Input validation.
+Protection against SQL/NoSQL injection.
+Protection against cross-site scripting.
+CSRF protection where applicable.
+Secure file upload validation.
+File access authorization.
+Rate limiting.
+Secure error messages.
+Security headers.
+Dependency vulnerability checks.
+Secrets management.
+Protection against unauthorized API calls.
+7.3 Financial security
+Payment records cannot be edited by unauthorized users.
+Refunds require authorized operations.
+Payment callbacks are verified.
+Duplicate callbacks are handled safely.
+Financial changes have audit records.
+Sensitive payment information is not exposed.
+Reports cannot be manipulated through frontend requests.
+7.4 Audit logs
+Record important events:
+
+User login and logout.
+Failed authentication attempts.
+Permission changes.
+Employee deactivation.
+Financial adjustments.
+Refund approvals.
+Booking changes.
+Vehicle assignment changes.
+Company suspension.
+Administrative actions.
+Sensitive data access where appropriate.
+Audit logs must be protected from unauthorized editing and deletion.
+
+7.5 Backups
+Automated database backups.
+Backup retention policy.
+Protected backup storage.
+Backup access restrictions.
+File-storage backup or recovery strategy.
+Backup monitoring.
+Backup failure alerts.
+Documented recovery procedure.
+7.6 Disaster recovery
+Establish two targets:
+
+RPO: How much recent data can the business afford to lose?
+RTO: How long can the platform remain unavailable?
+For an initial target, you could evaluate an RPO of 15–60 minutes and an RTO of 4 hours, but the final values must be based on infrastructure cost, backup architecture and business needs.
+
+Test:
+
+Database restoration.
+File recovery.
+Application redeployment.
+Secrets and configuration recovery.
+External service reconnection.
+Post-restoration data integrity.
+Recovery communication to affected companies.
+Acceptance rule: Successfully restore a backup in a separate environment and verify the recovered records.
+
+08. Integration testing
+Objective: Make sure every external service and internal system communicates correctly.
+
+8.1 Payment integrations
+For each payment provider actually supported:
+
+Initiate a payment.
+Receive a successful response.
+Receive a failed response.
+Handle pending transactions.
+Verify server-side payment confirmation.
+Verify callbacks or webhooks.
+Prevent duplicate processing.
+Handle delayed confirmation.
+Handle refunds.
+Reconcile payment records.
+Record provider references.
+For the Rwanda market, validate MTN Mobile Money and Airtel Money integrations if they are part of the release.
+
+8.2 Email integrations
+Provider authentication.
+Sender verification.
+Email template rendering.
+Delivery.
+Bounce handling.
+Retry handling.
+Duplicate prevention.
+Delivery logs.
+Provider downtime handling.
+Company branding.
+8.3 SMS and WhatsApp
+If included in the release:
+
+Verify phone numbers where required.
+Send notifications.
+Handle delivery failures.
+Handle provider rate limits.
+Respect messaging permissions and applicable consent requirements.
+Track provider message IDs.
+Avoid sending duplicate messages.
+8.4 GPS and mapping
+Location permission.
+Location update.
+Location timestamp.
+GPS accuracy information.
+Offline behavior.
+Reconnection.
+Map rendering.
+Route display.
+Vehicle location history.
+Provider outage behavior.
+8.5 Internal integration testing
+These are just as important as external integrations.
+
+Connected modules	Required verification
+Bookings → Fleet	Availability updates correctly
+Bookings → Dispatch	Eligible bookings appear
+Dispatch → Drivers	Assignments reach the correct driver
+Dispatch → GPS	Correct vehicle location appears
+Trips → Payments	Financial records match actual transactions
+Payments → Reports	Correct financial figures
+Maintenance → Fleet	Vehicle availability updates
+Employees → Permissions	Access changes take effect
+Subscriptions → Companies	Subscription restrictions work
+Support → Notifications	Correct recipients receive updates
+Storefront → Bookings	Public bookings reach company dashboards
+8.6 Integration failure tests
+Simulate:
+
+Provider downtime.
+Slow provider response.
+Invalid provider credentials.
+Duplicate webhooks.
+Expired tokens.
+Network interruptions.
+Partial service failures.
+Acceptance rule: No integration failure should silently corrupt company records or falsely report a successful transaction.
+
+09. Pilot rollout and real-business validation
+Objective: Find operational problems before exposing the platform to 200 companies.
+
+9.1 Select pilot businesses
+Choose five different businesses rather than five nearly identical companies.
+
+For example:
+
+Pilot	Business type	What it validates
+1	Car rental	Rental reservations and vehicle availability
+2	Chauffeur service	Drivers, assignments and trip management
+3	Transport company	Dispatch and daily fleet operations
+4	Tour operator	Multi-day and service-based bookings
+5	Mixed fleet operator	Branches, vehicles and employee permissions
+These are proposed pilot profiles, not confirmed customers.
+
+9.2 Onboarding testing
+For every pilot:
+
+Register company.
+Configure profile.
+Upload branding.
+Add vehicles.
+Create branches.
+Invite employees.
+Configure roles.
+Configure services.
+Set pricing.
+Configure booking policies.
+Publish storefront.
+Complete a test booking.
+Measure how long onboarding takes and where users struggle.
+
+9.3 Operational validation
+Observe real business operations:
+
+Staff can create bookings independently.
+Owners understand their dashboards.
+Dispatchers can assign vehicles.
+Drivers understand their interface.
+Accountants can reconcile payments.
+Managers can access authorized reports.
+Customers can complete the booking journey.
+Employees understand notifications.
+Support can resolve reported problems.
+9.4 Pilot feedback
+Collect feedback about:
+
+Ease of use.
+Missing features.
+Incorrect calculations.
+Slow screens.
+Confusing workflows.
+Failed notifications.
+Customer complaints.
+Training requirements.
+Reliability.
+Actual business value.
+9.5 Expansion stages
+Progressive rollout
+9.6 Pilot exit criteria
+No unresolved critical security issues.
+No cross-company data exposure.
+No unexplained financial discrepancies.
+No critical booking or dispatch failures.
+Core users can operate independently.
+Support tickets can be handled.
+Performance meets agreed targets.
+Feedback has been reviewed and prioritized.
+Acceptance rule: Do not expand simply because the calendar says it is time. Expand when the previous stage meets its exit criteria.
+
+10. Final release approval — Go / No-Go
+Objective: Make a formal decision about whether ModokaLinka can be released to the public.
+
+This stage prevents developers from declaring a product ready simply because they have finished implementing features.
+
+10.1 Final technical approval
+All release-critical modules pass acceptance tests.
+No unresolved critical or high-severity security vulnerabilities.
+Tenant isolation tests pass.
+Permission tests pass.
+Booking conflict tests pass.
+Financial reconciliation tests pass.
+Dispatch workflows pass.
+Email and notification tests pass.
+Payment integrations pass.
+Backup restoration passes.
+Load tests pass.
+Error monitoring works.
+Production environment is configured correctly.
+No test credentials or fake production data remain.
+Database migrations have been tested.
+Rollback procedures are documented.
+10.2 Final business approval
+Company registration works.
+Onboarding is understandable.
+Owners understand their dashboards.
+Employees understand their interfaces.
+Drivers can use their mobile interface.
+Customers can complete supported booking workflows.
+Subscription rules are clear.
+Support can handle customer problems.
+User documentation exists.
+Pricing and billing are configured.
+Terms, privacy policies and cancellation policies are published.
+10.3 Final go/no-go decision
+Release decision (Pending evidence)
+
+GO (Approved)
+
+All mandatory release criteria pass, owners approve the risks, and the operational team is ready.
+
+NO-GO (Blocked)
+
+Any critical security, data integrity, financial, booking or recovery requirement remains unresolved.
+
+The release decision should be documented with:
+
+Test results.
+Known limitations.
+Outstanding non-critical defects.
+Approved risks.
+Rollback plan.
+Responsible approvers.
+Release date.
+Monitoring and support arrangements.
+11. Master progress tracker
+This is the tracker I recommend maintaining throughout the project.
+
+Release readiness
+
+/10
+Only mark an area as passed after its required evidence has been reviewed.
+
+[Copy progress report]
+
+This tracker is interactive within this conversation. Keep a separate project record for permanent tracking and supporting test evidence.
+
+12. How I would execute this in your existing codebase
+Do not paste all 10 sections into Google AI Studio and ask it to implement everything in one attempt. That creates too much scope and makes regressions difficult to identify.
+
+Use this implementation sequence:
+
+Order	Workstream	Expected output
+1	Inventory	Existing-feature audit
+2	Acceptance tests	Module test results
+3	Permissions	Verified RBAC
+4	Tenant security	Isolation test results
+5	Business workflows	End-to-end test suite
+6	Performance	Load-test report
+7	Security and recovery	Security and restoration report
+8	Integrations	Integration test report
+9	Pilot	Real-business validation report
+10	Release	Signed go/no-go decision
+One additional requirement: Every discovered defect should have a unique issue ID, severity, affected module, reproduction steps, expected behavior, actual behavior, fix and regression-test result.

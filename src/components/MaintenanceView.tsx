@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { Plus, Search, Wrench, CalendarClock, CheckCircle2, DollarSign } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Plus, Search, Wrench, CalendarClock, CheckCircle2, DollarSign, Edit2 } from 'lucide-react';
 import { Vehicle, MaintenanceRecord, MaintenanceStatus, ServiceType } from '../types';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
-import { formatHumanDateRange } from '../utils/dates';
+import { formatHumanDateRange, getTodayIso } from '../utils/dates';
 import { ModalShell } from './ModalShell';
 
 interface MaintenanceViewProps {
@@ -20,6 +20,7 @@ interface MaintenanceViewProps {
   ) => void;
   onDeleteMaintenance?: (id: string) => void;
   onNavigateToTab?: (tab: string) => void;
+  openCreateNonce?: number;
 }
 
 const SERVICE_TYPES: { value: ServiceType; label: string }[] = [
@@ -71,15 +72,25 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   maintenance,
   vehicles,
   onAddMaintenance,
+  onUpdateMaintenance,
   onCompleteMaintenance,
   onNavigateToTab,
+  openCreateNonce,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | MaintenanceStatus>('all');
   const [serviceTypeFilter, setServiceTypeFilter] = useState<string>('all');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (openCreateNonce && openCreateNonce > 0) {
+      setIsNewModalOpen(true);
+    }
+  }, [openCreateNonce]);
   const [selectedTicketForDetail, setSelectedTicketForDetail] = useState<MaintenanceRecord | null>(null);
+  const [editingTicket, setEditingTicket] = useState<MaintenanceRecord | null>(null);
+  const [editingPartsInput, setEditingPartsInput] = useState('');
   const [completingTicket, setCompletingTicket] = useState<MaintenanceRecord | null>(null);
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(vehicles[0]?.id || '');
@@ -88,9 +99,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   const [garagePhone, setGaragePhone] = useState(KIGALI_GARAGES[0].phone);
   const [garageLocation, setGarageLocation] = useState(KIGALI_GARAGES[0].location);
   const [description, setDescription] = useState('');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => getTodayIso());
   const [expectedCompletionDate, setExpectedCompletionDate] = useState(
-    new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    () => new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   );
   const [odometerKm, setOdometerKm] = useState<number>(0);
   const [costRwf, setCostRwf] = useState<number>(150000);
@@ -101,6 +112,25 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   const [completionOdometer, setCompletionOdometer] = useState<number>(0);
   const [completionCost, setCompletionCost] = useState<number>(0);
   const [nextServiceDue, setNextServiceDue] = useState<number>(0);
+
+  const openEditWorkOrder = (ticket: MaintenanceRecord) => {
+    setEditingTicket({ ...ticket });
+    setEditingPartsInput((ticket.parts_replaced || []).join(', '));
+  };
+
+  const handleSaveEditWorkOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTicket) return;
+    const parts = editingPartsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    onUpdateMaintenance({
+      ...editingTicket,
+      parts_replaced: parts.length > 0 ? parts : undefined,
+    });
+    setEditingTicket(null);
+  };
 
   const handleSelectVehicleChange = (vId: string) => {
     setSelectedVehicleId(vId);
@@ -492,24 +522,15 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        {isInGarage ? (
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedTicketForDetail(m)}
-                              className="accent-text text-xs font-medium hover:underline"
-                            >
-                              {tr('Details')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenCompleteModal(m)}
-                              className="accent-bg px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-95"
-                            >
-                              {tr('Release car')}
-                            </button>
-                          </div>
-                        ) : (
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openEditWorkOrder(m)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                            <span>{tr('Edit')}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setSelectedTicketForDetail(m)}
@@ -517,7 +538,16 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
                           >
                             {tr('Details')}
                           </button>
-                        )}
+                          {isInGarage && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCompleteModal(m)}
+                              className="accent-bg px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-95"
+                            >
+                              {tr('Release car')}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -970,6 +1000,175 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
               )}
             </div>
 
+        </ModalShell>
+      )}
+
+      {/* Modal: Edit Work Order */}
+      {editingTicket && (
+        <ModalShell
+          isOpen={true}
+          onClose={() => setEditingTicket(null)}
+          asForm
+          onSubmit={handleSaveEditWorkOrder}
+          maxWidthClass="max-w-xl"
+          title={`Edit Work Order · ${editingTicket.vehicle_plate}`}
+          subtitle={editingTicket.vehicle_model}
+          bodyClassName="p-5 sm:p-6 space-y-4 text-sm"
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setEditingTicket(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                {tr('Cancel')}
+              </button>
+              <button
+                type="submit"
+                className="accent-bg px-5 py-2 rounded-lg font-medium hover:opacity-95"
+              >
+                {tr('Save Changes')}
+              </button>
+            </div>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('What needs fixing')}
+              </label>
+              <select
+                value={editingTicket.service_type}
+                onChange={(e) =>
+                  setEditingTicket({ ...editingTicket, service_type: e.target.value as ServiceType })
+                }
+                className={inputCls}
+              >
+                {SERVICE_TYPES.map((st) => (
+                  <option key={st.value} value={st.value}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Status')}
+              </label>
+              <select
+                value={editingTicket.status}
+                onChange={(e) =>
+                  setEditingTicket({
+                    ...editingTicket,
+                    status: e.target.value as MaintenanceStatus,
+                  })
+                }
+                className={inputCls}
+              >
+                <option value="In Garage">In garage now (Block car)</option>
+                <option value="Scheduled">Planned for later</option>
+                <option value="Awaiting Parts">Waiting for parts</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Garage name')}
+              </label>
+              <input
+                type="text"
+                value={editingTicket.garage_name}
+                onChange={(e) => setEditingTicket({ ...editingTicket, garage_name: e.target.value })}
+                className={inputCls}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Mechanic name')}
+              </label>
+              <input
+                type="text"
+                value={editingTicket.technician_name || ''}
+                onChange={(e) =>
+                  setEditingTicket({ ...editingTicket, technician_name: e.target.value })
+                }
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Start date')}
+              </label>
+              <input
+                type="date"
+                value={editingTicket.start_date}
+                onChange={(e) => setEditingTicket({ ...editingTicket, start_date: e.target.value })}
+                className={inputCls}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Ready date')}
+              </label>
+              <input
+                type="date"
+                value={editingTicket.expected_completion_date}
+                onChange={(e) =>
+                  setEditingTicket({ ...editingTicket, expected_completion_date: e.target.value })
+                }
+                className={inputCls}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+                {tr('Cost (RWF)')}
+              </label>
+              <input
+                type="number"
+                value={editingTicket.cost_rwf}
+                onChange={(e) =>
+                  setEditingTicket({ ...editingTicket, cost_rwf: Number(e.target.value) })
+                }
+                className={`${inputCls} font-mono`}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+              {tr('Work notes')}
+            </label>
+            <textarea
+              rows={2}
+              value={editingTicket.description}
+              onChange={(e) => setEditingTicket({ ...editingTicket, description: e.target.value })}
+              className={`${inputCls} resize-none`}
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-300 text-xs font-medium mb-1.5">
+              {tr('New parts (comma separated)')}
+            </label>
+            <input
+              type="text"
+              value={editingPartsInput}
+              onChange={(e) => setEditingPartsInput(e.target.value)}
+              className={inputCls}
+            />
+          </div>
         </ModalShell>
       )}
     </div>

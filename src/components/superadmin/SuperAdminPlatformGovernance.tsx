@@ -17,6 +17,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import { ModalShell } from '../ModalShell';
+import { generateUniqueId } from '../../utils/id';
 import {
   BackgroundJob,
   PlatformAdmin,
@@ -1078,7 +1079,7 @@ export const SuperAdminPlatformGovernance: React.FC<SuperAdminPlatformGovernance
           <button
             onClick={() =>
               setEditingContent({
-                id: `cnt-${Date.now().toString().slice(-4)}`,
+                id: generateUniqueId('cnt'),
                 type: 'Announcement',
                 title: '',
                 slug: '',

@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Booking, Driver, Vehicle, BookingStatus, PaymentStatus } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Booking, Driver, Vehicle, BookingStatus, PaymentStatus, Company } from '../types';
 import {
   Send,
   Plane,
@@ -11,16 +11,21 @@ import {
   Car,
   DollarSign,
   Clock,
+  CalendarClock,
+  ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
+import { checkBookingCollision, checkDriverCollision, calculateDays } from '../utils/collision';
 import { ModalShell } from './ModalShell';
 
 interface BookingsViewProps {
   bookings: Booking[];
   vehicles: Vehicle[];
   drivers: Driver[];
+  currentCompany?: Company;
   currentTheme?: ColorTheme;
   onOpenNewBooking: () => void;
   onSelectBookingForDispatch: (bookingId: string) => void;
@@ -32,32 +37,176 @@ interface BookingsViewProps {
   ) => void;
   onUpdateBooking?: (id: string, updates: Partial<Booking>) => void;
   onDeleteBooking?: (id: string) => void;
+  onRescheduleBooking?: (
+    bookingId: string,
+    nextVehicleId: string,
+    nextStartDate: string,
+    nextEndDate: string,
+    reason?: string,
+    overrideTotalRwf?: number
+  ) => Promise<{ success: boolean; error?: string }> | { success: boolean; error?: string };
   onAssignDriver?: (bookingId: string, driverId: string) => { success: boolean; error?: string };
   onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
+  onOpenDispatchCenter?: () => void;
+  initialSearchHint?: { query: string; nonce: number } | null;
 }
 
 export const BookingsView: React.FC<BookingsViewProps> = ({
   bookings,
   vehicles,
   drivers,
+  currentCompany,
   onOpenNewBooking,
   onSelectBookingForDispatch,
   onAcknowledgeCheckin,
   onUpdateBookingStatus,
   onUpdateFlightStatus,
   onUpdateBooking,
-  onDeleteBooking,
+  onDeleteBooking: _onDeleteBooking,
+  onRescheduleBooking,
   onLookupFlightStatus,
+  onOpenDispatchCenter,
+  initialSearchHint,
 }) => {
   const { formatMoney, tr } = useI18n();
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [filterPayment, setFilterPayment] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (initialSearchHint?.nonce) {
+      setFilterStatus('All');
+      setFilterPayment('All');
+      setSearchQuery(initialSearchHint.query);
+    }
+  }, [initialSearchHint]);
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<Booking | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
   const [flightLookupNotice, setFlightLookupNotice] = useState<string | null>(null);
   const [flightLookupLoading, setFlightLookupLoading] = useState(false);
+
+  // Reschedule Modal state
+  const [reschedulingBooking, setReschedulingBooking] = useState<Booking | null>(null);
+  const [rescheduleVehicleId, setRescheduleVehicleId] = useState('');
+  const [rescheduleStartDate, setRescheduleStartDate] = useState('');
+  const [rescheduleEndDate, setRescheduleEndDate] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [isRescheduling, setIsRescheduling] = useState(false);
+
+  const openRescheduleModal = (b: Booking) => {
+    setReschedulingBooking(b);
+    setRescheduleVehicleId(b.vehicle_id);
+    setRescheduleStartDate(b.start_date);
+    setRescheduleEndDate(b.end_date);
+    setRescheduleReason('');
+    setRescheduleError(null);
+  };
+
+  const handleConfirmCancelBooking = (b: Booking) => {
+    const trimmedReason = cancellationReason.trim();
+    if (onUpdateBooking) {
+      onUpdateBooking(b.id, {
+        status: 'Cancelled',
+        ...(trimmedReason ? { cancellation_reason: trimmedReason } : {}),
+      });
+    }
+    onUpdateBookingStatus(b.id, 'Cancelled');
+    setSelectedBookingDetails(null);
+    setConfirmCancelId(null);
+    setCancellationReason('');
+  };
+
+  const activeVehiclesForReschedule = useMemo(
+    () => vehicles.filter((v) => v.status !== 'Archived' && !v.is_archived),
+    [vehicles]
+  );
+
+  const rescheduleCollision = useMemo(() => {
+    if (!reschedulingBooking) return { hasCollision: false, conflictReason: undefined };
+    const vehConflict = checkBookingCollision(
+      rescheduleVehicleId,
+      rescheduleStartDate,
+      rescheduleEndDate,
+      bookings,
+      reschedulingBooking.id
+    );
+    if (vehConflict.hasCollision) return vehConflict;
+    if (reschedulingBooking.driver_id && reschedulingBooking.driver_id !== 'unassigned') {
+      const drvConflict = checkDriverCollision(
+        reschedulingBooking.driver_id,
+        rescheduleStartDate,
+        rescheduleEndDate,
+        bookings,
+        reschedulingBooking.id
+      );
+      if (drvConflict.hasCollision) {
+        return {
+          hasCollision: true,
+          conflictReason: `Assigned driver has a conflict (${drvConflict.conflictingBooking?.client_name || 'existing trip'}) on those dates.`,
+        };
+      }
+    }
+    return { hasCollision: false, conflictReason: undefined };
+  }, [reschedulingBooking, rescheduleVehicleId, rescheduleStartDate, rescheduleEndDate, bookings]);
+
+  const rescheduleVehicle = vehicles.find((v) => v.id === rescheduleVehicleId);
+  const rescheduleDays =
+    rescheduleStartDate && rescheduleEndDate
+      ? Math.max(1, calculateDays(rescheduleStartDate, rescheduleEndDate))
+      : 1;
+  const rescheduleTotalRwf = rescheduleVehicle
+    ? rescheduleDays * rescheduleVehicle.daily_rate_rwf
+    : reschedulingBooking?.total_rwf || 0;
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reschedulingBooking || !onRescheduleBooking || isRescheduling) return;
+    setRescheduleError(null);
+    if (!rescheduleStartDate || !rescheduleEndDate || rescheduleStartDate > rescheduleEndDate) {
+      setRescheduleError('Return date must be on or after pickup date.');
+      return;
+    }
+    if (rescheduleCollision.hasCollision) {
+      setRescheduleError(rescheduleCollision.conflictReason || 'Selected schedule conflicts with another booking.');
+      return;
+    }
+    setIsRescheduling(true);
+    try {
+      const result = await onRescheduleBooking(
+        reschedulingBooking.id,
+        rescheduleVehicleId,
+        rescheduleStartDate,
+        rescheduleEndDate,
+        rescheduleReason.trim() || undefined,
+        rescheduleTotalRwf
+      );
+      if (result.success) {
+        if (selectedBookingDetails?.id === reschedulingBooking.id) {
+          setSelectedBookingDetails((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  vehicle_id: rescheduleVehicleId,
+                  start_date: rescheduleStartDate,
+                  end_date: rescheduleEndDate,
+                  total_rwf: rescheduleTotalRwf,
+                }
+              : null
+          );
+        }
+        setReschedulingBooking(null);
+      } else {
+        setRescheduleError(result.error || 'Could not reschedule booking.');
+      }
+    } catch (err) {
+      setRescheduleError(err instanceof Error ? err.message : 'Could not reschedule booking.');
+    } finally {
+      setIsRescheduling(false);
+    }
+  };
 
   const metrics = useMemo(() => {
     const total = bookings.length;
@@ -107,6 +256,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
   const statusTabs: { value: string; label: string }[] = [
     { value: 'All', label: `${tr('All')} (${bookings.length})` },
+    { value: 'Pending Dispatch', label: `${tr('Pending')} (${bookings.filter((b) => b.status === 'Pending Dispatch').length})` },
     { value: 'Confirmed', label: `${tr('Booked')} (${bookings.filter((b) => b.status === 'Confirmed').length})` },
     { value: 'In Progress', label: `${tr('On trip')} (${bookings.filter((b) => b.status === 'In Progress').length})` },
     { value: 'Completed', label: `${tr('Done')} (${bookings.filter((b) => b.status === 'Completed').length})` },
@@ -406,6 +556,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                             }
                             className={`bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-xs font-medium rounded-lg px-2.5 py-1.5 outline-none cursor-pointer ${getStatusTextClass(b.status)}`}
                           >
+                            <option value="Pending Dispatch">Pending</option>
                             <option value="Confirmed">Booked</option>
                             <option value="In Progress">On trip</option>
                             <option value="Completed">Done</option>
@@ -415,7 +566,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center justify-end gap-2.5">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => {
@@ -427,16 +578,48 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                             {tr('Details')}
                           </button>
 
-                          {b.dispatch_status === 'Not Sent' && (
+                          {b.status === 'Pending Dispatch' && (
                             <button
                               type="button"
-                              onClick={() => onSelectBookingForDispatch(b.id)}
-                              className="accent-bg inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-95"
+                              onClick={() => onUpdateBookingStatus(b.id, 'Confirmed')}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                             >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>{tr('Send SMS')}</span>
+                              {tr('Confirm')}
                             </button>
                           )}
+
+                          {onRescheduleBooking &&
+                            b.status !== 'Cancelled' &&
+                            b.status !== 'Completed' && (
+                              <button
+                                type="button"
+                                onClick={() => openRescheduleModal(b)}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1"
+                              >
+                                <CalendarClock className="w-3.5 h-3.5" />
+                                <span>{tr('Reschedule')}</span>
+                              </button>
+                            )}
+
+                          {b.status !== 'Cancelled' &&
+                            b.status !== 'Completed' &&
+                            (!b.driver_id ||
+                              b.driver_id === 'unassigned' ||
+                              b.dispatch_status === 'Unassigned' ||
+                              b.dispatch_status === 'Not Sent') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenDispatchCenter
+                                    ? onOpenDispatchCenter()
+                                    : onSelectBookingForDispatch(b.id)
+                                }
+                                className="accent-bg inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-95"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>{tr('Dispatch')}</span>
+                              </button>
+                            )}
 
                           {b.dispatch_status === 'Dispatched (SMS)' && (
                             <button
@@ -501,39 +684,76 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           bodyClassName="p-5 sm:p-6 space-y-5 text-sm"
           footer={
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {confirmCancelId === selectedBookingDetails.id ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">Cancel this booking?</span>
+              {selectedBookingDetails.status !== 'Cancelled' &&
+              selectedBookingDetails.status !== 'Completed' ? (
+                confirmCancelId === selectedBookingDetails.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={cancellationReason}
+                      onChange={(e) => setCancellationReason(e.target.value)}
+                      placeholder={
+                        selectedBookingDetails.status === 'Pending Dispatch'
+                          ? 'Rejection reason (optional)'
+                          : 'Cancellation reason (optional)'
+                      }
+                      className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 outline-none w-52"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmCancelBooking(selectedBookingDetails)}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-medium cursor-pointer"
+                    >
+                      {selectedBookingDetails.status === 'Pending Dispatch'
+                        ? 'Confirm Reject'
+                        : 'Confirm Cancel'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmCancelId(null);
+                        setCancellationReason('');
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      Keep
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
-                      onDeleteBooking?.(selectedBookingDetails.id);
-                      setSelectedBookingDetails(null);
-                      setConfirmCancelId(null);
+                      setConfirmCancelId(selectedBookingDetails.id);
+                      setCancellationReason('');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-medium cursor-pointer"
+                    className="text-sm font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                   >
-                    Yes, cancel
+                    {selectedBookingDetails.status === 'Pending Dispatch'
+                      ? 'Reject request'
+                      : 'Cancel booking'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmCancelId(null)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    Keep
-                  </button>
-                </div>
+                )
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancelId(selectedBookingDetails.id)}
-                  className="text-sm font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  Cancel booking
-                </button>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {selectedBookingDetails.cancellation_reason
+                    ? `Cancelled: ${selectedBookingDetails.cancellation_reason}`
+                    : selectedBookingDetails.status}
+                </span>
               )}
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {onRescheduleBooking &&
+                  selectedBookingDetails.status !== 'Cancelled' &&
+                  selectedBookingDetails.status !== 'Completed' && (
+                    <button
+                      type="button"
+                      onClick={() => openRescheduleModal(selectedBookingDetails)}
+                      className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <CalendarClock className="w-4 h-4" />
+                      <span>Reschedule</span>
+                    </button>
+                  )}
                 <button
                   type="button"
                   onClick={() => setIsReceiptOpen(!isReceiptOpen)}
@@ -684,7 +904,9 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             <div className="p-5 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 font-mono text-sm">
               <div className="text-center border-b border-slate-200 dark:border-slate-700/75 pb-3">
                 <h4 className="font-semibold text-base text-slate-900 dark:text-white">Payment receipt</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">ModokaLinka · TIN 100984512</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {currentCompany?.name || 'ModokaLinka'} · TIN {currentCompany?.tin_number || 'Pending'}
+                </p>
               </div>
 
               <div className="space-y-1.5 text-xs">
@@ -722,6 +944,132 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               </div>
             </div>
           )}
+        </ModalShell>
+      )}
+
+      {/* Reschedule Booking Modal */}
+      {reschedulingBooking && (
+        <ModalShell
+          isOpen={!!reschedulingBooking}
+          onClose={() => {
+            setReschedulingBooking(null);
+            setRescheduleError(null);
+          }}
+          asForm
+          onSubmit={handleRescheduleSubmit}
+          maxWidthClass="max-w-lg"
+          title={`Reschedule #${reschedulingBooking.id}`}
+          subtitle={`${reschedulingBooking.client_name} · ${reschedulingBooking.destination}`}
+          bodyClassName="p-5 sm:p-6 space-y-4 text-sm"
+          footer={
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                New total:{' '}
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  {formatMoney(rescheduleTotalRwf)}
+                </span>{' '}
+                ({rescheduleDays} {rescheduleDays === 1 ? 'day' : 'days'})
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReschedulingBooking(null)}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={rescheduleCollision.hasCollision || isRescheduling}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold ${
+                    rescheduleCollision.hasCollision || isRescheduling
+                      ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                      : 'accent-bg hover:opacity-95'
+                  }`}
+                >
+                  {isRescheduling ? 'Saving...' : 'Save schedule'}
+                </button>
+              </div>
+            </div>
+          }
+        >
+          {rescheduleCollision.hasCollision ? (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 flex items-start gap-2 text-xs">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{rescheduleCollision.conflictReason}</span>
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 flex items-center gap-2 text-xs">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>
+                {rescheduleVehicle?.model_name || 'Vehicle'} and driver schedule are clear for{' '}
+                {formatHumanDate(rescheduleStartDate)} – {formatHumanDate(rescheduleEndDate)}.
+              </span>
+            </div>
+          )}
+
+          {rescheduleError && (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs">
+              {rescheduleError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              Vehicle
+            </label>
+            <select
+              value={rescheduleVehicleId}
+              onChange={(e) => setRescheduleVehicleId(e.target.value)}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none"
+            >
+              {activeVehiclesForReschedule.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.model_name} ({v.plate_number}) — {formatMoney(v.daily_rate_rwf)}/day
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                New pickup date
+              </label>
+              <input
+                type="date"
+                required
+                value={rescheduleStartDate}
+                onChange={(e) => setRescheduleStartDate(e.target.value)}
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 dark:text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                New return date
+              </label>
+              <input
+                type="date"
+                required
+                value={rescheduleEndDate}
+                onChange={(e) => setRescheduleEndDate(e.target.value)}
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 dark:text-white outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              Reschedule reason (optional)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Flight moved or client extended stay"
+              value={rescheduleReason}
+              onChange={(e) => setRescheduleReason(e.target.value)}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none"
+            />
+          </div>
         </ModalShell>
       )}
     </div>

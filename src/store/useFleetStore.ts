@@ -15,6 +15,8 @@ import {
   Customer,
   PaymentRecord,
   PaymentRecordStatus,
+  PaymentStatus,
+  PaymentMethod,
   MaintenanceRecord,
   CompanySettings,
   VehicleHandoverInspection,
@@ -42,6 +44,20 @@ import {
   SuperAdminSubRole,
   StaffInvite,
   VehicleLock,
+  Branch,
+  DispatchAssignment,
+  DispatchEventRecord,
+  DriverInAppNotification,
+  CompanyEmailTemplate,
+  CompanyNotificationRule,
+  EmailDeliveryRecord,
+  CanonicalDispatchStatus,
+  DriverShiftStatus,
+  NotificationEventKey,
+  NotificationChannel,
+  RecipientEmailPreference,
+  CompanyMembership,
+  QuoteRequest,
 } from '../types';
 import {
   INITIAL_VEHICLES,
@@ -59,6 +75,11 @@ import {
   INITIAL_HANDOVER_INSPECTIONS,
   INITIAL_EXPENSES,
   INITIAL_OPERATIONAL_TASKS,
+  INITIAL_BRANCHES,
+  INITIAL_DISPATCH_ASSIGNMENTS,
+  INITIAL_DISPATCH_EVENTS,
+  INITIAL_DRIVER_NOTIFICATIONS,
+  INITIAL_EMAIL_LOGS,
 } from '../data/seedData';
 import {
   INITIAL_PLATFORM_ADMINS,
@@ -77,12 +98,33 @@ import {
   DEFAULT_PLATFORM_SETTINGS,
 } from '../data/superAdminSeedData';
 import {
+  calculateDays,
   checkBookingCollision,
+  checkDriverCollision,
   generateDriverSMS,
   synthesizeBookingsFromVehicleLocks,
 } from '../utils/collision';
+import { getTodayIso } from '../utils/dates';
+import {
+  buildDispatchEventRecord,
+  evaluateDriverEligibility,
+  evaluateVehicleEligibility,
+  inferBookingServiceType,
+  isValidDispatchTransition,
+  normalizeDispatchStatus,
+} from '../services/dispatchEngine';
+import {
+  buildEmailDeliveryRecord,
+  createDefaultCompanyTemplates,
+  createDefaultNotificationRules,
+  renderBrandedTemplate,
+  resolveNotificationDispatchPlan,
+  validateSenderIdentity,
+} from '../services/notificationEngine';
 import { getThemeById, applyThemeCssVariables } from '../theme';
 import {
+  canAccessEmailEngine,
+  canApproveExpenses,
   canManagePrivacyMode,
   canViewCustomersCollection,
   canViewExpensesCollection,
@@ -96,6 +138,7 @@ import {
   query,
   where,
   limit,
+  orderBy,
 } from 'firebase/firestore';
 import {
   collection as liteCollection,
@@ -132,6 +175,8 @@ import {
   smartSetDoc as setDoc,
   smartUpdateDoc as updateDoc,
   smartDeleteDoc as deleteDoc,
+  smartWriteBatch,
+  type SmartBatchOperation,
   commitAtomicBooking,
   syncVehicleBookingLockSlot,
   diagnoseAuthNetworkError,
@@ -155,6 +200,7 @@ import {
   setGlobalLanguage,
 } from '../utils/i18n';
 import { INTEGRATION_SPEC_REGISTRY } from '../utils/integrationSpecs';
+import { generateUniqueId } from '../utils/id';
 
 const STORAGE_KEY_PREFS = 'kigalifleet_prefs_v5';
 const LEGACY_STORAGE_KEY = 'kigalifleet_state_v3';
@@ -268,7 +314,16 @@ interface StoredState {
   handovers: VehicleHandoverInspection[];
   expenses: ExpenseRecord[];
   tasks: OperationalTask[];
+  branches: Branch[];
+  dispatchAssignments: DispatchAssignment[];
+  dispatchEvents: DispatchEventRecord[];
+  driverNotifications: DriverInAppNotification[];
+  companyEmailTemplates: CompanyEmailTemplate[];
+  companyNotificationRules: CompanyNotificationRule[];
+  emailLogs: EmailDeliveryRecord[];
   settings: CompanySettings;
+  companyMemberships: CompanyMembership[];
+  quoteRequests: QuoteRequest[];
   platformAdmins: PlatformAdmin[];
   platformPlans: PlatformPlan[];
   companySubscriptions: CompanySubscription[];
@@ -340,6 +395,13 @@ function buildDemoState(prefs: LightweightPrefs): StoredState {
     handovers: INITIAL_HANDOVER_INSPECTIONS,
     expenses: INITIAL_EXPENSES,
     tasks: INITIAL_OPERATIONAL_TASKS,
+    branches: INITIAL_BRANCHES,
+    dispatchAssignments: INITIAL_DISPATCH_ASSIGNMENTS,
+    dispatchEvents: INITIAL_DISPATCH_EVENTS,
+    driverNotifications: INITIAL_DRIVER_NOTIFICATIONS,
+    companyEmailTemplates: createDefaultCompanyTemplates(INITIAL_COMPANY.id, INITIAL_COMPANY.name),
+    companyNotificationRules: createDefaultNotificationRules(INITIAL_COMPANY.id),
+    emailLogs: INITIAL_EMAIL_LOGS,
     settings: DEFAULT_COMPANY_SETTINGS,
     platformAdmins: INITIAL_PLATFORM_ADMINS,
     platformPlans: INITIAL_PLATFORM_PLANS,
@@ -365,6 +427,19 @@ function buildDemoState(prefs: LightweightPrefs): StoredState {
     companies: INITIAL_COMPANIES,
     users: INITIAL_USERS,
     staffInvites: [],
+    companyMemberships: [
+      {
+        id: `${INITIAL_USERS[0].id}_${INITIAL_COMPANY.id}`,
+        user_id: INITIAL_USERS[0].id,
+        user_email: INITIAL_USERS[0].email.toLowerCase(),
+        company_id: INITIAL_COMPANY.id,
+        company_name: INITIAL_COMPANY.name,
+        role: 'owner',
+        status: 'Active',
+        created_at: new Date().toISOString().slice(0, 10),
+      },
+    ],
+    quoteRequests: [],
     isAuthenticated: false,
     isDemoMode: true,
     isFirebaseConnected: false,
@@ -397,6 +472,7 @@ export function useFleetStore() {
     city?: string;
     tierId?: Company['tier_id'];
   } | null>(null);
+  const syncSessionRef = useRef<((fbUser: FirebaseUser | null) => Promise<void>) | null>(null);
 
   // Sync currency and language globally + update <html lang>
   useEffect(() => {
@@ -512,19 +588,12 @@ export function useFleetStore() {
           isFirebaseConnected: true,
         }));
 
-        // Immediately hydrate storefront via unary REST (available drivers + public settings + PII-free vehicle locks)
-        const [vehRest, drvRest, settingsRest, locksRest] = await Promise.allSettled([
-          liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicles'), liteWhere('company_id', '==', targetCompany.id), liteLimit(60))),
-          liteGetDocs(
-            liteQuery(
-              liteCollection(liteDb, 'drivers'),
-              liteWhere('company_id', '==', targetCompany.id),
-              liteWhere('status', '==', 'Available'),
-              liteLimit(60)
-            )
-          ),
+        // Immediately hydrate storefront via unary REST (public catalog + public settings + PII-free vehicle locks)
+        // Drivers collection contains PII and is strictly restricted to authenticated company staff.
+        const [vehRest, settingsRest, locksRest] = await Promise.allSettled([
+          liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicles'), liteWhere('company_id', '==', targetCompany.id), liteLimit(120))),
           liteGetDoc(liteDoc(liteDb, 'company_settings', targetCompany.id)),
-          liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicle_locks'), liteWhere('company_id', '==', targetCompany.id), liteLimit(60))),
+          liteGetDocs(liteQuery(liteCollection(liteDb, 'vehicle_locks'), liteWhere('company_id', '==', targetCompany.id), liteLimit(120))),
         ]);
 
         const lockBookingsRest =
@@ -535,7 +604,7 @@ export function useFleetStore() {
         setState((prev) => ({
           ...prev,
           vehicles: vehRest.status === 'fulfilled' ? hydrateVehicles(vehRest.value.docs) : prev.vehicles,
-          drivers: drvRest.status === 'fulfilled' ? drvRest.value.docs.map((d) => d.data() as Driver) : prev.drivers,
+          drivers: [],
           settings:
             settingsRest.status === 'fulfilled' && settingsRest.value.exists()
               ? ({
@@ -552,7 +621,7 @@ export function useFleetStore() {
 
         activeListeners.push(
           onSnapshot(
-            query(collection(db, 'vehicles'), where('company_id', '==', targetCompany.id), limit(60)),
+            query(collection(db, 'vehicles'), where('company_id', '==', targetCompany.id), limit(120)),
             (snapshot) => {
               setState((prev) => ({
                 ...prev,
@@ -561,22 +630,6 @@ export function useFleetStore() {
               }));
             },
             (err) => console.warn('Storefront vehicles listener notice:', err.message)
-          ),
-          onSnapshot(
-            query(
-              collection(db, 'drivers'),
-              where('company_id', '==', targetCompany.id),
-              where('status', '==', 'Available'),
-              limit(60)
-            ),
-            (snapshot) => {
-              setState((prev) => ({
-                ...prev,
-                drivers: snapshot.docs.map((d) => d.data() as Driver),
-                isFirebaseConnected: true,
-              }));
-            },
-            (err) => console.warn('Storefront drivers listener notice:', err.message)
           ),
           onSnapshot(
             doc(db, 'company_settings', targetCompany.id),
@@ -635,7 +688,7 @@ export function useFleetStore() {
           (err) => console.warn('superadmin platform_plans listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'companies'), limit(200)),
+          query(collection(db, 'companies'), limit(1000)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -645,67 +698,67 @@ export function useFleetStore() {
           (err) => console.warn('superadmin companies listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'vehicles'), limit(200)),
+          query(collection(db, 'vehicles'), limit(500)),
           (s) => setState((prev) => ({ ...prev, vehicles: hydrateVehicles(s.docs) })),
           (err) => console.warn('superadmin vehicles listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'drivers'), limit(200)),
+          query(collection(db, 'drivers'), limit(500)),
           (s) => setState((prev) => ({ ...prev, drivers: s.docs.map((d) => d.data() as Driver) })),
           (err) => console.warn('superadmin drivers listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'bookings'), limit(200)),
+          query(collection(db, 'bookings'), limit(500)),
           (s) => setState((prev) => ({ ...prev, bookings: s.docs.map((d) => d.data() as Booking) })),
           (err) => console.warn('superadmin bookings listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'users'), limit(200)),
+          query(collection(db, 'users'), limit(500)),
           (s) => setState((prev) => ({ ...prev, users: s.docs.map((d) => d.data() as User) })),
           (err) => console.warn('superadmin users listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'customers'), limit(200)),
+          query(collection(db, 'customers'), limit(500)),
           (s) => setState((prev) => ({ ...prev, customers: s.docs.map((d) => d.data() as Customer) })),
           (err) => console.warn('superadmin customers listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'payments'), limit(200)),
+          query(collection(db, 'payments'), limit(500)),
           (s) => setState((prev) => ({ ...prev, payments: s.docs.map((d) => d.data() as PaymentRecord) })),
           (err) => console.warn('superadmin payments listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'maintenance'), limit(200)),
+          query(collection(db, 'maintenance'), limit(400)),
           (s) => setState((prev) => ({ ...prev, maintenance: s.docs.map((d) => d.data() as MaintenanceRecord) })),
           (err) => console.warn('superadmin maintenance listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'expenses'), limit(200)),
+          query(collection(db, 'expenses'), limit(400)),
           (s) => setState((prev) => ({ ...prev, expenses: s.docs.map((d) => d.data() as ExpenseRecord) })),
           (err) => console.warn('superadmin expenses listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'handovers'), limit(200)),
+          query(collection(db, 'handovers'), limit(400)),
           (s) => setState((prev) => ({ ...prev, handovers: s.docs.map((d) => d.data() as VehicleHandoverInspection) })),
           (err) => console.warn('superadmin handovers listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'tasks'), limit(200)),
+          query(collection(db, 'tasks'), limit(400)),
           (s) => setState((prev) => ({ ...prev, tasks: s.docs.map((d) => d.data() as OperationalTask) })),
           (err) => console.warn('superadmin tasks listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'activity_logs'), limit(150)),
+          query(collection(db, 'activity_logs'), limit(300)),
           (s) => setState((prev) => ({ ...prev, logs: s.docs.map((d) => d.data() as ActivityLog) })),
           (err) => console.warn('superadmin activity_logs listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'support_tickets'), limit(200)),
+          query(collection(db, 'support_tickets'), limit(500)),
           (s) => setState((prev) => ({ ...prev, supportTickets: s.docs.map((d) => d.data() as SupportTicket) })),
           (err) => console.warn('superadmin support_tickets listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'platform_audit_logs'), limit(200)),
+          query(collection(db, 'platform_audit_logs'), limit(400)),
           (s) => {
             const liveAudit = s.docs
               .map((d) => d.data() as PlatformAuditLog)
@@ -715,12 +768,12 @@ export function useFleetStore() {
           (err) => console.warn('superadmin platform_audit_logs listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'saas_payments'), limit(200)),
+          query(collection(db, 'saas_payments'), limit(500)),
           (s) => setState((prev) => ({ ...prev, saasPayments: s.docs.map((d) => d.data() as SaasPaymentRecord) })),
           (err) => console.warn('superadmin saas_payments listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'company_subscriptions'), limit(200)),
+          query(collection(db, 'company_subscriptions'), limit(1000)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -838,7 +891,7 @@ export function useFleetStore() {
           (err) => console.warn('tenant staff_invites listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'vehicles'), where('company_id', '==', activeCompanyId), limit(150)),
+          query(collection(db, 'vehicles'), where('company_id', '==', activeCompanyId), limit(300)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -848,7 +901,7 @@ export function useFleetStore() {
           (err) => console.warn('tenant vehicles listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'drivers'), where('company_id', '==', activeCompanyId), limit(150)),
+          query(collection(db, 'drivers'), where('company_id', '==', activeCompanyId), limit(300)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -857,7 +910,7 @@ export function useFleetStore() {
           (err) => console.warn('tenant drivers listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'bookings'), where('company_id', '==', activeCompanyId), limit(150)),
+          query(collection(db, 'bookings'), where('company_id', '==', activeCompanyId), limit(300)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -868,7 +921,7 @@ export function useFleetStore() {
         ...(canViewCustomersCollection(activeRole)
           ? [
               onSnapshot(
-                query(collection(db, 'customers'), where('company_id', '==', activeCompanyId), limit(150)),
+                query(collection(db, 'customers'), where('company_id', '==', activeCompanyId), limit(300)),
                 (s) =>
                   setState((prev) => ({
                     ...prev,
@@ -881,7 +934,7 @@ export function useFleetStore() {
         ...(canViewPaymentsCollection(activeRole)
           ? [
               onSnapshot(
-                query(collection(db, 'payments'), where('company_id', '==', activeCompanyId), limit(150)),
+                query(collection(db, 'payments'), where('company_id', '==', activeCompanyId), limit(300)),
                 (s) =>
                   setState((prev) => ({
                     ...prev,
@@ -894,7 +947,7 @@ export function useFleetStore() {
         ...(canViewMaintenanceCollection(activeRole)
           ? [
               onSnapshot(
-                query(collection(db, 'maintenance'), where('company_id', '==', activeCompanyId), limit(150)),
+                query(collection(db, 'maintenance'), where('company_id', '==', activeCompanyId), limit(250)),
                 (s) =>
                   setState((prev) => ({
                     ...prev,
@@ -907,7 +960,7 @@ export function useFleetStore() {
         ...(canViewExpensesCollection(activeRole)
           ? [
               onSnapshot(
-                query(collection(db, 'expenses'), where('company_id', '==', activeCompanyId), limit(150)),
+                query(collection(db, 'expenses'), where('company_id', '==', activeCompanyId), limit(250)),
                 (s) =>
                   setState((prev) => ({
                     ...prev,
@@ -918,7 +971,7 @@ export function useFleetStore() {
             ]
           : []),
         onSnapshot(
-          query(collection(db, 'handovers'), where('company_id', '==', activeCompanyId), limit(150)),
+          query(collection(db, 'handovers'), where('company_id', '==', activeCompanyId), limit(250)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -927,7 +980,7 @@ export function useFleetStore() {
           (err) => console.warn('tenant handovers listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'tasks'), where('company_id', '==', activeCompanyId), limit(150)),
+          query(collection(db, 'tasks'), where('company_id', '==', activeCompanyId), limit(250)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -936,7 +989,7 @@ export function useFleetStore() {
           (err) => console.warn('tenant tasks listener notice:', err.message)
         ),
         onSnapshot(
-          query(collection(db, 'activity_logs'), where('company_id', '==', activeCompanyId), limit(100)),
+          query(collection(db, 'activity_logs'), where('company_id', '==', activeCompanyId), limit(150)),
           (s) =>
             setState((prev) => ({
               ...prev,
@@ -963,6 +1016,93 @@ export function useFleetStore() {
           (err) => console.warn('tenant support_tickets listener notice:', err.message)
         ),
         onSnapshot(
+          query(collection(db, 'branches'), where('company_id', '==', activeCompanyId), limit(50)),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              branches: s.docs.map((d) => d.data() as Branch),
+            })),
+          (err) => console.warn('tenant branches listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(
+            collection(db, 'dispatch_assignments'),
+            where('company_id', '==', activeCompanyId),
+            orderBy('updated_at', 'desc'),
+            limit(250)
+          ),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              dispatchAssignments: s.docs.map((d) => d.data() as DispatchAssignment),
+            })),
+          (err) => console.warn('tenant dispatch_assignments listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(
+            collection(db, 'dispatch_events'),
+            where('company_id', '==', activeCompanyId),
+            orderBy('created_at', 'desc'),
+            limit(250)
+          ),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              dispatchEvents: s.docs.map((d) => d.data() as DispatchEventRecord),
+            })),
+          (err) => console.warn('tenant dispatch_events listener notice:', err.message)
+        ),
+        onSnapshot(
+          query(
+            collection(db, 'driver_notifications'),
+            where('company_id', '==', activeCompanyId),
+            orderBy('created_at', 'desc'),
+            limit(150)
+          ),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              driverNotifications: s.docs.map((d) => d.data() as DriverInAppNotification),
+            })),
+          (err) => console.warn('tenant driver_notifications listener notice:', err.message)
+        ),
+        ...(canAccessEmailEngine(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'company_email_templates'), where('company_id', '==', activeCompanyId), limit(60)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    companyEmailTemplates: s.docs.map((d) => d.data() as CompanyEmailTemplate),
+                  })),
+                (err) => console.warn('tenant email templates listener notice:', err.message)
+              ),
+              onSnapshot(
+                query(collection(db, 'company_notification_rules'), where('company_id', '==', activeCompanyId), limit(60)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    companyNotificationRules: s.docs.map((d) => d.data() as CompanyNotificationRule),
+                  })),
+                (err) => console.warn('tenant notification rules listener notice:', err.message)
+              ),
+              onSnapshot(
+                query(
+                  collection(db, 'email_logs'),
+                  where('company_id', '==', activeCompanyId),
+                  orderBy('created_at', 'desc'),
+                  limit(250)
+                ),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    emailLogs: s.docs.map((d) => d.data() as EmailDeliveryRecord),
+                  })),
+                (err) => console.warn('tenant email_logs listener notice:', err.message)
+              ),
+            ]
+          : []),
+        onSnapshot(
           query(
             collection(db, 'platform_integrations'),
             where('category', 'in', ['Payments', 'Messaging', 'Compliance', 'Aviation', 'Database']),
@@ -979,7 +1119,31 @@ export function useFleetStore() {
             }
           },
           (err) => console.warn('tenant platform_integrations listener notice:', err.message)
-        )
+        ),
+        onSnapshot(
+          query(collection(db, 'company_memberships'), where('user_email', '==', userEmail.toLowerCase()), limit(50)),
+          (s) =>
+            setState((prev) => ({
+              ...prev,
+              companyMemberships: s.docs.map((d) => d.data() as CompanyMembership),
+            })),
+          (err) => console.warn('tenant company_memberships listener notice:', err.message)
+        ),
+        ...(!['driver', 'mechanic'].includes(activeRole)
+          ? [
+              onSnapshot(
+                query(collection(db, 'quote_requests'), where('company_id', '==', activeCompanyId), limit(150)),
+                (s) =>
+                  setState((prev) => ({
+                    ...prev,
+                    quoteRequests: s.docs
+                      .map((d) => d.data() as QuoteRequest)
+                      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')),
+                  })),
+                (err) => console.warn('tenant quote_requests listener notice:', err.message)
+              ),
+            ]
+          : [])
       );
     };
 
@@ -1084,6 +1248,23 @@ export function useFleetStore() {
             liteLimit(50)
           )
         ),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'branches'), liteWhere('company_id', '==', activeCompanyId), liteLimit(50))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'dispatch_assignments'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'dispatch_events'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150))),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'driver_notifications'), liteWhere('company_id', '==', activeCompanyId), liteLimit(100))),
+        canAccessEmailEngine(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'company_email_templates'), liteWhere('company_id', '==', activeCompanyId), liteLimit(60)))
+          : Promise.resolve(null),
+        canAccessEmailEngine(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'company_notification_rules'), liteWhere('company_id', '==', activeCompanyId), liteLimit(60)))
+          : Promise.resolve(null),
+        canAccessEmailEngine(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'email_logs'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
+        liteGetDocs(liteQuery(liteCollection(liteDb, 'company_memberships'), liteWhere('user_email', '==', userEmail.toLowerCase()), liteLimit(50))),
+        !['driver', 'mechanic'].includes(activeRole)
+          ? liteGetDocs(liteQuery(liteCollection(liteDb, 'quote_requests'), liteWhere('company_id', '==', activeCompanyId), liteLimit(150)))
+          : Promise.resolve(null),
       ]);
 
       setState((prev) => ({
@@ -1128,6 +1309,38 @@ export function useFleetStore() {
           results[16].status === 'fulfilled' && !results[16].value.empty
             ? mergePlatformIntegrations(results[16].value.docs.map((d) => d.data() as PlatformIntegration))
             : prev.platformIntegrations,
+        branches:
+          results[17].status === 'fulfilled' ? results[17].value.docs.map((d) => d.data() as Branch) : prev.branches,
+        dispatchAssignments:
+          results[18].status === 'fulfilled' ? results[18].value.docs.map((d) => d.data() as DispatchAssignment) : prev.dispatchAssignments,
+        dispatchEvents:
+          results[19].status === 'fulfilled'
+            ? results[19].value.docs.map((d) => d.data() as DispatchEventRecord).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+            : prev.dispatchEvents,
+        driverNotifications:
+          results[20].status === 'fulfilled'
+            ? results[20].value.docs.map((d) => d.data() as DriverInAppNotification).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+            : prev.driverNotifications,
+        companyEmailTemplates:
+          results[21].status === 'fulfilled' && results[21].value
+            ? results[21].value.docs.map((d) => d.data() as CompanyEmailTemplate)
+            : prev.companyEmailTemplates,
+        companyNotificationRules:
+          results[22].status === 'fulfilled' && results[22].value
+            ? results[22].value.docs.map((d) => d.data() as CompanyNotificationRule)
+            : prev.companyNotificationRules,
+        emailLogs:
+          results[23].status === 'fulfilled' && results[23].value
+            ? results[23].value.docs.map((d) => d.data() as EmailDeliveryRecord).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+            : prev.emailLogs,
+        companyMemberships:
+          results[24].status === 'fulfilled' && results[24].value
+            ? results[24].value.docs.map((d) => d.data() as CompanyMembership)
+            : prev.companyMemberships,
+        quoteRequests:
+          results[25].status === 'fulfilled' && results[25].value
+            ? results[25].value.docs.map((d) => d.data() as QuoteRequest).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+            : prev.quoteRequests,
       }));
     };
 
@@ -1230,12 +1443,27 @@ export function useFleetStore() {
                 phone: fbUser.phoneNumber || claimedInvite.phone || '+250 788 000 000',
                 role: claimedInvite.role,
                 company_id: claimedInvite.company_id,
+                branch_id: claimedInvite.branch_id,
+                allowed_branch_ids: claimedInvite.allowed_branch_ids,
                 avatar_url: fbUser.photoURL || undefined,
                 status: 'Active',
                 created_at: new Date().toISOString().slice(0, 10),
               };
+              const membershipDoc: CompanyMembership = {
+                id: `${fbUser.uid}_${claimedInvite.company_id}`,
+                user_id: fbUser.uid,
+                user_email: email,
+                company_id: claimedInvite.company_id,
+                company_name: claimedInvite.company_name || claimedInvite.company_id,
+                role: claimedInvite.role,
+                branch_id: claimedInvite.branch_id,
+                allowed_branch_ids: claimedInvite.allowed_branch_ids,
+                status: 'Active',
+                created_at: new Date().toISOString(),
+              };
               if (mode !== 'offline') {
                 await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
+                await setDoc(doc(db, 'company_memberships', membershipDoc.id), cleanForFirestore(membershipDoc)).catch(() => {});
                 await updateDoc(doc(db, 'staff_invites', claimedInvite.id), {
                   status: 'Accepted',
                   accepted_at: new Date().toISOString(),
@@ -1277,9 +1505,20 @@ export function useFleetStore() {
                 status: 'Active',
                 created_at: new Date().toISOString().slice(0, 10),
               };
+              const initialMembership: CompanyMembership = {
+                id: `${fbUser.uid}_${isolatedCompanyId}`,
+                user_id: fbUser.uid,
+                user_email: email,
+                company_id: isolatedCompanyId,
+                company_name: companyLabel,
+                role: (userDocData.role === 'superadmin' ? 'owner' : userDocData.role),
+                status: 'Active',
+                created_at: new Date().toISOString(),
+              };
               if (mode !== 'offline') {
                 await setDoc(doc(db, 'companies', isolatedCompanyId), cleanForFirestore(companyDocData)).catch(() => {});
                 await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData)).catch(() => {});
+                await setDoc(doc(db, 'company_memberships', initialMembership.id), cleanForFirestore(initialMembership)).catch(() => {});
               }
             }
           }
@@ -1288,12 +1527,66 @@ export function useFleetStore() {
           if (mode !== 'offline') {
             await setDoc(doc(db, 'users', fbUser.uid), cleanForFirestore(userDocData), { merge: true }).catch(() => {});
           }
+        } else if (!isSuper && mode !== 'offline' && email) {
+          // Claim any additional company invites for an existing user into company_memberships
+          try {
+            const extraInvitesSnap = await liteGetDocs(
+              liteQuery(
+                liteCollection(liteDb, 'staff_invites'),
+                liteWhere('email', '==', email),
+                liteWhere('status', '==', 'Pending'),
+                liteLimit(10)
+              )
+            );
+            for (const invDoc of extraInvitesSnap.docs) {
+              const inv = invDoc.data() as StaffInvite;
+              const membershipDoc: CompanyMembership = {
+                id: `${fbUser.uid}_${inv.company_id}`,
+                user_id: fbUser.uid,
+                user_email: email,
+                company_id: inv.company_id,
+                company_name: inv.company_name || inv.company_id,
+                role: inv.role,
+                branch_id: inv.branch_id,
+                allowed_branch_ids: inv.allowed_branch_ids,
+                status: 'Active',
+                created_at: new Date().toISOString(),
+              };
+              await setDoc(doc(db, 'company_memberships', membershipDoc.id), cleanForFirestore(membershipDoc)).catch(() => {});
+              await updateDoc(doc(db, 'staff_invites', inv.id), {
+                status: 'Accepted',
+                accepted_at: new Date().toISOString(),
+              }).catch(() => {});
+            }
+          } catch {
+            // Non-blocking
+          }
         }
 
         if (!isSuper && !companyDocData && userDocData.company_id && mode !== 'offline') {
           const compSnap = await smartGetDoc(doc(db, 'companies', userDocData.company_id));
           if (compSnap.exists()) {
             companyDocData = compSnap.data() as Company;
+          }
+        }
+
+        if (!isSuper && mode !== 'offline' && userDocData.company_id && userDocData.role !== 'superadmin') {
+          const primaryMembershipId = `${fbUser.uid}_${userDocData.company_id}`;
+          const existingMembSnap = await smartGetDoc(doc(db, 'company_memberships', primaryMembershipId)).catch(() => null);
+          if (!existingMembSnap || !existingMembSnap.exists()) {
+            const seedMembership: CompanyMembership = {
+              id: primaryMembershipId,
+              user_id: fbUser.uid,
+              user_email: email,
+              company_id: userDocData.company_id,
+              company_name: companyDocData?.name || userDocData.company_id,
+              role: userDocData.role,
+              branch_id: userDocData.branch_id,
+              allowed_branch_ids: userDocData.allowed_branch_ids,
+              status: 'Active',
+              created_at: new Date().toISOString(),
+            };
+            await setDoc(doc(db, 'company_memberships', primaryMembershipId), cleanForFirestore(seedMembership)).catch(() => {});
           }
         }
 
@@ -1340,6 +1633,7 @@ export function useFleetStore() {
             companies: [resolvedCompany],
             users: [userDocData!],
             staffInvites: [],
+            quoteRequests: [],
             settings: { ...DEFAULT_COMPANY_SETTINGS, company_id: activeCompanyId },
             vehicles: [],
             drivers: [],
@@ -1364,6 +1658,8 @@ export function useFleetStore() {
         console.warn('Auth profile hydration notice:', err);
       }
     };
+
+    syncSessionRef.current = syncSessionForUser;
 
     unsubscribeAuth = onAuthStateChanged(auth, (fbUser: FirebaseUser | null) => {
       void syncSessionForUser(fbUser);
@@ -1428,6 +1724,166 @@ export function useFleetStore() {
   const isLiveStorefrontSync = () =>
     isLiveSyncEnabled() || state.currentCompany.id !== INITIAL_COMPANY.id;
 
+  const hasFinanceWriteRole = () =>
+    ['owner', 'manager', 'accountant', 'superadmin'].includes(state.currentUser.role);
+
+  const hasOtherActiveBookingToday = (
+    vehicleId: string,
+    excludeBookingId: string,
+    bookingsList: Booking[] = state.bookings
+  ): boolean => {
+    const today = new Date().toISOString().split('T')[0];
+    return bookingsList.some(
+      (b) =>
+        b.id !== excludeBookingId &&
+        b.vehicle_id === vehicleId &&
+        b.status !== 'Cancelled' &&
+        b.status !== 'Completed' &&
+        b.start_date <= today &&
+        b.end_date >= today
+    );
+  };
+
+  const buildPaymentFromBooking = (
+    booking: Booking,
+    overrideStatus?: PaymentRecordStatus,
+    overrideAmount?: number
+  ): PaymentRecord => {
+    const depositPct = Number(state.settings.storefront_deposit_percent || 30);
+    const derivedStatus: PaymentRecordStatus =
+      overrideStatus ||
+      (booking.payment_status === 'Fully Paid'
+        ? 'Paid'
+        : booking.payment_status === 'Deposit Paid (MoMo)'
+        ? 'Partially Paid'
+        : 'Pending');
+    const derivedAmount =
+      overrideAmount !== undefined
+        ? overrideAmount
+        : derivedStatus === 'Paid'
+        ? booking.total_rwf || 0
+        : derivedStatus === 'Partially Paid'
+        ? Math.round(((booking.total_rwf || 0) * depositPct) / 100)
+        : 0;
+    const customerMatch = state.customers.find(
+      (c) =>
+        (booking.client_email && c.email?.toLowerCase() === booking.client_email.toLowerCase()) ||
+        (booking.client_phone && c.phone === booking.client_phone)
+    );
+
+    return {
+      id: generateUniqueId('pay'),
+      company_id: booking.company_id || state.currentCompany.id,
+      booking_id: booking.id,
+      customer_name: booking.client_name,
+      customer_phone: booking.client_phone,
+      organization: customerMatch?.organization,
+      amount_rwf: derivedAmount,
+      expected_amount_rwf: booking.total_rwf || 0,
+      payment_method: booking.payment_method || 'MTN Mobile Money',
+      ebm_receipt_number:
+        derivedStatus === 'Paid'
+          ? `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`
+          : undefined,
+      date: new Date().toISOString().split('T')[0],
+      status: derivedStatus,
+      notes: `Auto-linked to booking #${booking.id}`,
+      created_at: new Date().toISOString().split('T')[0],
+    };
+  };
+
+  const ensurePaymentRecordForBooking = (
+    booking: Booking,
+    options?: { status?: PaymentRecordStatus; amountRwf?: number }
+  ): PaymentRecord | null => {
+    const existing = state.payments.find(
+      (p) => p.booking_id === booking.id && p.status !== 'Refunded'
+    );
+    if (existing) return existing;
+    if (!state.isDemoMode && !(isLiveSyncEnabled() && hasFinanceWriteRole())) {
+      return null;
+    }
+    const newPayment = buildPaymentFromBooking(booking, options?.status, options?.amountRwf);
+    if (isLiveSyncEnabled() && hasFinanceWriteRole()) {
+      setDoc(doc(db, 'payments', newPayment.id), cleanForFirestore(newPayment)).catch((err) =>
+        handleFirestoreError(err, OperationType.CREATE, `payments/${newPayment.id}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.some((p) => p.booking_id === booking.id && p.status !== 'Refunded')
+        ? prev.payments
+        : [newPayment, ...prev.payments],
+    }));
+    return newPayment;
+  };
+
+  const syncLinkedBookingPaymentStatus = (
+    bookingId: string,
+    paymentsList: PaymentRecord[]
+  ) => {
+    const booking = state.bookings.find((b) => b.id === bookingId);
+    if (!booking) return;
+    const activePayments = paymentsList.filter(
+      (p) => p.booking_id === bookingId && p.status !== 'Refunded'
+    );
+    const totalPaid = activePayments.reduce(
+      (sum, p) =>
+        p.status === 'Paid' || p.status === 'Partially Paid' ? sum + (p.amount_rwf || 0) : sum,
+      0
+    );
+    const anyMarkedPaid = activePayments.some((p) => p.status === 'Paid');
+    const nextBookingPaymentStatus: PaymentStatus =
+      anyMarkedPaid || ((booking.total_rwf || 0) > 0 && totalPaid >= booking.total_rwf)
+        ? 'Fully Paid'
+        : totalPaid > 0
+        ? 'Deposit Paid (MoMo)'
+        : 'Pending Payment';
+
+    if (booking.payment_status === nextBookingPaymentStatus) return;
+
+    if (isLiveSyncEnabled() && (booking.status !== 'Completed' || hasFinanceWriteRole())) {
+      updateDoc(doc(db, 'bookings', bookingId), { payment_status: nextBookingPaymentStatus }).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId ? { ...b, payment_status: nextBookingPaymentStatus } : b
+      ),
+    }));
+  };
+
+  const emitPaymentConfirmationNotification = (
+    payment: PaymentRecord,
+    bookingOverride?: Booking
+  ) => {
+    const booking =
+      bookingOverride || state.bookings.find((b) => b.id === payment.booking_id);
+    const matchedCustomer = state.customers.find(
+      (c) =>
+        (booking?.client_email && c.email?.toLowerCase() === booking.client_email.toLowerCase()) ||
+        (payment.customer_phone && c.phone === payment.customer_phone) ||
+        c.name.toLowerCase() === payment.customer_name.toLowerCase()
+    );
+    const recipientEmail = booking?.client_email || matchedCustomer?.email;
+    if (!recipientEmail) return;
+
+    void emitOperationalEvent({
+      eventKey: 'payment.confirmed',
+      recipientName: booking?.client_name || payment.customer_name,
+      recipientEmail,
+      bookingId: payment.booking_id,
+      variables: {
+        booking_id: payment.booking_id,
+        amount_rwf: `${(payment.amount_rwf || 0).toLocaleString()} RWF`,
+        payment_method: payment.payment_method,
+        receipt_number: payment.ebm_receipt_number || payment.id,
+      },
+    });
+  };
+
   const addBooking = async (
     newBooking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>
   ): Promise<{ success: boolean; error?: string; booking?: Booking }> => {
@@ -1453,18 +1909,29 @@ export function useFleetStore() {
       newBooking.driver_id && newBooking.driver_id.trim().length > 0
         ? newBooking.driver_id.trim()
         : 'unassigned';
+    const inferredService = inferBookingServiceType({
+      ...newBooking,
+      id: 'tmp',
+      dispatch_status: 'Unassigned',
+      created_at: new Date().toISOString(),
+    });
+    const hasSpecificDriver = normalizedDriverId !== 'unassigned' && normalizedDriverId !== '';
+    const initialDispatchStatus: CanonicalDispatchStatus = hasSpecificDriver
+      ? 'Awaiting acceptance'
+      : 'Unassigned';
 
     const createdBooking: Booking = {
       ...newBooking,
       company_id: companyId,
       driver_id: normalizedDriverId,
-      id: `bk-${Date.now().toString().slice(-6)}`,
-      dispatch_status: 'Not Sent',
+      service_type: newBooking.service_type || inferredService,
+      id: generateUniqueId('bk'),
+      dispatch_status: initialDispatchStatus,
       created_at: new Date().toISOString(),
     };
 
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Booking Created',
@@ -1513,7 +1980,74 @@ export function useFleetStore() {
       }
     }
 
-    // 3. Local state update after atomic commit succeeds
+    // Optional linked dispatch assignment when a specific driver is selected during creation
+    let createdAssignment: DispatchAssignment | null = null;
+    let createdAssignEvent: DispatchEventRecord | null = null;
+    const assignedDriver = hasSpecificDriver
+      ? state.drivers.find((d) => d.id === normalizedDriverId)
+      : undefined;
+    const bookedVeh = state.vehicles.find((v) => v.id === createdBooking.vehicle_id);
+
+    if (hasSpecificDriver && assignedDriver) {
+      const nowIso = new Date().toISOString();
+      createdAssignment = {
+        id: generateUniqueId('asg'),
+        company_id: companyId,
+        booking_id: createdBooking.id,
+        vehicle_id: createdBooking.vehicle_id,
+        driver_id: assignedDriver.id,
+        branch_id: createdBooking.branch_id || bookedVeh?.branch_id,
+        service_type: createdBooking.service_type || inferredService,
+        status: 'Awaiting acceptance',
+        assigned_by: state.currentUser.name,
+        assigned_at: nowIso,
+        driver_can_view_customer_phone: state.settings.driver_can_view_customer_phone !== false,
+        updated_at: nowIso,
+      };
+      createdAssignEvent = buildDispatchEventRecord({
+        companyId,
+        bookingId: createdBooking.id,
+        assignmentId: createdAssignment.id,
+        vehicleId: createdBooking.vehicle_id,
+        driverId: assignedDriver.id,
+        eventType: 'assigned',
+        fromStatus: 'Unassigned',
+        toStatus: 'Awaiting acceptance',
+        actorName: state.currentUser.name,
+        actorRole: state.currentUser.role,
+        reason: `Assigned ${bookedVeh?.plate_number || 'Vehicle'} & ${assignedDriver.name}`,
+      });
+      if (isLiveSyncEnabled()) {
+        void smartWriteBatch([
+          {
+            type: 'set',
+            collectionName: 'dispatch_assignments',
+            docId: createdAssignment.id,
+            data: cleanForFirestore(createdAssignment),
+          },
+          {
+            type: 'set',
+            collectionName: 'dispatch_events',
+            docId: createdAssignEvent.id,
+            data: cleanForFirestore(createdAssignEvent),
+          },
+        ]).catch(() => {});
+      }
+    }
+
+    // 3. Create linked payment record immediately when user has finance write permission (or demo)
+    let createdPayment: PaymentRecord | null = null;
+    if (state.isDemoMode || (isLiveSyncEnabled() && hasFinanceWriteRole())) {
+      const paymentDoc = buildPaymentFromBooking(createdBooking);
+      createdPayment = paymentDoc;
+      if (isLiveSyncEnabled() && hasFinanceWriteRole()) {
+        setDoc(doc(db, 'payments', paymentDoc.id), cleanForFirestore(paymentDoc)).catch((err) =>
+          handleFirestoreError(err, OperationType.CREATE, `payments/${paymentDoc.id}`)
+        );
+      }
+    }
+
+    // 4. Local state update after atomic commit succeeds
     setState((prev) => {
       const updatedVehicles = prev.vehicles.map((v) => {
         if (v.id === createdBooking.vehicle_id && isStartingToday) {
@@ -1526,38 +2060,166 @@ export function useFleetStore() {
         ...prev,
         bookings: [createdBooking, ...prev.bookings],
         vehicles: updatedVehicles,
+        payments: createdPayment ? [createdPayment, ...prev.payments] : prev.payments,
+        dispatchAssignments: createdAssignment
+          ? [createdAssignment, ...prev.dispatchAssignments]
+          : prev.dispatchAssignments,
+        dispatchEvents: createdAssignEvent
+          ? [createdAssignEvent, ...prev.dispatchEvents].slice(0, 250)
+          : prev.dispatchEvents,
         logs: [newLog, ...prev.logs].slice(0, 50),
       };
     });
+
+    // 5. Fire decoupled operational events -> Notification Engine
+    if (createdAssignment && assignedDriver) {
+      void emitOperationalEvent({
+        eventKey: 'dispatch.assigned',
+        recipientName: assignedDriver.name,
+        recipientEmail: assignedDriver.email,
+        driverId: assignedDriver.id,
+        bookingId: createdBooking.id,
+        assignmentId: createdAssignment.id,
+        inAppTitle: `New Dispatch Assignment #${createdBooking.id}`,
+        inAppMessage: `${createdAssignment.service_type}: ${bookedVeh?.model_name || 'Vehicle'} (${bookedVeh?.plate_number || 'Fleet'}) • Pickup ${createdBooking.pickup_location || createdBooking.destination}.`,
+        variables: {
+          driver_name: assignedDriver.name,
+          booking_id: createdBooking.id,
+          service_type: createdAssignment.service_type,
+          vehicle_model: bookedVeh?.model_name || 'Fleet Vehicle',
+          plate_number: bookedVeh?.plate_number || 'TBD',
+          pickup_location: createdBooking.pickup_location || createdBooking.destination,
+          pickup_time: createdBooking.pickup_time || '09:00',
+          destination: createdBooking.destination,
+          start_date: createdBooking.start_date,
+        },
+      });
+    }
+
+    if (createdBooking.client_email) {
+      void emitOperationalEvent({
+        eventKey: createdBooking.status === 'Confirmed' ? 'booking.confirmed' : 'booking.request_received',
+        recipientName: createdBooking.client_name,
+        recipientEmail: createdBooking.client_email,
+        bookingId: createdBooking.id,
+        variables: {
+          booking_id: createdBooking.id,
+          vehicle_model: bookedVeh?.model_name || 'Fleet Vehicle',
+          plate_number: bookedVeh?.plate_number || 'TBD',
+          service_type: createdBooking.service_type || inferredService,
+          pickup_location: createdBooking.pickup_location || createdBooking.destination,
+          pickup_time: createdBooking.pickup_time || '09:00',
+          destination: createdBooking.destination,
+          start_date: createdBooking.start_date,
+          end_date: createdBooking.end_date,
+        },
+      });
+    }
 
     return { success: true, booking: createdBooking };
   };
 
   const updateBookingStatus = (id: string, status: BookingStatus) => {
     const existingBooking = state.bookings.find((b) => b.id === id);
+    if (!existingBooking) return;
+
+    const now = new Date().toISOString();
+    const today = now.split('T')[0];
+    const companyId = existingBooking.company_id || state.currentCompany.id;
+    const bookedVeh = state.vehicles.find((v) => v.id === existingBooking.vehicle_id);
+    const assignedDrv = state.drivers.find((d) => d.id === existingBooking.driver_id);
+    const openAssignment = state.dispatchAssignments.find(
+      (a) =>
+        a.booking_id === id &&
+        !['Completed', 'Cancelled', 'Rejected', 'Failed'].includes(a.status)
+    );
+
+    const nextDispatchStatus: CanonicalDispatchStatus | undefined =
+      status === 'Completed'
+        ? 'Completed'
+        : status === 'Cancelled'
+        ? 'Cancelled'
+        : undefined;
+
+    const shouldMarkVehBooked =
+      status === 'Confirmed' &&
+      existingBooking.start_date <= today &&
+      existingBooking.end_date >= today;
+    const shouldReleaseVeh =
+      (status === 'Completed' || status === 'Cancelled') &&
+      bookedVeh?.status === 'Booked' &&
+      !hasOtherActiveBookingToday(existingBooking.vehicle_id, id);
 
     if (isLiveSyncEnabled()) {
       try {
-        updateDoc(doc(db, 'bookings', id), { status }).catch((err) =>
+        const batchOps: SmartBatchOperation[] = [
+          {
+            type: 'update',
+            collectionName: 'bookings',
+            docId: id,
+            data: cleanForFirestore({
+              status,
+              ...(nextDispatchStatus ? { dispatch_status: nextDispatchStatus } : {}),
+            }),
+          },
+        ];
+        if (openAssignment && nextDispatchStatus) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'dispatch_assignments',
+            docId: openAssignment.id,
+            data: cleanForFirestore({
+              status: nextDispatchStatus,
+              updated_at: now,
+              ...(nextDispatchStatus === 'Completed' ? { completed_at: now } : {}),
+            }),
+          });
+        }
+        if (shouldMarkVehBooked && bookedVeh) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'vehicles',
+            docId: bookedVeh.id,
+            data: { status: 'Booked' },
+          });
+        } else if (shouldReleaseVeh && bookedVeh) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'vehicles',
+            docId: bookedVeh.id,
+            data: { status: 'Available' },
+          });
+        }
+        if ((status === 'Completed' || status === 'Cancelled') && assignedDrv) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'drivers',
+            docId: assignedDrv.id,
+            data:
+              status === 'Completed'
+                ? { status: 'Available', trips_completed: (assignedDrv.trips_completed || 0) + 1 }
+                : { status: 'Available' },
+          });
+        }
+        void smartWriteBatch(batchOps).catch((err) =>
           handleFirestoreError(err, OperationType.UPDATE, `bookings/${id}`)
         );
-        if (existingBooking) {
-          const action = status === 'Cancelled' || status === 'Completed' ? 'release' : 'upsert';
-          void syncVehicleBookingLockSlot({
-            vehicleId: existingBooking.vehicle_id,
-            bookingId: id,
-            action,
-            companyId: existingBooking.company_id || state.currentCompany.id,
-            slot:
-              action === 'upsert'
-                ? {
-                    start_date: existingBooking.start_date,
-                    end_date: existingBooking.end_date,
-                    status,
-                  }
-                : undefined,
-          }).catch((err) => console.warn('Lock slot sync notice:', err));
-        }
+
+        const action = status === 'Cancelled' || status === 'Completed' ? 'release' : 'upsert';
+        void syncVehicleBookingLockSlot({
+          vehicleId: existingBooking.vehicle_id,
+          bookingId: id,
+          action,
+          companyId,
+          slot:
+            action === 'upsert'
+              ? {
+                  start_date: existingBooking.start_date,
+                  end_date: existingBooking.end_date,
+                  status,
+                }
+              : undefined,
+        }).catch((err) => console.warn('Lock slot sync notice:', err));
       } catch (err) {
         console.warn('Firestore updateBookingStatus notice:', err);
       }
@@ -1565,8 +2227,288 @@ export function useFleetStore() {
 
     setState((prev) => ({
       ...prev,
-      bookings: prev.bookings.map((b) => (b.id === id ? { ...b, status } : b)),
+      bookings: prev.bookings.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              status,
+              ...(nextDispatchStatus ? { dispatch_status: nextDispatchStatus } : {}),
+            }
+          : b
+      ),
+      dispatchAssignments:
+        openAssignment && nextDispatchStatus
+          ? prev.dispatchAssignments.map((a) =>
+              a.id === openAssignment.id
+                ? {
+                    ...a,
+                    status: nextDispatchStatus,
+                    updated_at: now,
+                    ...(nextDispatchStatus === 'Completed' ? { completed_at: now } : {}),
+                  }
+                : a
+            )
+          : prev.dispatchAssignments,
+      vehicles: prev.vehicles.map((v) => {
+        if (v.id !== existingBooking.vehicle_id) return v;
+        if (shouldMarkVehBooked) return { ...v, status: 'Booked' as VehicleStatus };
+        if (shouldReleaseVeh) return { ...v, status: 'Available' as VehicleStatus };
+        return v;
+      }),
+      drivers:
+        (status === 'Completed' || status === 'Cancelled') && assignedDrv
+          ? prev.drivers.map((d) =>
+              d.id === assignedDrv.id
+                ? {
+                    ...d,
+                    status: 'Available' as DriverStatus,
+                    ...(status === 'Completed' ? { trips_completed: (d.trips_completed || 0) + 1 } : {}),
+                  }
+                : d
+            )
+          : prev.drivers,
     }));
+
+    if (status === 'Confirmed' || status === 'Completed') {
+      ensurePaymentRecordForBooking({ ...existingBooking, status });
+    }
+
+    if (existingBooking.client_email && existingBooking.status !== status) {
+      if (status === 'Confirmed') {
+        void emitOperationalEvent({
+          eventKey: 'booking.confirmed',
+          recipientName: existingBooking.client_name,
+          recipientEmail: existingBooking.client_email,
+          bookingId: existingBooking.id,
+          variables: {
+            booking_id: existingBooking.id,
+            vehicle_model: bookedVeh?.model_name || 'Fleet Vehicle',
+            plate_number: bookedVeh?.plate_number || 'TBD',
+            service_type: existingBooking.service_type || inferBookingServiceType(existingBooking),
+            pickup_location: existingBooking.pickup_location || existingBooking.destination,
+            pickup_time: existingBooking.pickup_time || '09:00',
+            destination: existingBooking.destination,
+            start_date: existingBooking.start_date,
+            end_date: existingBooking.end_date,
+          },
+        });
+      } else if (status === 'Completed') {
+        void emitOperationalEvent({
+          eventKey: 'trip.completed',
+          recipientName: existingBooking.client_name,
+          recipientEmail: existingBooking.client_email,
+          bookingId: existingBooking.id,
+          variables: {
+            booking_id: existingBooking.id,
+            driver_name: assignedDrv?.name || 'Your Chauffeur',
+            vehicle_model: bookedVeh?.model_name || 'Assigned Vehicle',
+            plate_number: bookedVeh?.plate_number || 'N/A',
+            pickup_location: existingBooking.pickup_location || existingBooking.destination,
+            destination: existingBooking.destination,
+          },
+        });
+      } else if (status === 'Cancelled') {
+        void emitOperationalEvent({
+          eventKey: 'booking.cancelled',
+          recipientName: existingBooking.client_name,
+          recipientEmail: existingBooking.client_email,
+          bookingId: existingBooking.id,
+          variables: {
+            booking_id: existingBooking.id,
+            reason: 'Cancelled by fleet operations',
+          },
+        });
+      }
+    }
+  };
+
+  const rescheduleBooking = async (
+    bookingId: string,
+    nextVehicleId: string,
+    nextStartDate: string,
+    nextEndDate: string,
+    reason?: string,
+    overrideTotalRwf?: number
+  ): Promise<{ success: boolean; error?: string }> => {
+    const existing = state.bookings.find((b) => b.id === bookingId);
+    if (!existing) {
+      return { success: false, error: 'Booking not found.' };
+    }
+    if (!nextStartDate || !nextEndDate || nextStartDate > nextEndDate) {
+      return { success: false, error: 'Return date must be on or after pickup date.' };
+    }
+
+    const collision = checkBookingCollision(
+      nextVehicleId,
+      nextStartDate,
+      nextEndDate,
+      state.bookings,
+      bookingId,
+      state.maintenance
+    );
+    if (collision.hasCollision) {
+      return {
+        success: false,
+        error: collision.conflictReason || 'Selected dates conflict with another booking or garage schedule.',
+      };
+    }
+
+    if (existing.driver_id && existing.driver_id !== 'unassigned') {
+      const driverCollision = checkDriverCollision(
+        existing.driver_id,
+        nextStartDate,
+        nextEndDate,
+        state.bookings,
+        bookingId
+      );
+      if (driverCollision.hasCollision) {
+        return {
+          success: false,
+          error: `Assigned driver has another booking (${driverCollision.conflictingBooking?.client_name || 'conflict'}) during those dates.`,
+        };
+      }
+    }
+
+    const targetVeh = state.vehicles.find((v) => v.id === nextVehicleId);
+    const days = Math.max(1, calculateDays(nextStartDate, nextEndDate));
+    const recalculatedTotal =
+      overrideTotalRwf !== undefined && overrideTotalRwf > 0
+        ? overrideTotalRwf
+        : targetVeh
+        ? days * targetVeh.daily_rate_rwf
+        : existing.total_rwf;
+
+    const rescheduleNote = reason?.trim()
+      ? `${existing.notes ? `${existing.notes} | ` : ''}Rescheduled: ${reason.trim()}`
+      : existing.notes;
+
+    const updates: Partial<Booking> = {
+      vehicle_id: nextVehicleId,
+      start_date: nextStartDate,
+      end_date: nextEndDate,
+      total_rwf: recalculatedTotal,
+      ...(rescheduleNote ? { notes: rescheduleNote } : {}),
+    };
+
+    const companyId = existing.company_id || state.currentCompany.id;
+    const today = getTodayIso();
+    const isActiveTodayNew =
+      existing.status !== 'Cancelled' &&
+      existing.status !== 'Completed' &&
+      nextStartDate <= today &&
+      nextEndDate >= today;
+
+    const openAssignment = state.dispatchAssignments.find(
+      (a) =>
+        a.booking_id === bookingId &&
+        !['Completed', 'Cancelled', 'Rejected', 'Failed'].includes(a.status)
+    );
+
+    const newLog: ActivityLog = {
+      id: generateUniqueId('log'),
+      company_id: companyId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      action: 'Booking Rescheduled',
+      details: `#${existing.id} (${existing.client_name}) moved to ${nextStartDate} – ${nextEndDate}${
+        targetVeh ? ` on ${targetVeh.plate_number}` : ''
+      }.${reason ? ` Reason: ${reason}` : ''}`,
+      category: 'booking',
+    };
+
+    if (isLiveSyncEnabled()) {
+      try {
+        await updateDoc(doc(db, 'bookings', bookingId), cleanForFirestore(updates));
+        if (openAssignment && openAssignment.vehicle_id !== nextVehicleId) {
+          await updateDoc(doc(db, 'dispatch_assignments', openAssignment.id), {
+            vehicle_id: nextVehicleId,
+            updated_at: new Date().toISOString(),
+          }).catch(() => {});
+        }
+        if (existing.vehicle_id !== nextVehicleId) {
+          await syncVehicleBookingLockSlot({
+            vehicleId: existing.vehicle_id,
+            bookingId,
+            action: 'release',
+            companyId,
+          }).catch(() => {});
+        }
+        await syncVehicleBookingLockSlot({
+          vehicleId: nextVehicleId,
+          bookingId,
+          action:
+            existing.status === 'Cancelled' || existing.status === 'Completed' ? 'release' : 'upsert',
+          companyId,
+          slot: {
+            start_date: nextStartDate,
+            end_date: nextEndDate,
+            status: existing.status,
+          },
+        }).catch(() => {});
+        void setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+      } catch (err) {
+        console.warn('Firestore rescheduleBooking notice:', err);
+        return {
+          success: false,
+          error: 'Could not save rescheduled booking dates.',
+        };
+      }
+    }
+
+    setState((prev) => {
+      const updatedBookings = prev.bookings.map((b) =>
+        b.id === bookingId ? { ...b, ...updates } : b
+      );
+      const oldVehicleStillBookedToday = hasOtherActiveBookingToday(
+        existing.vehicle_id,
+        bookingId,
+        updatedBookings
+      );
+      return {
+        ...prev,
+        bookings: updatedBookings,
+        dispatchAssignments: openAssignment
+          ? prev.dispatchAssignments.map((a) =>
+              a.id === openAssignment.id
+                ? { ...a, vehicle_id: nextVehicleId, updated_at: new Date().toISOString() }
+                : a
+            )
+          : prev.dispatchAssignments,
+        vehicles: prev.vehicles.map((v) => {
+          if (v.id === nextVehicleId && isActiveTodayNew && v.status === 'Available') {
+            return { ...v, status: 'Booked' as VehicleStatus };
+          }
+          if (
+            v.id === existing.vehicle_id &&
+            v.id !== nextVehicleId &&
+            v.status === 'Booked' &&
+            !oldVehicleStillBookedToday
+          ) {
+            return { ...v, status: 'Available' as VehicleStatus };
+          }
+          return v;
+        }),
+        logs: [newLog, ...prev.logs].slice(0, 50),
+      };
+    });
+
+    if (existing.client_email) {
+      void emitOperationalEvent({
+        eventKey: 'booking.changed',
+        recipientName: existing.client_name,
+        recipientEmail: existing.client_email,
+        bookingId: existing.id,
+        variables: {
+          booking_id: existing.id,
+          vehicle_model: targetVeh?.model_name || 'Assigned Vehicle',
+          plate_number: targetVeh?.plate_number || 'TBD',
+          start_date: nextStartDate,
+          end_date: nextEndDate,
+          reason: reason || 'Schedule adjusted by fleet operations',
+        },
+      });
+    }
+
+    return { success: true };
   };
 
   const updateBooking = (id: string, updates: Partial<Booking>) => {
@@ -1604,6 +2546,42 @@ export function useFleetStore() {
       ...prev,
       bookings: prev.bookings.map((b) => (b.id === id ? { ...b, ...updates } : b)),
     }));
+
+    // Synchronize linked PaymentRecord & customer notification if payment_status changed from BookingsView
+    if (
+      existingBooking &&
+      updates.payment_status &&
+      updates.payment_status !== existingBooking.payment_status &&
+      (state.isDemoMode || (isLiveSyncEnabled() && hasFinanceWriteRole()))
+    ) {
+      const targetPayStatus: PaymentRecordStatus =
+        updates.payment_status === 'Fully Paid'
+          ? 'Paid'
+          : updates.payment_status === 'Deposit Paid (MoMo)'
+          ? 'Partially Paid'
+          : 'Pending';
+      const existingPayment = state.payments.find(
+        (p) => p.booking_id === id && p.status !== 'Refunded'
+      );
+      if (existingPayment) {
+        const depositPct = Number(state.settings.storefront_deposit_percent || 30);
+        const nextAmount =
+          targetPayStatus === 'Paid'
+            ? existingPayment.expected_amount_rwf || existingBooking.total_rwf
+            : targetPayStatus === 'Partially Paid'
+            ? Math.round(((existingBooking.total_rwf || 0) * depositPct) / 100)
+            : 0;
+        updatePaymentStatus(existingPayment.id, targetPayStatus, nextAmount);
+      } else {
+        const created = ensurePaymentRecordForBooking({
+          ...existingBooking,
+          ...updates,
+        });
+        if (created && (created.status === 'Paid' || created.status === 'Partially Paid')) {
+          emitPaymentConfirmationNotification(created, { ...existingBooking, ...updates });
+        }
+      }
+    }
   };
 
   const deleteBooking = (id: string) => {
@@ -1806,7 +2784,43 @@ export function useFleetStore() {
     }));
   };
 
-  const addVehicle = (vehicle: Omit<Vehicle, 'id'>) => {
+  const addVehicle = (
+    vehicle: Omit<Vehicle, 'id'>
+  ): { success: boolean; error?: string; vehicle?: Vehicle } => {
+    const companyId = vehicle.company_id || state.currentCompany.id;
+    const normalizedPlate = vehicle.plate_number.trim().toUpperCase();
+
+    const activeCompanyVehicles = state.vehicles.filter(
+      (v) =>
+        (v.company_id || state.currentCompany.id) === companyId &&
+        v.status !== 'Archived' &&
+        !v.is_archived
+    );
+
+    const activePlan =
+      state.platformPlans.find((p) => p.tier_key === state.activeTierId) ||
+      SUBSCRIPTION_TIERS.find((t) => t.id === state.activeTierId);
+    const maxVehicles = activePlan?.max_vehicles ?? 999;
+
+    if (activeCompanyVehicles.length >= maxVehicles) {
+      return {
+        success: false,
+        error: `Fleet limit reached (${activeCompanyVehicles.length}/${maxVehicles} vehicles on ${
+          activePlan?.name || state.activeTierId
+        } plan). Upgrade your plan or archive an inactive vehicle.`,
+      };
+    }
+
+    const duplicatePlate = activeCompanyVehicles.find(
+      (v) => v.plate_number.trim().toUpperCase() === normalizedPlate
+    );
+    if (duplicatePlate) {
+      return {
+        success: false,
+        error: `Number plate ${normalizedPlate} is already registered to ${duplicatePlate.model_name}.`,
+      };
+    }
+
     const normalizedGallery = normalizeVehicleGallery(
       getVehicleGalleryImages(vehicle),
       vehicle.category
@@ -1816,11 +2830,12 @@ export function useFleetStore() {
       ? vehicle.features.map((f) => f.trim().slice(0, 80)).filter(Boolean).slice(0, 12)
       : undefined;
 
-    const companyId = vehicle.company_id || state.currentCompany.id;
     const newVehicle: Vehicle = {
       ...vehicle,
+      plate_number: normalizedPlate,
       company_id: companyId,
-      id: `veh-${Date.now().toString().slice(-5)}`,
+      id: generateUniqueId('veh'),
+      ownership_type: vehicle.ownership_type || 'Company Owned',
       image_url: normalizedGallery.image_url,
       gallery_urls: normalizedGallery.gallery_urls,
       description: cleanedDescription,
@@ -1828,7 +2843,7 @@ export function useFleetStore() {
     };
 
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Vehicle Registered',
@@ -1852,6 +2867,8 @@ export function useFleetStore() {
       vehicles: [...prev.vehicles, newVehicle],
       logs: [newLog, ...prev.logs],
     }));
+
+    return { success: true, vehicle: newVehicle };
   };
 
   const updateVehicle = (id: string, rawUpdates: Partial<Vehicle>) => {
@@ -1912,15 +2929,91 @@ export function useFleetStore() {
     }));
   };
 
-  const deleteVehicle = (id: string) => {
+  const archiveVehicle = (id: string) => {
     const target = state.vehicles.find((v) => v.id === id);
-    const companyId = target?.company_id || state.currentCompany.id;
+    if (!target) return;
+    const archivedAt = new Date().toISOString();
+    const companyId = target.company_id || state.currentCompany.id;
+    const updates: Partial<Vehicle> = {
+      status: 'Archived',
+      is_archived: true,
+      archived_at: archivedAt,
+    };
     const newLog: ActivityLog = {
       id: `log-${Date.now()}`,
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Vehicle Archived',
-      details: `Archived/removed ${target?.model_name || 'Vehicle'} (${target?.plate_number || id}) from active fleet.`,
+      details: `Archived ${target.model_name} (${target.plate_number}) — historical bookings and financial logs preserved.`,
+      category: 'fleet',
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'vehicles', id), cleanForFirestore(updates)).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `vehicles/${id}`)
+      );
+      setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+    }
+
+    setState((prev) => ({
+      ...prev,
+      vehicles: prev.vehicles.map((v) => (v.id === id ? { ...v, ...updates } : v)),
+      logs: [newLog, ...prev.logs],
+    }));
+  };
+
+  const restoreVehicle = (id: string) => {
+    const target = state.vehicles.find((v) => v.id === id);
+    if (!target) return;
+    const companyId = target.company_id || state.currentCompany.id;
+    const today = getTodayIso();
+    const hasBookingToday = state.bookings.some(
+      (b) =>
+        b.vehicle_id === id &&
+        b.status !== 'Cancelled' &&
+        b.status !== 'Completed' &&
+        b.start_date <= today &&
+        b.end_date >= today
+    );
+    const restoredStatus: VehicleStatus = hasBookingToday ? 'Booked' : 'Available';
+    const updates: Partial<Vehicle> = {
+      status: restoredStatus,
+      is_archived: false,
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'vehicles', id), cleanForFirestore(updates)).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `vehicles/${id}`)
+      );
+    }
+
+    setState((prev) => ({
+      ...prev,
+      vehicles: prev.vehicles.map((v) =>
+        v.id === id ? { ...v, status: restoredStatus, is_archived: false, archived_at: undefined } : v
+      ),
+    }));
+  };
+
+  const deleteVehicle = (id: string) => {
+    const target = state.vehicles.find((v) => v.id === id);
+    const hasLinkedHistory =
+      state.bookings.some((b) => b.vehicle_id === id) ||
+      state.maintenance.some((m) => m.vehicle_id === id) ||
+      state.expenses.some((e) => e.vehicle_id === id);
+
+    if (hasLinkedHistory) {
+      archiveVehicle(id);
+      return;
+    }
+
+    const companyId = target?.company_id || state.currentCompany.id;
+    const newLog: ActivityLog = {
+      id: `log-${Date.now()}`,
+      company_id: companyId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      action: 'Vehicle Removed',
+      details: `Removed unused vehicle ${target?.model_name || 'Vehicle'} (${target?.plate_number || id}) from fleet.`,
       category: 'fleet',
     };
 
@@ -2030,13 +3123,13 @@ export function useFleetStore() {
     const newDriver: Driver = {
       ...driver,
       company_id: companyId,
-      id: `drv-${Date.now().toString().slice(-5)}`,
+      id: generateUniqueId('drv'),
       trips_completed: 0,
       rating: 5.0,
     };
 
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Driver Onboarded',
@@ -2143,9 +3236,35 @@ export function useFleetStore() {
     const booking = state.bookings.find((b) => b.id === bookingId);
     if (!booking) return;
 
+    const now = new Date().toISOString();
     const companyId = booking.company_id || state.currentCompany.id;
+    const bookedVeh = state.vehicles.find((v) => v.id === booking.vehicle_id);
+    const curDriver = state.drivers.find((d) => d.id === booking.driver_id);
+    const openAssignment = state.dispatchAssignments.find(
+      (a) =>
+        a.booking_id === bookingId &&
+        !['Completed', 'Cancelled', 'Rejected', 'Failed'].includes(a.status)
+    );
+    const shouldReleaseVeh =
+      Boolean(booking.vehicle_id) &&
+      !hasOtherActiveBookingToday(booking.vehicle_id, bookingId);
+
+    const completionEvent = buildDispatchEventRecord({
+      companyId,
+      bookingId: booking.id,
+      assignmentId: openAssignment?.id,
+      vehicleId: booking.vehicle_id,
+      driverId: booking.driver_id,
+      eventType: 'completed',
+      fromStatus: normalizeDispatchStatus(booking.dispatch_status),
+      toStatus: 'Completed',
+      actorName: curDriver?.name || state.currentUser.name,
+      actorRole: state.currentUser.role,
+      reason: 'Completed via driver trip completion',
+    });
+
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Trip Completed',
@@ -2155,18 +3274,62 @@ export function useFleetStore() {
 
     if (isLiveSyncEnabled()) {
       try {
-        updateDoc(doc(db, 'bookings', bookingId), { status: 'Completed' }).catch((err) =>
+        const batchOps: SmartBatchOperation[] = [
+          {
+            type: 'update',
+            collectionName: 'bookings',
+            docId: bookingId,
+            data: { status: 'Completed', dispatch_status: 'Completed' },
+          },
+          {
+            type: 'set',
+            collectionName: 'dispatch_events',
+            docId: completionEvent.id,
+            data: cleanForFirestore(completionEvent),
+          },
+          {
+            type: 'set',
+            collectionName: 'activity_logs',
+            docId: newLog.id,
+            data: cleanForFirestore(newLog),
+          },
+        ];
+        if (openAssignment) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'dispatch_assignments',
+            docId: openAssignment.id,
+            data: { status: 'Completed', completed_at: now, updated_at: now },
+          });
+        }
+        if (curDriver) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'drivers',
+            docId: curDriver.id,
+            data: {
+              status: 'Available',
+              trips_completed: (curDriver.trips_completed || 0) + 1,
+            },
+          });
+        }
+        if (shouldReleaseVeh && booking.vehicle_id) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'vehicles',
+            docId: booking.vehicle_id,
+            data: { status: 'Available' },
+          });
+        }
+        void smartWriteBatch(batchOps).catch((err) =>
           handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`)
         );
-        if (booking.driver_id) {
-          const curDriver = state.drivers.find((d) => d.id === booking.driver_id);
-          const newCount = (curDriver?.trips_completed || 0) + 1;
-          updateDoc(doc(db, 'drivers', booking.driver_id), { status: 'Available', trips_completed: newCount }).catch(() => {});
-        }
-        if (booking.vehicle_id) {
-          updateDoc(doc(db, 'vehicles', booking.vehicle_id), { status: 'Available' }).catch(() => {});
-        }
-        setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+        void syncVehicleBookingLockSlot({
+          vehicleId: booking.vehicle_id,
+          bookingId: booking.id,
+          action: 'release',
+          companyId,
+        }).catch(() => {});
       } catch (err) {
         console.warn('Firestore completeTrip notice:', err);
       }
@@ -2174,25 +3337,58 @@ export function useFleetStore() {
 
     setState((prev) => {
       const updatedBookings = prev.bookings.map((b) =>
-        b.id === bookingId ? { ...b, status: 'Completed' as BookingStatus } : b
+        b.id === bookingId
+          ? { ...b, status: 'Completed' as BookingStatus, dispatch_status: 'Completed' as CanonicalDispatchStatus }
+          : b
       );
       const updatedDrivers = prev.drivers.map((d) =>
         d.id === booking.driver_id
-          ? { ...d, status: 'Available' as DriverStatus, trips_completed: d.trips_completed + 1 }
+          ? { ...d, status: 'Available' as DriverStatus, trips_completed: (d.trips_completed || 0) + 1 }
           : d
       );
       const updatedVehicles = prev.vehicles.map((v) =>
-        v.id === booking.vehicle_id ? { ...v, status: 'Available' as VehicleStatus } : v
+        shouldReleaseVeh && v.id === booking.vehicle_id
+          ? { ...v, status: 'Available' as VehicleStatus }
+          : v
       );
+      const updatedAssignments = openAssignment
+        ? prev.dispatchAssignments.map((a) =>
+            a.id === openAssignment.id
+              ? { ...a, status: 'Completed' as CanonicalDispatchStatus, completed_at: now, updated_at: now }
+              : a
+          )
+        : prev.dispatchAssignments;
 
       return {
         ...prev,
         bookings: updatedBookings,
         drivers: updatedDrivers,
         vehicles: updatedVehicles,
-        logs: [newLog, ...prev.logs],
+        dispatchAssignments: updatedAssignments,
+        dispatchEvents: [completionEvent, ...prev.dispatchEvents].slice(0, 250),
+        logs: [newLog, ...prev.logs].slice(0, 50),
       };
     });
+
+    ensurePaymentRecordForBooking({ ...booking, status: 'Completed' });
+
+    if (booking.client_email) {
+      void emitOperationalEvent({
+        eventKey: 'trip.completed',
+        recipientName: booking.client_name,
+        recipientEmail: booking.client_email,
+        bookingId: booking.id,
+        assignmentId: openAssignment?.id,
+        variables: {
+          booking_id: booking.id,
+          driver_name: curDriver?.name || 'Your Chauffeur',
+          vehicle_model: bookedVeh?.model_name || 'Assigned Vehicle',
+          plate_number: bookedVeh?.plate_number || 'N/A',
+          pickup_location: booking.pickup_location || booking.destination,
+          destination: booking.destination,
+        },
+      });
+    }
   };
 
   const assignDriverToBooking = (
@@ -2223,9 +3419,45 @@ export function useFleetStore() {
       };
     }
 
+    const now = new Date().toISOString();
     const companyId = booking.company_id || state.currentCompany.id;
+    const vehicle = state.vehicles.find((v) => v.id === booking.vehicle_id);
+    const existingAssignment = state.dispatchAssignments.find(
+      (a) => a.booking_id === booking.id && !['Completed', 'Cancelled', 'Rejected'].includes(a.status)
+    );
+    const assignmentId = existingAssignment?.id || generateUniqueId('asg');
+    const assignment: DispatchAssignment = {
+      ...(existingAssignment || {}),
+      id: assignmentId,
+      company_id: companyId,
+      booking_id: booking.id,
+      vehicle_id: booking.vehicle_id,
+      driver_id: driver.id,
+      branch_id: booking.branch_id || vehicle?.branch_id,
+      service_type: inferBookingServiceType(booking),
+      status: 'Awaiting acceptance',
+      assigned_by: state.currentUser.name,
+      assigned_at: now,
+      driver_can_view_customer_phone: state.settings.driver_can_view_customer_phone !== false,
+      updated_at: now,
+    };
+
+    const assignEvent = buildDispatchEventRecord({
+      companyId,
+      bookingId: booking.id,
+      assignmentId,
+      vehicleId: booking.vehicle_id,
+      driverId: driver.id,
+      eventType: existingAssignment ? 'reassigned' : 'assigned',
+      fromStatus: normalizeDispatchStatus(booking.dispatch_status),
+      toStatus: 'Awaiting acceptance',
+      actorName: state.currentUser.name,
+      actorRole: state.currentUser.role,
+      reason: `Assigned ${vehicle?.plate_number || 'Vehicle'} & ${driver.name}`,
+    });
+
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Driver Assigned',
@@ -2235,10 +3467,32 @@ export function useFleetStore() {
 
     if (isLiveSyncEnabled()) {
       try {
-        updateDoc(doc(db, 'bookings', bookingId), { driver_id: driverId }).catch((err) =>
-          handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`)
-        );
-        setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+        void smartWriteBatch([
+          {
+            type: 'set',
+            collectionName: 'dispatch_assignments',
+            docId: assignmentId,
+            data: cleanForFirestore(assignment),
+          },
+          {
+            type: 'update',
+            collectionName: 'bookings',
+            docId: bookingId,
+            data: { driver_id: driverId, dispatch_status: 'Awaiting acceptance' },
+          },
+          {
+            type: 'set',
+            collectionName: 'dispatch_events',
+            docId: assignEvent.id,
+            data: cleanForFirestore(assignEvent),
+          },
+          {
+            type: 'set',
+            collectionName: 'activity_logs',
+            docId: newLog.id,
+            data: cleanForFirestore(newLog),
+          },
+        ]).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingId}`));
       } catch (err) {
         console.warn('Firestore assignDriver notice:', err);
       }
@@ -2246,9 +3500,40 @@ export function useFleetStore() {
 
     setState((prev) => ({
       ...prev,
-      bookings: prev.bookings.map((b) => (b.id === bookingId ? { ...b, driver_id: driverId } : b)),
-      logs: [newLog, ...prev.logs],
+      dispatchAssignments: [
+        assignment,
+        ...prev.dispatchAssignments.filter((a) => a.id !== assignmentId),
+      ],
+      dispatchEvents: [assignEvent, ...prev.dispatchEvents].slice(0, 250),
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? { ...b, driver_id: driverId, dispatch_status: 'Awaiting acceptance' }
+          : b
+      ),
+      logs: [newLog, ...prev.logs].slice(0, 50),
     }));
+
+    void emitOperationalEvent({
+      eventKey: 'dispatch.assigned',
+      recipientName: driver.name,
+      recipientEmail: driver.email,
+      driverId: driver.id,
+      bookingId: booking.id,
+      assignmentId,
+      inAppTitle: `New Dispatch Assignment #${booking.id}`,
+      inAppMessage: `${assignment.service_type}: ${vehicle?.model_name || 'Fleet Vehicle'} (${vehicle?.plate_number || 'N/A'}) • Pickup ${booking.pickup_location || booking.destination}.`,
+      variables: {
+        driver_name: driver.name,
+        booking_id: booking.id,
+        service_type: assignment.service_type,
+        vehicle_model: vehicle?.model_name || 'Fleet Vehicle',
+        plate_number: vehicle?.plate_number || 'N/A',
+        pickup_location: booking.pickup_location || booking.destination,
+        pickup_time: booking.pickup_time || '09:00',
+        destination: booking.destination,
+        start_date: booking.start_date,
+      },
+    });
 
     return { success: true };
   };
@@ -2258,7 +3543,7 @@ export function useFleetStore() {
     const newCustomer: Customer = {
       ...customer,
       company_id: companyId,
-      id: `cust-${Date.now().toString().slice(-6)}`,
+      id: generateUniqueId('cust'),
       created_at: new Date().toISOString().split('T')[0],
       total_spent_rwf: customer.total_spent_rwf || 0,
       total_bookings_count: customer.total_bookings_count || 0,
@@ -2266,7 +3551,7 @@ export function useFleetStore() {
     };
 
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Customer Profile Created',
@@ -2398,13 +3683,17 @@ export function useFleetStore() {
     const newPayment: PaymentRecord = {
       ...payment,
       company_id: companyId,
-      id: `pay-${Date.now().toString().slice(-6)}`,
+      id: generateUniqueId('pay'),
       created_at: new Date().toISOString().split('T')[0],
-      ebm_receipt_number: payment.ebm_receipt_number || `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+      ebm_receipt_number:
+        payment.ebm_receipt_number ||
+        (payment.status === 'Paid'
+          ? `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`
+          : undefined),
     };
 
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Payment Recorded',
@@ -2423,28 +3712,65 @@ export function useFleetStore() {
       }
     }
 
+    const nextPaymentsList = [newPayment, ...state.payments];
     setState((prev) => ({
       ...prev,
       payments: [newPayment, ...prev.payments],
-      logs: [newLog, ...prev.logs],
+      logs: [newLog, ...prev.logs].slice(0, 50),
     }));
+
+    if (newPayment.booking_id) {
+      syncLinkedBookingPaymentStatus(newPayment.booking_id, nextPaymentsList);
+    }
+
+    if (newPayment.status === 'Paid' || newPayment.status === 'Partially Paid') {
+      emitPaymentConfirmationNotification(newPayment);
+    }
+
     return newPayment;
   };
 
-  const updatePaymentStatus = (id: string, status: PaymentRecordStatus, amountPaid?: number) => {
+  const updatePaymentStatus = (
+    id: string,
+    status: PaymentRecordStatus,
+    amountPaid?: number,
+    extra?: {
+      refund_amount_rwf?: number;
+      refund_reason?: string;
+      approved_by?: string;
+      deposit_status?: 'Held' | 'Released' | 'Forfeited';
+    }
+  ) => {
     const target = state.payments.find((p) => p.id === id);
-    const companyId = target?.company_id || state.currentCompany.id;
+    if (!target) return;
+    const companyId = target.company_id || state.currentCompany.id;
     const updates: Partial<PaymentRecord> = { status };
     if (amountPaid !== undefined) {
       updates.amount_rwf = amountPaid;
     }
+    if (extra?.refund_amount_rwf !== undefined) {
+      updates.refund_amount_rwf = extra.refund_amount_rwf;
+    }
+    if (extra?.refund_reason !== undefined) {
+      updates.refund_reason = extra.refund_reason;
+    }
+    if (extra?.approved_by !== undefined) {
+      updates.approved_by = extra.approved_by;
+    }
+    if (extra?.deposit_status !== undefined) {
+      updates.deposit_status = extra.deposit_status;
+    }
+    if (status === 'Paid' && !target.ebm_receipt_number) {
+      updates.ebm_receipt_number = `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    }
 
+    const updatedPayment: PaymentRecord = { ...target, ...updates };
     const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
+      id: generateUniqueId('log'),
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      action: 'Payment Status Updated',
-      details: `Payment #${id} (${target?.customer_name}) marked as ${status}.`,
+      action: status === 'Refunded' ? 'Payment Refunded' : 'Payment Reconciled',
+      details: `Payment #${id} (${target.customer_name}) marked as ${status} (${(updatedPayment.amount_rwf || 0).toLocaleString()} RWF)${extra?.refund_reason ? ` — Reason: ${extra.refund_reason}` : ''}.`,
       category: 'booking',
     };
 
@@ -2459,11 +3785,99 @@ export function useFleetStore() {
       }
     }
 
+    const nextPaymentsList = state.payments.map((p) => (p.id === id ? updatedPayment : p));
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.map((p) => (p.id === id ? updatedPayment : p)),
+      logs: [newLog, ...prev.logs].slice(0, 50),
+    }));
+
+    if (target.booking_id) {
+      syncLinkedBookingPaymentStatus(target.booking_id, nextPaymentsList);
+    }
+
+    const deltaPaid = Math.max(0, (updatedPayment.amount_rwf || 0) - (target.amount_rwf || 0));
+    const becamePaid =
+      (status === 'Paid' && target.status !== 'Paid') ||
+      (status === 'Partially Paid' && deltaPaid > 0);
+
+    if (becamePaid) {
+      const matchedCustomer = state.customers.find(
+        (c) =>
+          (target.customer_phone && c.phone === target.customer_phone) ||
+          c.name.toLowerCase() === target.customer_name.toLowerCase()
+      );
+      if (matchedCustomer && deltaPaid > 0) {
+        const nextSpent = (matchedCustomer.total_spent_rwf || 0) + deltaPaid;
+        const nextBal = Math.max(0, (matchedCustomer.outstanding_balance_rwf || 0) - deltaPaid);
+        if (isLiveSyncEnabled()) {
+          updateDoc(doc(db, 'customers', matchedCustomer.id), {
+            total_spent_rwf: nextSpent,
+            outstanding_balance_rwf: nextBal,
+          }).catch(() => {});
+        }
+        setState((prev) => ({
+          ...prev,
+          customers: prev.customers.map((c) =>
+            c.id === matchedCustomer.id
+              ? { ...c, total_spent_rwf: nextSpent, outstanding_balance_rwf: nextBal }
+              : c
+          ),
+        }));
+      }
+
+      emitPaymentConfirmationNotification(updatedPayment);
+    }
+  };
+
+  const updatePaymentDetails = (
+    id: string,
+    updates: Partial<Pick<PaymentRecord, 'deposit_status' | 'record_type' | 'invoice_number' | 'notes'>>
+  ) => {
+    const target = state.payments.find((p) => p.id === id);
+    if (!target) return;
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'payments', id), cleanForFirestore(updates)).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `payments/${id}`)
+      );
+    }
     setState((prev) => ({
       ...prev,
       payments: prev.payments.map((p) => (p.id === id ? { ...p, ...updates } : p)),
-      logs: [newLog, ...prev.logs],
     }));
+  };
+
+  const reconcileBookingPayment = (
+    bookingId: string,
+    paymentMethod?: PaymentMethod
+  ): PaymentRecord | null => {
+    const booking = state.bookings.find((b) => b.id === bookingId);
+    if (!booking) return null;
+
+    const existing = state.payments.find(
+      (p) => p.booking_id === bookingId && p.status !== 'Refunded'
+    );
+    if (existing) {
+      updatePaymentStatus(existing.id, 'Paid', existing.expected_amount_rwf || booking.total_rwf);
+      return {
+        ...existing,
+        status: 'Paid',
+        amount_rwf: existing.expected_amount_rwf || booking.total_rwf,
+      };
+    }
+
+    return addPaymentRecord({
+      company_id: booking.company_id || state.currentCompany.id,
+      booking_id: booking.id,
+      customer_name: booking.client_name,
+      customer_phone: booking.client_phone,
+      amount_rwf: booking.total_rwf || 0,
+      expected_amount_rwf: booking.total_rwf || 0,
+      payment_method: paymentMethod || booking.payment_method || 'MTN Mobile Money',
+      date: new Date().toISOString().split('T')[0],
+      status: 'Paid',
+      notes: `Reconciled directly from booking #${booking.id}`,
+    });
   };
 
   const generateEBMReceipt = (paymentId: string) => {
@@ -2535,11 +3949,35 @@ export function useFleetStore() {
   };
 
   const updateMaintenanceRecord = (record: MaintenanceRecord) => {
+    const prevRecord = state.maintenance.find((m) => m.id === record.id);
+    const today = getTodayIso();
+    const shouldBeGrounded = record.status === 'In Garage';
+    const wasGrounded = prevRecord?.status === 'In Garage';
+    const hasBookingToday = state.bookings.some(
+      (b) =>
+        b.vehicle_id === record.vehicle_id &&
+        b.status !== 'Cancelled' &&
+        b.status !== 'Completed' &&
+        b.start_date <= today &&
+        b.end_date >= today
+    );
+
+    const nextVehicleStatus: VehicleStatus | null = shouldBeGrounded
+      ? 'Maintenance'
+      : wasGrounded && !shouldBeGrounded
+      ? hasBookingToday
+        ? 'Booked'
+        : 'Available'
+      : null;
+
     if (isLiveSyncEnabled()) {
       try {
         updateDoc(doc(db, 'maintenance', record.id), cleanForFirestore(record)).catch((err) =>
           handleFirestoreError(err, OperationType.UPDATE, `maintenance/${record.id}`)
         );
+        if (nextVehicleStatus) {
+          updateDoc(doc(db, 'vehicles', record.vehicle_id), { status: nextVehicleStatus }).catch(() => {});
+        }
       } catch (err) {
         console.warn('Firestore updateMaintenance notice:', err);
       }
@@ -2548,6 +3986,11 @@ export function useFleetStore() {
     setState((prev) => ({
       ...prev,
       maintenance: prev.maintenance.map((m) => (m.id === record.id ? record : m)),
+      vehicles: nextVehicleStatus
+        ? prev.vehicles.map((v) =>
+            v.id === record.vehicle_id ? { ...v, status: nextVehicleStatus } : v
+          )
+        : prev.vehicles,
     }));
   };
 
@@ -2560,7 +4003,7 @@ export function useFleetStore() {
     const target = state.maintenance.find((m) => m.id === maintenanceId);
     if (!target) return;
 
-    const completionDate = new Date().toISOString().slice(0, 10);
+    const completionDate = getTodayIso();
     const updatedRecord: MaintenanceRecord = {
       ...target,
       status: 'Completed',
@@ -2568,8 +4011,18 @@ export function useFleetStore() {
       cost_rwf: finalCost !== undefined ? finalCost : target.cost_rwf,
     };
 
+    const hasActiveBookingToday = state.bookings.some(
+      (b) =>
+        b.vehicle_id === target.vehicle_id &&
+        b.status !== 'Cancelled' &&
+        b.status !== 'Completed' &&
+        b.start_date <= completionDate &&
+        b.end_date >= completionDate
+    );
+    const releasedStatus: VehicleStatus = hasActiveBookingToday ? 'Booked' : 'Available';
+
     const vehicleUpdates: Partial<Vehicle> = {
-      status: 'Available',
+      status: releasedStatus,
       last_service_date: completionDate,
       last_service_notes: `${target.service_type} at ${target.garage_name}. Cost: ${updatedRecord.cost_rwf.toLocaleString()} RWF.`,
       ...(actualOdometer ? { current_odometer_km: actualOdometer } : {}),
@@ -2582,7 +4035,7 @@ export function useFleetStore() {
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Maintenance Completed',
-      details: `${target.vehicle_plate} released from ${target.garage_name}. Status: Available.`,
+      details: `${target.vehicle_plate} released from ${target.garage_name}. Status: ${releasedStatus}.`,
       category: 'fleet',
     };
 
@@ -2728,8 +4181,12 @@ export function useFleetStore() {
   const addExpenseRecord = (expense: Omit<ExpenseRecord, 'id' | 'created_at'>) => {
     const id = `EXP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const companyId = expense.company_id || state.currentCompany.id;
+    const approverAllowed = canApproveExpenses(state.currentUser.role);
+    const resolvedStatus: ExpenseStatus = approverAllowed ? expense.status : 'Pending';
     const newExpense: ExpenseRecord = {
       ...expense,
+      status: resolvedStatus,
+      approved_by: approverAllowed ? expense.approved_by : undefined,
       company_id: companyId,
       id,
       created_at: new Date().toISOString().slice(0, 10),
@@ -2740,13 +4197,15 @@ export function useFleetStore() {
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: 'Expense Logged',
-      details: `${expense.category} of ${expense.amount_rwf.toLocaleString()} RWF recorded${expense.vehicle_plate ? ` for ${expense.vehicle_plate}` : ''} (${expense.title}).`,
+      details: `${expense.category} of ${expense.amount_rwf.toLocaleString()} RWF recorded${expense.vehicle_plate ? ` for ${expense.vehicle_plate}` : ''} (${expense.title}) [${resolvedStatus}].`,
       category: 'expense',
     };
 
     if (isLiveSyncEnabled()) {
       try {
-        setDoc(doc(db, 'expenses', id), cleanForFirestore(newExpense)).catch(() => {});
+        setDoc(doc(db, 'expenses', id), cleanForFirestore(newExpense)).catch((err) =>
+          handleFirestoreError(err, OperationType.CREATE, `expenses/${id}`)
+        );
         setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
       } catch (err) {
         console.warn('Firestore addExpense notice:', err);
@@ -3362,12 +4821,24 @@ export function useFleetStore() {
           ? await ensureFirestoreStreaming(true)
           : getFirestoreTransportMode();
 
+      const initialMembership: CompanyMembership = {
+        id: `${fbUser.uid}_${newCompany.id}`,
+        user_id: fbUser.uid,
+        user_email: normalizedEmail.toLowerCase(),
+        company_id: newCompany.id,
+        company_name: newCompany.name,
+        role: 'owner',
+        status: 'Active',
+        created_at: new Date().toISOString(),
+      };
+
       pendingRegistrationRef.current = { company: newCompany, owner: newOwner };
 
       if (activeMode !== 'offline') {
         try {
           await setDoc(doc(db, 'companies', newCompany.id), cleanForFirestore(newCompany));
           await setDoc(doc(db, 'users', newOwner.id), cleanForFirestore(newOwner));
+          await setDoc(doc(db, 'company_memberships', initialMembership.id), cleanForFirestore(initialMembership)).catch(() => {});
           await setDoc(doc(db, 'company_settings', newCompany.id), cleanForFirestore(initialSettings)).catch((err) =>
             console.warn('Initial company_settings notice:', err)
           );
@@ -3390,6 +4861,8 @@ export function useFleetStore() {
         companies: [newCompany],
         users: [newOwner],
         staffInvites: [],
+        companyMemberships: [initialMembership],
+        quoteRequests: [],
         settings: initialSettings,
         vehicles: [],
         drivers: [],
@@ -3496,7 +4969,7 @@ export function useFleetStore() {
       (a) => a.email.toLowerCase() === actor.email.toLowerCase()
     );
     const entry: PlatformAuditLog = {
-      id: `paud-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      id: generateUniqueId('paud'),
       actor_name: actor.name,
       actor_email: actor.email,
       actor_role: matchedAdmin?.sub_role || actor.role,
@@ -3507,7 +4980,7 @@ export function useFleetStore() {
       reason: params.reason || 'Administrative action recorded via Superadmin Control Center',
       before_value: params.before_value,
       after_value: params.after_value,
-      correlation_id: `CORR-${Date.now().toString().slice(-6)}`,
+      correlation_id: generateUniqueId('CORR'),
       timestamp: new Date().toISOString(),
     };
     if (auth.currentUser) {
@@ -3648,7 +5121,7 @@ export function useFleetStore() {
     ownerPhone: string
   ) => {
     const slug = companyData.slug || companyData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const id = `comp-${slug}-${Date.now().toString().slice(-3)}`;
+    const id = generateUniqueId(`comp-${slug.slice(0, 12)}`);
     const monthlyFee =
       companyData.tier_id === 'enterprise' ? 150000 : companyData.tier_id === 'growth' ? 75000 : 35000;
 
@@ -3665,7 +5138,7 @@ export function useFleetStore() {
     };
 
     const newOwner: User = {
-      id: `usr-owner-${Date.now().toString().slice(-4)}`,
+      id: generateUniqueId('usr-owner'),
       name: ownerName,
       email: ownerEmail,
       phone: ownerPhone,
@@ -3676,7 +5149,7 @@ export function useFleetStore() {
     };
 
     const newSubscription: CompanySubscription = {
-      id: `sub-${slug}-${Date.now().toString().slice(-3)}`,
+      id: generateUniqueId(`sub-${slug.slice(0, 12)}`),
       company_id: id,
       company_name: newCompany.name,
       plan_id: `plan-${newCompany.tier_id}`,
@@ -3764,6 +5237,12 @@ export function useFleetStore() {
       after_value: `Revoked at ${nowIso}`,
     });
 
+    if (auth.currentUser) {
+      updateDoc(doc(db, 'users', userId), cleanForFirestore({ sessions_revoked_at: nowIso })).catch(
+        () => {}
+      );
+    }
+
     setState((prev) => ({
       ...prev,
       users: prev.users.map((u) => (u.id === userId ? { ...u, sessions_revoked_at: nowIso } : u)),
@@ -3783,6 +5262,15 @@ export function useFleetStore() {
       reason: 'Superadmin initiated secure out-of-band password reset link.',
       after_value: `Recovery dispatched ${nowIso}`,
     });
+
+    if (auth.currentUser) {
+      updateDoc(doc(db, 'users', userId), cleanForFirestore({ recovery_requested_at: nowIso })).catch(
+        () => {}
+      );
+      if (target.email && !target.email.endsWith('.local')) {
+        sendPasswordResetEmail(auth, target.email).catch(() => {});
+      }
+    }
 
     setState((prev) => ({
       ...prev,
@@ -3823,6 +5311,7 @@ export function useFleetStore() {
   const extendCompanySubscription = (subscriptionId: string, newRenewalDate: string, reason: string) => {
     const target = state.companySubscriptions.find((s) => s.id === subscriptionId);
     if (!target) return;
+    const updatedAt = new Date().toISOString().slice(0, 10);
     const audit = createAuditEntry({
       action: 'Subscription Renewal Extended',
       affected_entity_type: 'Subscription',
@@ -3833,6 +5322,22 @@ export function useFleetStore() {
       after_value: newRenewalDate,
     });
 
+    if (auth.currentUser) {
+      updateDoc(
+        doc(db, 'company_subscriptions', subscriptionId),
+        cleanForFirestore({
+          renewal_date: newRenewalDate,
+          status: 'Active',
+          last_adjustment_reason: reason,
+          updated_at: updatedAt,
+        })
+      ).catch(() => {});
+      updateDoc(
+        doc(db, 'companies', target.company_id),
+        cleanForFirestore({ renewal_date: newRenewalDate, status: 'Active' })
+      ).catch(() => {});
+    }
+
     setState((prev) => ({
       ...prev,
       companySubscriptions: prev.companySubscriptions.map((s) =>
@@ -3842,7 +5347,7 @@ export function useFleetStore() {
               renewal_date: newRenewalDate,
               status: 'Active',
               last_adjustment_reason: reason,
-              updated_at: new Date().toISOString().slice(0, 10),
+              updated_at: updatedAt,
             }
           : s
       ),
@@ -3857,6 +5362,7 @@ export function useFleetStore() {
     const target = state.companies.find((c) => c.id === companyId);
     if (!target) return;
     const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const updatedAt = new Date().toISOString().slice(0, 10);
     const audit = createAuditEntry({
       action: `Granted ${trialDays}-Day Trial`,
       affected_entity_type: 'Subscription',
@@ -3866,6 +5372,26 @@ export function useFleetStore() {
       before_value: target.status || 'Active',
       after_value: `Trial until ${trialEnd}`,
     });
+
+    if (auth.currentUser) {
+      updateDoc(
+        doc(db, 'companies', companyId),
+        cleanForFirestore({ status: 'Trial', trial_ends_at: trialEnd, renewal_date: trialEnd })
+      ).catch(() => {});
+      const matchingSub = state.companySubscriptions.find((s) => s.company_id === companyId);
+      if (matchingSub) {
+        updateDoc(
+          doc(db, 'company_subscriptions', matchingSub.id),
+          cleanForFirestore({
+            status: 'Trial',
+            trial_end_date: trialEnd,
+            renewal_date: trialEnd,
+            last_adjustment_reason: reason,
+            updated_at: updatedAt,
+          })
+        ).catch(() => {});
+      }
+    }
 
     setState((prev) => ({
       ...prev,
@@ -3880,7 +5406,7 @@ export function useFleetStore() {
               trial_end_date: trialEnd,
               renewal_date: trialEnd,
               last_adjustment_reason: reason,
-              updated_at: new Date().toISOString().slice(0, 10),
+              updated_at: updatedAt,
             }
           : s
       ),
@@ -3965,6 +5491,18 @@ export function useFleetStore() {
       after_value: `${nextStatus} (-${refundAmountRwf.toLocaleString()} RWF)`,
     });
 
+    if (auth.currentUser) {
+      updateDoc(
+        doc(db, 'saas_payments', paymentId),
+        cleanForFirestore({
+          status: nextStatus,
+          refunded_amount_rwf: refundAmountRwf,
+          refund_reason: reason,
+          reconciled_by: state.currentUser.email,
+        })
+      ).catch(() => {});
+    }
+
     setState((prev) => ({
       ...prev,
       saasPayments: prev.saasPayments.map((p) =>
@@ -4002,7 +5540,7 @@ export function useFleetStore() {
     const ticketRef = `TCK-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const newTicket: SupportTicket = {
       ...ticketData,
-      id: `tck-${Date.now().toString().slice(-6)}`,
+      id: generateUniqueId('tck'),
       ticket_ref: ticketRef,
       status: 'New',
       requester_type: ticketData.requester_type || 'Storefront Customer',
@@ -4110,7 +5648,7 @@ export function useFleetStore() {
         : 'ModokaLinka In-App Push';
 
     const delivery: NotificationDeliveryLog = {
-      id: `ndel-${Date.now().toString().slice(-6)}`,
+      id: generateUniqueId('ndel'),
       template_id: tpl.id,
       template_name: tpl.name,
       channel: tpl.channel,
@@ -4505,7 +6043,8 @@ export function useFleetStore() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          txRef: `KGF-${params.bookingId}-${Date.now().toString().slice(-5)}`,
+          companyId: state.currentCompany.id,
+          txRef: generateUniqueId(`KGF-${params.bookingId.slice(0, 12)}`),
           amountRwf: params.amountRwf,
           email: params.email || 'guest@modokalinka.rw',
           phone: params.phone,
@@ -4527,6 +6066,22 @@ export function useFleetStore() {
       return data;
     } catch (err: any) {
       return { ok: false, fallbackAllowed: true, error: err?.message || 'Flutterwave charge failed.' };
+    }
+  };
+
+  const checkFlutterwaveMoMoStatus = async (txRef: string) => {
+    if (!isLiveSyncEnabled()) {
+      return { ok: true, txRef, status: 'SUCCESSFUL' };
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(
+        `/api/payments/flutterwave/status/${encodeURIComponent(txRef)}`,
+        { headers }
+      );
+      return await res.json();
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Flutterwave verification failed.' };
     }
   };
 
@@ -4688,7 +6243,7 @@ export function useFleetStore() {
 
   const logFailedLoginAttempt = (emailAttempt: string, details: string) => {
     const incident: SecurityIncident = {
-      id: `sec-${Date.now().toString().slice(-6)}`,
+      id: generateUniqueId('sec'),
       title: `Failed Login Attempt (${emailAttempt})`,
       category: 'Failed Login Spike',
       severity: isSuperAdminEmail(emailAttempt) ? 'Critical' : 'Medium',
@@ -4788,7 +6343,7 @@ export function useFleetStore() {
       (a) => a.email.toLowerCase() === state.currentUser.email.toLowerCase()
     );
     const dummyTarget: PlatformAdmin = {
-      id: `adm-${Date.now().toString().slice(-5)}`,
+      id: generateUniqueId('adm'),
       name: data.name.trim(),
       email: data.email.trim().toLowerCase(),
       phone: data.phone.trim(),
@@ -4872,6 +6427,14 @@ export function useFleetStore() {
     const sanitizedUpdates: Partial<CompanySettings> = { ...newSettings };
     if (!canManagePrivacyMode(state.currentUser.role)) {
       delete sanitizedUpdates.owner_privacy_mode;
+      delete sanitizedUpdates.privacy_mode;
+      delete sanitizedUpdates.private_owner_notes;
+    } else {
+      if (sanitizedUpdates.privacy_mode !== undefined) {
+        sanitizedUpdates.owner_privacy_mode = sanitizedUpdates.privacy_mode !== 'transparent';
+      } else if (sanitizedUpdates.owner_privacy_mode !== undefined && sanitizedUpdates.privacy_mode === undefined) {
+        sanitizedUpdates.privacy_mode = sanitizedUpdates.owner_privacy_mode ? 'strict' : 'transparent';
+      }
     }
     const nextSettings: CompanySettings = {
       ...DEFAULT_COMPANY_SETTINGS,
@@ -4926,6 +6489,8 @@ export function useFleetStore() {
         email: normalizedEmail,
         phone: staff.phone?.trim() || '',
         role: inviteRole,
+        branch_id: staff.branch_id || undefined,
+        allowed_branch_ids: staff.branch_id ? [staff.branch_id] : staff.allowed_branch_ids,
         status: 'Pending',
         invited_by: state.currentUser.email,
         created_at: new Date().toISOString(),
@@ -4944,7 +6509,9 @@ export function useFleetStore() {
       ...staff,
       email: normalizedEmail,
       company_id: companyId,
-      id: `usr-staff-${Date.now().toString().slice(-4)}`,
+      branch_id: staff.branch_id || undefined,
+      allowed_branch_ids: staff.branch_id ? [staff.branch_id] : staff.allowed_branch_ids,
+      id: generateUniqueId('usr-staff'),
       status: 'Active',
       created_at: new Date().toISOString().slice(0, 10),
     };
@@ -4973,6 +6540,11 @@ export function useFleetStore() {
     if (role === 'superadmin') return;
     if (isLiveSyncEnabled()) {
       updateDoc(doc(db, 'users', userId), { role }).catch(() => {});
+      const membId = `${userId}_${state.currentCompany.id}`;
+      updateDoc(doc(db, 'company_memberships', membId), {
+        role,
+        updated_at: new Date().toISOString(),
+      }).catch(() => {});
     }
     setState((prev) => ({
       ...prev,
@@ -4981,9 +6553,77 @@ export function useFleetStore() {
     }));
   };
 
+  const updateStaffBranch = (userId: string, branchId: string) => {
+    const cleanBranchId = branchId.trim();
+    const allowed = cleanBranchId ? [cleanBranchId] : [];
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'users', userId), {
+        branch_id: cleanBranchId,
+        allowed_branch_ids: allowed,
+      }).catch(() => {});
+      const membId = `${userId}_${state.currentCompany.id}`;
+      updateDoc(doc(db, 'company_memberships', membId), {
+        branch_id: cleanBranchId,
+        allowed_branch_ids: allowed,
+        updated_at: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId ? { ...u, branch_id: cleanBranchId || undefined, allowed_branch_ids: allowed } : u
+      ),
+      currentUser:
+        prev.currentUser.id === userId
+          ? { ...prev.currentUser, branch_id: cleanBranchId || undefined, allowed_branch_ids: allowed }
+          : prev.currentUser,
+    }));
+  };
+
+  const switchUserCompany = async (companyId: string): Promise<{ ok: boolean; error?: string }> => {
+    const membership = state.companyMemberships.find(
+      (m) => m.company_id === companyId && m.status === 'Active'
+    );
+    if (!membership) {
+      return { ok: false, error: 'You do not have an active membership for that company.' };
+    }
+    if (isLiveSyncEnabled() && auth.currentUser) {
+      try {
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+          company_id: membership.company_id,
+          role: membership.role,
+          branch_id: membership.branch_id || '',
+          allowed_branch_ids: membership.allowed_branch_ids || [],
+        });
+        await syncSessionRef.current?.(auth.currentUser);
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Unable to switch company.' };
+      }
+    }
+    const targetComp = state.companies.find((c) => c.id === companyId);
+    setState((prev) => ({
+      ...prev,
+      currentCompany: targetComp || prev.currentCompany,
+      currentUser: {
+        ...prev.currentUser,
+        company_id: membership.company_id,
+        role: membership.role,
+        branch_id: membership.branch_id,
+        allowed_branch_ids: membership.allowed_branch_ids,
+      },
+    }));
+    return { ok: true };
+  };
+
   const updateStaffStatus = (userId: string, status: 'Active' | 'Invited' | 'Deactivated' | 'Suspended') => {
     if (isLiveSyncEnabled()) {
       updateDoc(doc(db, 'users', userId), { status }).catch(() => {});
+      const membId = `${userId}_${state.currentCompany.id}`;
+      updateDoc(doc(db, 'company_memberships', membId), {
+        status,
+        updated_at: new Date().toISOString(),
+      }).catch(() => {});
     }
     setState((prev) => ({
       ...prev,
@@ -4998,6 +6638,1167 @@ export function useFleetStore() {
     setState((prev) => ({
       ...prev,
       users: prev.users.filter((u) => u.id !== userId),
+    }));
+  };
+
+  const submitQuoteRequest = async (req: Omit<QuoteRequest, 'id' | 'status' | 'created_at'>): Promise<QuoteRequest> => {
+    const newQuote: QuoteRequest = {
+      ...req,
+      id: generateUniqueId('qt'),
+      status: 'New',
+      created_at: new Date().toISOString(),
+    };
+    if (getFirestoreTransportMode() !== 'offline') {
+      await setDoc(doc(db, 'quote_requests', newQuote.id), cleanForFirestore(newQuote)).catch((err) =>
+        console.warn('Firestore quote_request notice:', err)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      quoteRequests: [newQuote, ...prev.quoteRequests],
+    }));
+    return newQuote;
+  };
+
+  const updateQuoteRequestStatus = (quoteId: string, status: QuoteRequest['status']) => {
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'quote_requests', quoteId), { status }).catch(() => {});
+    }
+    setState((prev) => ({
+      ...prev,
+      quoteRequests: prev.quoteRequests.map((q) => (q.id === quoteId ? { ...q, status } : q)),
+    }));
+  };
+
+  const activeTenantTemplates =
+    state.companyEmailTemplates.length > 0
+      ? state.companyEmailTemplates
+      : createDefaultCompanyTemplates(state.currentCompany.id, state.currentCompany.name);
+
+  const activeTenantRules =
+    state.companyNotificationRules.length > 0
+      ? state.companyNotificationRules
+      : createDefaultNotificationRules(state.currentCompany.id);
+
+  const persistEmailLog = (record: EmailDeliveryRecord) => {
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'email_logs', record.id), cleanForFirestore(record)).catch((err) =>
+        handleFirestoreError(err, OperationType.CREATE, `email_logs/${record.id}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      emailLogs: [record, ...prev.emailLogs.filter((l) => l.id !== record.id)].slice(0, 200),
+    }));
+  };
+
+  const emitOperationalEvent = async (params: {
+    eventKey: NotificationEventKey;
+    recipientName: string;
+    recipientEmail?: string;
+    driverId?: string;
+    bookingId?: string;
+    assignmentId?: string;
+    inAppTitle?: string;
+    inAppMessage?: string;
+    variables: Record<string, string | number | undefined>;
+  }): Promise<{ ok: boolean; emailSent: boolean; inAppSent: boolean; reason?: string }> => {
+    const companyId = state.currentCompany.id;
+    const companyName = state.currentCompany.name;
+
+    const plan = resolveNotificationDispatchPlan({
+      companyId,
+      companyName,
+      eventKey: params.eventKey,
+      recipientName: params.recipientName,
+      recipientEmail: params.recipientEmail,
+      variables: params.variables,
+      rules: activeTenantRules,
+      templates: activeTenantTemplates,
+      settings: state.settings,
+      bookingId: params.bookingId,
+      assignmentId: params.assignmentId,
+    });
+
+    let inAppSent = false;
+    if (plan.shouldSendInApp && params.driverId && params.inAppTitle && params.inAppMessage) {
+      const notif: DriverInAppNotification = {
+        id: generateUniqueId('dn'),
+        company_id: companyId,
+        driver_id: params.driverId,
+        booking_id: params.bookingId,
+        assignment_id: params.assignmentId,
+        title: params.inAppTitle,
+        message: params.inAppMessage,
+        type: params.eventKey.startsWith('dispatch.') ? 'assignment' : 'system',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      };
+      if (isLiveSyncEnabled()) {
+        setDoc(doc(db, 'driver_notifications', notif.id), cleanForFirestore(notif)).catch(() => {});
+      }
+      setState((prev) => ({
+        ...prev,
+        driverNotifications: [notif, ...prev.driverNotifications].slice(0, 100),
+      }));
+      inAppSent = true;
+    }
+
+    if (!plan.shouldSendEmail || !plan.deliveryRecord || !plan.rendered) {
+      if (plan.deliveryRecord) {
+        persistEmailLog(plan.deliveryRecord);
+      }
+      return { ok: true, emailSent: false, inAppSent, reason: plan.skippedReason };
+    }
+
+    let finalRecord = plan.deliveryRecord;
+
+    if (auth.currentUser && !state.isDemoMode) {
+      try {
+        const headers = await getAuthHeaders();
+        const identity = validateSenderIdentity(
+          state.settings.company_email_config,
+          companyName,
+          state.currentCompany.email
+        );
+        const res = await fetch('/api/email/send', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            to: plan.deliveryRecord.recipient_email,
+            subject: plan.rendered.subject,
+            html: plan.rendered.bodyHtml,
+            text: plan.rendered.bodyText,
+            senderDisplay: identity.senderDisplay,
+            replyTo: identity.replyToEmail,
+            verifiedDomainSender: !identity.antiSpoofingEnforced ? identity.senderAddress : undefined,
+          }),
+        });
+        const data = await res.json();
+        finalRecord = {
+          ...finalRecord,
+          status: res.ok && data?.ok ? 'Sent' : data?.fallbackAllowed ? 'Queued' : 'Failed',
+          provider: data?.provider || finalRecord.provider,
+          provider_message_id: data?.providerMessageId || undefined,
+          error_message: res.ok && data?.ok ? undefined : data?.error || undefined,
+          updated_at: new Date().toISOString(),
+        };
+      } catch (err: any) {
+        finalRecord = {
+          ...finalRecord,
+          status: 'Failed',
+          error_message: err?.message || 'Network error calling /api/email/send',
+          updated_at: new Date().toISOString(),
+        };
+      }
+    } else {
+      finalRecord = {
+        ...finalRecord,
+        status: 'Sent',
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    persistEmailLog(finalRecord);
+
+    if (finalRecord.status === 'Sent' || finalRecord.status === 'Delivered') {
+      const cfg = state.settings.company_email_config || DEFAULT_COMPANY_SETTINGS.company_email_config!;
+      const nextSentCount = (cfg.monthly_emails_sent || 0) + 1;
+      if (canManagePrivacyMode(state.currentUser.role)) {
+        updateCompanySettings({
+          company_email_config: {
+            ...cfg,
+            monthly_emails_sent: nextSentCount,
+          },
+        });
+      } else {
+        setState((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            company_email_config: {
+              ...cfg,
+              monthly_emails_sent: nextSentCount,
+            },
+          },
+        }));
+      }
+    }
+
+    return {
+      ok: finalRecord.status !== 'Failed',
+      emailSent: finalRecord.status === 'Sent' || finalRecord.status === 'Delivered',
+      inAppSent,
+      reason: finalRecord.error_message,
+    };
+  };
+
+  const recordDispatchEvent = (event: DispatchEventRecord) => {
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'dispatch_events', event.id), cleanForFirestore(event)).catch((err) =>
+        handleFirestoreError(err, OperationType.CREATE, `dispatch_events/${event.id}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      dispatchEvents: [event, ...prev.dispatchEvents].slice(0, 200),
+    }));
+  };
+
+  const createOrUpdateDispatchAssignment = (params: {
+    bookingId: string;
+    vehicleId: string;
+    driverId: string;
+    channels?: NotificationChannel[];
+  }): { success: boolean; error?: string; assignment?: DispatchAssignment } => {
+    const booking = state.bookings.find((b) => b.id === params.bookingId);
+    const vehicle = state.vehicles.find((v) => v.id === params.vehicleId);
+    const driver = state.drivers.find((d) => d.id === params.driverId);
+
+    if (!booking || !vehicle || !driver) {
+      return { success: false, error: 'Select a valid booking, vehicle, and driver.' };
+    }
+
+    const vehCheck = evaluateVehicleEligibility({
+      vehicle,
+      booking,
+      allBookings: state.bookings,
+      assignments: state.dispatchAssignments,
+      maintenanceRecords: state.maintenance,
+      branches: state.branches,
+    });
+    if (!vehCheck.eligible) {
+      return { success: false, error: `Vehicle blocked: ${vehCheck.blockingReasons.join('; ')}` };
+    }
+
+    const drvCheck = evaluateDriverEligibility({
+      driver,
+      booking,
+      vehicle,
+      allBookings: state.bookings,
+      assignments: state.dispatchAssignments,
+      branches: state.branches,
+    });
+    if (!drvCheck.eligible) {
+      return { success: false, error: `Driver blocked: ${drvCheck.blockingReasons.join('; ')}` };
+    }
+
+    const now = new Date().toISOString();
+    const companyId = booking.company_id || state.currentCompany.id;
+    const existing = state.dispatchAssignments.find(
+      (a) => a.booking_id === booking.id && !['Completed', 'Cancelled', 'Rejected'].includes(a.status)
+    );
+    const assignmentId = existing?.id || generateUniqueId('asg');
+    const assignment: DispatchAssignment = {
+      ...(existing || {}),
+      id: assignmentId,
+      company_id: companyId,
+      booking_id: booking.id,
+      vehicle_id: vehicle.id,
+      driver_id: driver.id,
+      branch_id: booking.branch_id || vehicle.branch_id,
+      service_type: inferBookingServiceType(booking),
+      status: 'Awaiting acceptance',
+      assigned_by: state.currentUser.name,
+      assigned_at: now,
+      driver_can_view_customer_phone: state.settings.driver_can_view_customer_phone !== false,
+      eligibility_summary: [...vehCheck.passedChecks.slice(0, 2), ...drvCheck.passedChecks.slice(0, 2)].join(' • '),
+      updated_at: now,
+    };
+
+    const eventRecord = buildDispatchEventRecord({
+      companyId,
+      bookingId: booking.id,
+      assignmentId,
+      vehicleId: vehicle.id,
+      driverId: driver.id,
+      eventType: existing ? 'reassigned' : 'assigned',
+      fromStatus: normalizeDispatchStatus(booking.dispatch_status),
+      toStatus: 'Awaiting acceptance',
+      actorName: state.currentUser.name,
+      actorRole: state.currentUser.role,
+      reason: `Assigned ${vehicle.plate_number} & ${driver.name}`,
+    });
+
+    if (isLiveSyncEnabled()) {
+      void smartWriteBatch([
+        {
+          type: 'set',
+          collectionName: 'dispatch_assignments',
+          docId: assignmentId,
+          data: cleanForFirestore(assignment),
+        },
+        {
+          type: 'update',
+          collectionName: 'bookings',
+          docId: booking.id,
+          data: {
+            vehicle_id: vehicle.id,
+            driver_id: driver.id,
+            dispatch_status: 'Awaiting acceptance',
+            status: 'Confirmed',
+          },
+        },
+        {
+          type: 'set',
+          collectionName: 'dispatch_events',
+          docId: eventRecord.id,
+          data: cleanForFirestore(eventRecord),
+        },
+      ]).catch((err) => handleFirestoreError(err, OperationType.WRITE, `dispatch_assignments/${assignmentId}`));
+    }
+
+    setState((prev) => ({
+      ...prev,
+      dispatchEvents: [eventRecord, ...prev.dispatchEvents].slice(0, 250),
+      dispatchAssignments: [
+        assignment,
+        ...prev.dispatchAssignments.filter((a) => a.id !== assignmentId),
+      ],
+      bookings: prev.bookings.map((b) =>
+        b.id === booking.id
+          ? {
+              ...b,
+              vehicle_id: vehicle.id,
+              driver_id: driver.id,
+              dispatch_status: 'Awaiting acceptance',
+              status: 'Confirmed',
+            }
+          : b
+      ),
+    }));
+
+    void emitOperationalEvent({
+      eventKey: 'dispatch.assigned',
+      recipientName: driver.name,
+      recipientEmail: driver.email,
+      driverId: driver.id,
+      bookingId: booking.id,
+      assignmentId,
+      inAppTitle: `New Dispatch Assignment #${booking.id}`,
+      inAppMessage: `${assignment.service_type}: ${vehicle.model_name} (${vehicle.plate_number}) • Pickup ${booking.pickup_location || booking.destination} (${booking.pickup_time || booking.start_date}).`,
+      variables: {
+        driver_name: driver.name,
+        booking_id: booking.id,
+        service_type: assignment.service_type,
+        vehicle_model: vehicle.model_name,
+        plate_number: vehicle.plate_number,
+        pickup_location: booking.pickup_location || booking.destination,
+        pickup_time: booking.pickup_time || '09:00',
+        destination: booking.destination,
+        start_date: booking.start_date,
+      },
+    });
+
+    return { success: true, assignment };
+  };
+
+  const respondToDispatchAssignment = (params: {
+    assignmentId: string;
+    decision: 'accept' | 'reject';
+    rejectionReason?: string;
+  }): { success: boolean; error?: string } => {
+    const assignment = state.dispatchAssignments.find((a) => a.id === params.assignmentId);
+    if (!assignment) return { success: false, error: 'Assignment not found.' };
+
+    const booking = state.bookings.find((b) => b.id === assignment.booking_id);
+    const driver = state.drivers.find((d) => d.id === assignment.driver_id);
+    const vehicle = state.vehicles.find((v) => v.id === assignment.vehicle_id);
+    const now = new Date().toISOString();
+
+    if (params.decision === 'accept') {
+      const updatedAssignment: DispatchAssignment = {
+        ...assignment,
+        status: 'Accepted',
+        responded_at: now,
+        updated_at: now,
+      };
+      const acceptEvent = buildDispatchEventRecord({
+        companyId: assignment.company_id,
+        bookingId: assignment.booking_id,
+        assignmentId: assignment.id,
+        vehicleId: assignment.vehicle_id,
+        driverId: assignment.driver_id,
+        eventType: 'driver_accepted',
+        fromStatus: assignment.status,
+        toStatus: 'Accepted',
+        actorName: driver?.name || state.currentUser.name,
+        actorRole: state.currentUser.role,
+      });
+      if (isLiveSyncEnabled()) {
+        const batchOps: SmartBatchOperation[] = [
+          {
+            type: 'update',
+            collectionName: 'dispatch_assignments',
+            docId: assignment.id,
+            data: { status: 'Accepted', responded_at: now, updated_at: now },
+          },
+          {
+            type: 'set',
+            collectionName: 'dispatch_events',
+            docId: acceptEvent.id,
+            data: cleanForFirestore(acceptEvent),
+          },
+        ];
+        if (booking) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'bookings',
+            docId: booking.id,
+            data: { dispatch_status: 'Accepted' },
+          });
+        }
+        if (driver) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'drivers',
+            docId: driver.id,
+            data: { status: 'On Trip' },
+          });
+        }
+        void smartWriteBatch(batchOps).catch((err) =>
+          handleFirestoreError(err, OperationType.WRITE, `dispatch_assignments/${assignment.id}`)
+        );
+      }
+      setState((prev) => ({
+        ...prev,
+        dispatchAssignments: prev.dispatchAssignments.map((a) => (a.id === assignment.id ? updatedAssignment : a)),
+        dispatchEvents: [acceptEvent, ...prev.dispatchEvents].slice(0, 250),
+        bookings: prev.bookings.map((b) =>
+          b.id === assignment.booking_id ? { ...b, dispatch_status: 'Accepted' } : b
+        ),
+        drivers: prev.drivers.map((d) =>
+          d.id === assignment.driver_id ? { ...d, status: 'On Trip' as DriverStatus } : d
+        ),
+      }));
+      void emitOperationalEvent({
+        eventKey: 'dispatch.accepted',
+        recipientName: 'Dispatch Desk',
+        recipientEmail: state.currentCompany.email,
+        bookingId: assignment.booking_id,
+        assignmentId: assignment.id,
+        variables: {
+          driver_name: driver?.name || 'Driver',
+          booking_id: assignment.booking_id,
+          vehicle_model: vehicle?.model_name || 'Fleet Vehicle',
+          plate_number: vehicle?.plate_number || 'N/A',
+        },
+      });
+      return { success: true };
+    }
+
+    // Rejection returns the booking to dispatch for reassignment
+    const reason = (params.rejectionReason || 'Driver unavailable for this slot').trim();
+    const updatedAssignment: DispatchAssignment = {
+      ...assignment,
+      status: 'Rejected',
+      rejection_reason: reason,
+      responded_at: now,
+      updated_at: now,
+    };
+
+    const rejectEvent = buildDispatchEventRecord({
+      companyId: assignment.company_id,
+      bookingId: assignment.booking_id,
+      assignmentId: assignment.id,
+      vehicleId: assignment.vehicle_id,
+      driverId: assignment.driver_id,
+      eventType: 'driver_rejected',
+      fromStatus: assignment.status,
+      toStatus: 'Rejected',
+      actorName: driver?.name || state.currentUser.name,
+      actorRole: state.currentUser.role,
+      reason,
+    });
+
+    if (isLiveSyncEnabled()) {
+      const batchOps: SmartBatchOperation[] = [
+        {
+          type: 'update',
+          collectionName: 'dispatch_assignments',
+          docId: assignment.id,
+          data: {
+            status: 'Rejected',
+            rejection_reason: reason,
+            responded_at: now,
+            updated_at: now,
+          },
+        },
+        {
+          type: 'set',
+          collectionName: 'dispatch_events',
+          docId: rejectEvent.id,
+          data: cleanForFirestore(rejectEvent),
+        },
+      ];
+      if (booking) {
+        batchOps.push({
+          type: 'update',
+          collectionName: 'bookings',
+          docId: booking.id,
+          data: {
+            dispatch_status: 'Rejected',
+            driver_id: 'unassigned',
+            status: 'Pending Dispatch',
+          },
+        });
+      }
+      if (driver && driver.status === 'On Trip') {
+        batchOps.push({
+          type: 'update',
+          collectionName: 'drivers',
+          docId: driver.id,
+          data: { status: 'Available' },
+        });
+      }
+      void smartWriteBatch(batchOps).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `dispatch_assignments/${assignment.id}`)
+      );
+    }
+
+    setState((prev) => ({
+      ...prev,
+      dispatchAssignments: prev.dispatchAssignments.map((a) => (a.id === assignment.id ? updatedAssignment : a)),
+      dispatchEvents: [rejectEvent, ...prev.dispatchEvents].slice(0, 250),
+      bookings: prev.bookings.map((b) =>
+        b.id === assignment.booking_id
+          ? { ...b, dispatch_status: 'Rejected', driver_id: 'unassigned', status: 'Pending Dispatch' }
+          : b
+      ),
+      drivers: prev.drivers.map((d) =>
+        d.id === assignment.driver_id && d.status === 'On Trip'
+          ? { ...d, status: 'Available' as DriverStatus }
+          : d
+      ),
+    }));
+
+    void emitOperationalEvent({
+      eventKey: 'dispatch.rejected',
+      recipientName: 'Dispatch Desk',
+      recipientEmail: state.currentCompany.email,
+      bookingId: assignment.booking_id,
+      assignmentId: assignment.id,
+      variables: {
+        driver_name: driver?.name || 'Driver',
+        booking_id: assignment.booking_id,
+        reason,
+      },
+    });
+
+    return { success: true };
+  };
+
+  const advanceDispatchStatus = (params: {
+    assignmentId: string;
+    nextStatus: CanonicalDispatchStatus;
+    note?: string;
+  }): { success: boolean; error?: string } => {
+    const assignment = state.dispatchAssignments.find((a) => a.id === params.assignmentId);
+    if (!assignment) return { success: false, error: 'Dispatch assignment not found.' };
+    if (!isValidDispatchTransition(assignment.status, params.nextStatus)) {
+      return {
+        success: false,
+        error: `Cannot move from "${assignment.status}" directly to "${params.nextStatus}".`,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const booking = state.bookings.find((b) => b.id === assignment.booking_id);
+    const driver = state.drivers.find((d) => d.id === assignment.driver_id);
+    const vehicle = state.vehicles.find((v) => v.id === assignment.vehicle_id);
+
+    const timestampPatch: Partial<DispatchAssignment> = {
+      status: params.nextStatus,
+      updated_at: now,
+      ...(params.note ? { trip_notes: params.note } : {}),
+    };
+    if (params.nextStatus === 'En route') timestampPatch.en_route_at = now;
+    if (params.nextStatus === 'Arrived') timestampPatch.arrived_at = now;
+    if (params.nextStatus === 'Passenger onboard') timestampPatch.onboard_at = now;
+    if (params.nextStatus === 'In progress') timestampPatch.started_at = now;
+    if (params.nextStatus === 'Completed') timestampPatch.completed_at = now;
+
+    const nextBookingStatus: BookingStatus | undefined =
+      params.nextStatus === 'In progress' || params.nextStatus === 'Passenger onboard'
+        ? 'In Progress'
+        : params.nextStatus === 'Completed'
+        ? 'Completed'
+        : params.nextStatus === 'Cancelled'
+        ? 'Cancelled'
+        : undefined;
+
+    const eventTypeMap: Partial<Record<CanonicalDispatchStatus, DispatchEventRecord['event_type']>> = {
+      'En route': 'en_route',
+      Arrived: 'arrived',
+      'Passenger onboard': 'passenger_onboard',
+      'In progress': 'in_progress',
+      Completed: 'completed',
+      Cancelled: 'cancelled',
+      Failed: 'failed',
+    };
+
+    const statusEvent = buildDispatchEventRecord({
+      companyId: assignment.company_id,
+      bookingId: assignment.booking_id,
+      assignmentId: assignment.id,
+      vehicleId: assignment.vehicle_id,
+      driverId: assignment.driver_id,
+      eventType: eventTypeMap[params.nextStatus] || 'in_progress',
+      fromStatus: assignment.status,
+      toStatus: params.nextStatus,
+      actorName: driver?.name || state.currentUser.name,
+      actorRole: state.currentUser.role,
+      reason: params.note,
+    });
+
+    const shouldReleaseVehicleOnDispatch =
+      (params.nextStatus === 'Completed' || params.nextStatus === 'Cancelled') &&
+      Boolean(vehicle && vehicle.status === 'Booked') &&
+      !hasOtherActiveBookingToday(assignment.vehicle_id, assignment.booking_id);
+
+    if (isLiveSyncEnabled()) {
+      const batchOps: SmartBatchOperation[] = [
+        {
+          type: 'update',
+          collectionName: 'dispatch_assignments',
+          docId: assignment.id,
+          data: cleanForFirestore(timestampPatch),
+        },
+        {
+          type: 'set',
+          collectionName: 'dispatch_events',
+          docId: statusEvent.id,
+          data: cleanForFirestore(statusEvent),
+        },
+      ];
+      if (booking) {
+        batchOps.push({
+          type: 'update',
+          collectionName: 'bookings',
+          docId: booking.id,
+          data: cleanForFirestore({
+            dispatch_status: params.nextStatus,
+            ...(nextBookingStatus ? { status: nextBookingStatus } : {}),
+          }),
+        });
+      }
+      if (params.nextStatus === 'Completed' || params.nextStatus === 'Cancelled') {
+        if (driver) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'drivers',
+            docId: driver.id,
+            data:
+              params.nextStatus === 'Completed'
+                ? {
+                    status: 'Available',
+                    trips_completed: (driver.trips_completed || 0) + 1,
+                  }
+                : { status: 'Available' },
+          });
+        }
+        if (shouldReleaseVehicleOnDispatch && vehicle) {
+          batchOps.push({
+            type: 'update',
+            collectionName: 'vehicles',
+            docId: vehicle.id,
+            data: { status: 'Available' },
+          });
+        }
+      }
+      void smartWriteBatch(batchOps).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `dispatch_assignments/${assignment.id}`)
+      );
+      if (booking && (params.nextStatus === 'Completed' || params.nextStatus === 'Cancelled')) {
+        void syncVehicleBookingLockSlot({
+          vehicleId: booking.vehicle_id,
+          bookingId: booking.id,
+          action: 'release',
+          companyId: booking.company_id || assignment.company_id,
+        }).catch(() => {});
+      }
+    }
+
+    setState((prev) => ({
+      ...prev,
+      dispatchEvents: [statusEvent, ...prev.dispatchEvents].slice(0, 250),
+      dispatchAssignments: prev.dispatchAssignments.map((a) =>
+        a.id === assignment.id ? { ...a, ...timestampPatch } : a
+      ),
+      bookings: prev.bookings.map((b) =>
+        b.id === assignment.booking_id
+          ? {
+              ...b,
+              dispatch_status: params.nextStatus,
+              ...(nextBookingStatus ? { status: nextBookingStatus } : {}),
+            }
+          : b
+      ),
+      drivers:
+        params.nextStatus === 'Completed' || params.nextStatus === 'Cancelled'
+          ? prev.drivers.map((d) =>
+              d.id === assignment.driver_id
+                ? {
+                    ...d,
+                    status: 'Available' as DriverStatus,
+                    ...(params.nextStatus === 'Completed'
+                      ? { trips_completed: (d.trips_completed || 0) + 1 }
+                      : {}),
+                  }
+                : d
+            )
+          : prev.drivers,
+      vehicles: shouldReleaseVehicleOnDispatch
+        ? prev.vehicles.map((v) =>
+            v.id === assignment.vehicle_id ? { ...v, status: 'Available' as VehicleStatus } : v
+          )
+        : prev.vehicles,
+    }));
+
+    if (booking && params.nextStatus === 'Completed') {
+      ensurePaymentRecordForBooking({ ...booking, status: 'Completed' });
+    }
+
+    if (booking?.client_email) {
+      const notifEvent: NotificationEventKey | null =
+        params.nextStatus === 'En route'
+          ? 'dispatch.driver_en_route'
+          : params.nextStatus === 'Arrived'
+          ? 'dispatch.driver_arrived'
+          : params.nextStatus === 'Completed'
+          ? 'trip.completed'
+          : params.nextStatus === 'Cancelled'
+          ? 'booking.cancelled'
+          : null;
+      if (notifEvent) {
+        void emitOperationalEvent({
+          eventKey: notifEvent,
+          recipientName: booking.client_name,
+          recipientEmail: booking.client_email,
+          bookingId: booking.id,
+          assignmentId: assignment.id,
+          variables: {
+            booking_id: booking.id,
+            driver_name: driver?.name || 'Your Chauffeur',
+            vehicle_model: vehicle?.model_name || 'Assigned Vehicle',
+            plate_number: vehicle?.plate_number || 'N/A',
+            pickup_location: booking.pickup_location || booking.destination,
+            destination: booking.destination,
+            reason: params.note || 'Updated by dispatch',
+          },
+        });
+      }
+    }
+
+    return { success: true };
+  };
+
+  const toggleDriverShift = (driverId: string, shiftStatus: DriverShiftStatus) => {
+    const now = new Date().toISOString();
+    const driver = state.drivers.find((d) => d.id === driverId);
+    if (!driver) return;
+
+    const nextDriverStatus: DriverStatus =
+      shiftStatus === 'Off Shift'
+        ? 'Off Duty'
+        : driver.status === 'Off Duty'
+        ? 'Available'
+        : driver.status;
+
+    const patch: Partial<Driver> = {
+      shift_status: shiftStatus,
+      status: nextDriverStatus,
+      ...(shiftStatus === 'On Shift' ? { shift_started_at: now } : {}),
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'drivers', driverId), cleanForFirestore(patch)).catch(() => {});
+    }
+    setState((prev) => ({
+      ...prev,
+      drivers: prev.drivers.map((d) => (d.id === driverId ? { ...d, ...patch } : d)),
+    }));
+  };
+
+  const toggleDriverLocationSharing = (
+    driverId: string,
+    enabled: boolean,
+    coords?: { lat: number; lng: number }
+  ): { ok: boolean; error?: string } => {
+    const policy = state.settings.location_tracking_policy || 'Shift Only';
+    const driver = state.drivers.find((d) => d.id === driverId);
+    if (!driver) return { ok: false, error: 'Driver record not found.' };
+
+    if (enabled && policy === 'Disabled') {
+      return { ok: false, error: 'Company privacy policy has location tracking disabled.' };
+    }
+    if (enabled && policy === 'Shift Only' && driver.shift_status === 'Off Shift') {
+      return { ok: false, error: 'Start your shift before sharing live location.' };
+    }
+
+    const now = new Date().toISOString();
+    const nextLat = coords?.lat ?? driver.lat ?? -1.9578;
+    const nextLng = coords?.lng ?? driver.lng ?? 30.1127;
+    const driverPatch: Partial<Driver> = {
+      location_sharing_enabled: enabled,
+      ...(enabled ? { lat: nextLat, lng: nextLng, location_updated_at: now } : {}),
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'drivers', driverId), cleanForFirestore(driverPatch)).catch(() => {});
+      if (enabled && driver.assigned_vehicle_id) {
+        updateDoc(doc(db, 'vehicles', driver.assigned_vehicle_id), {
+          lat: nextLat,
+          lng: nextLng,
+          location_updated_at: now,
+          location_source: 'Driver GPS',
+        }).catch(() => {});
+      }
+    }
+
+    setState((prev) => ({
+      ...prev,
+      drivers: prev.drivers.map((d) => (d.id === driverId ? { ...d, ...driverPatch } : d)),
+      vehicles:
+        enabled && driver.assigned_vehicle_id
+          ? prev.vehicles.map((v) =>
+              v.id === driver.assigned_vehicle_id
+                ? {
+                    ...v,
+                    lat: nextLat,
+                    lng: nextLng,
+                    location_updated_at: now,
+                    location_source: 'Driver GPS',
+                  }
+                : v
+            )
+          : prev.vehicles,
+    }));
+
+    return { ok: true };
+  };
+
+  const reportTripDelayOrIncident = (params: {
+    assignmentId: string;
+    delayMinutes?: number;
+    delayReason?: string;
+    incidentReport?: string;
+    tripNotes?: string;
+    vehicleBreakdown?: boolean;
+  }) => {
+    const assignment = state.dispatchAssignments.find((a) => a.id === params.assignmentId);
+    if (!assignment) return;
+    const now = new Date().toISOString();
+    const isBreakdown =
+      Boolean(params.vehicleBreakdown) ||
+      Boolean(
+        params.incidentReport &&
+          /breakdown|mechanical|engine|accident|immobile|towing/i.test(params.incidentReport)
+      );
+
+    const patch: Partial<DispatchAssignment> = {
+      ...(params.delayMinutes !== undefined ? { delay_minutes: params.delayMinutes } : {}),
+      ...(params.delayReason !== undefined ? { delay_reason: params.delayReason } : {}),
+      ...(params.incidentReport !== undefined ? { incident_report: params.incidentReport } : {}),
+      ...(params.tripNotes !== undefined ? { trip_notes: params.tripNotes } : {}),
+      updated_at: now,
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'dispatch_assignments', assignment.id), cleanForFirestore(patch)).catch(() => {});
+      if (isBreakdown && assignment.vehicle_id) {
+        updateDoc(doc(db, 'vehicles', assignment.vehicle_id), { status: 'Maintenance' }).catch(() => {});
+      }
+    }
+
+    const driver = state.drivers.find((d) => d.id === assignment.driver_id);
+    const vehicle = state.vehicles.find((v) => v.id === assignment.vehicle_id);
+    recordDispatchEvent(
+      buildDispatchEventRecord({
+        companyId: assignment.company_id,
+        bookingId: assignment.booking_id,
+        assignmentId: assignment.id,
+        vehicleId: assignment.vehicle_id,
+        driverId: assignment.driver_id,
+        eventType: params.incidentReport
+          ? 'incident_reported'
+          : params.delayMinutes
+          ? 'delay_reported'
+          : 'trip_note_added',
+        fromStatus: assignment.status,
+        toStatus: assignment.status,
+        actorName: driver?.name || state.currentUser.name,
+        actorRole: state.currentUser.role,
+        reason: params.incidentReport || params.delayReason || params.tripNotes,
+      })
+    );
+
+    const breakdownLog: ActivityLog | null = isBreakdown
+      ? {
+          id: generateUniqueId('log'),
+          company_id: assignment.company_id,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          action: 'Breakdown Alert — Vehicle Grounded',
+          details: `${vehicle?.plate_number || assignment.vehicle_id} auto-set to Maintenance after incident: ${
+            params.incidentReport || 'Breakdown reported'
+          }.`,
+          category: 'fleet',
+        }
+      : null;
+
+    if (breakdownLog && isLiveSyncEnabled()) {
+      setDoc(doc(db, 'activity_logs', breakdownLog.id), cleanForFirestore(breakdownLog)).catch(() => {});
+    }
+
+    setState((prev) => ({
+      ...prev,
+      dispatchAssignments: prev.dispatchAssignments.map((a) =>
+        a.id === assignment.id ? { ...a, ...patch } : a
+      ),
+      vehicles: isBreakdown
+        ? prev.vehicles.map((v) =>
+            v.id === assignment.vehicle_id ? { ...v, status: 'Maintenance' as VehicleStatus } : v
+          )
+        : prev.vehicles,
+      logs: breakdownLog ? [breakdownLog, ...prev.logs] : prev.logs,
+    }));
+  };
+
+  const markDriverNotificationRead = (notificationId: string) => {
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'driver_notifications', notificationId), { is_read: true }).catch(() => {});
+    }
+    setState((prev) => ({
+      ...prev,
+      driverNotifications: prev.driverNotifications.map((n) =>
+        n.id === notificationId ? { ...n, is_read: true } : n
+      ),
+    }));
+  };
+
+  const saveCompanyEmailTemplate = (template: CompanyEmailTemplate) => {
+    const nextTemplate: CompanyEmailTemplate = {
+      ...template,
+      company_id: template.company_id || state.currentCompany.id,
+      updated_at: new Date().toISOString(),
+    };
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'company_email_templates', nextTemplate.id), cleanForFirestore(nextTemplate)).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `company_email_templates/${nextTemplate.id}`)
+      );
+    }
+    setState((prev) => {
+      const base =
+        prev.companyEmailTemplates.length > 0
+          ? prev.companyEmailTemplates
+          : createDefaultCompanyTemplates(prev.currentCompany.id, prev.currentCompany.name);
+      const exists = base.some((t) => t.id === nextTemplate.id);
+      return {
+        ...prev,
+        companyEmailTemplates: exists
+          ? base.map((t) => (t.id === nextTemplate.id ? nextTemplate : t))
+          : [nextTemplate, ...base],
+      };
+    });
+  };
+
+  const updateCompanyNotificationRule = (
+    ruleId: string,
+    updates: Partial<Pick<CompanyNotificationRule, 'enabled' | 'channels'>>
+  ) => {
+    const now = new Date().toISOString();
+    const base = activeTenantRules;
+    const target = base.find((r) => r.id === ruleId);
+    if (!target) return;
+    const nextRule: CompanyNotificationRule = { ...target, ...updates, updated_at: now };
+
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'company_notification_rules', ruleId), cleanForFirestore(nextRule)).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `company_notification_rules/${ruleId}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      companyNotificationRules: base.map((r) => (r.id === ruleId ? nextRule : r)),
+    }));
+  };
+
+  const sendCompanyEmailOrTest = async (params: {
+    to: string;
+    recipientName: string;
+    eventKey: NotificationEventKey;
+    subject: string;
+    htmlBody: string;
+    textBody: string;
+    isTest?: boolean;
+  }): Promise<{ ok: boolean; delivery: EmailDeliveryRecord; message: string }> => {
+    const companyId = state.currentCompany.id;
+    const companyName = state.currentCompany.name;
+    const identity = validateSenderIdentity(
+      state.settings.company_email_config,
+      companyName,
+      state.currentCompany.email
+    );
+    const rendered = renderBrandedTemplate({
+      template: {
+        subject: params.subject,
+        body_html: params.htmlBody,
+        body_text: params.textBody,
+      },
+      variables: {
+        recipient_name: params.recipientName || 'Guest',
+        company_name: companyName,
+      },
+      companyName,
+      branding: state.settings.company_email_config,
+    });
+
+    let delivery = buildEmailDeliveryRecord({
+      companyId,
+      companyName,
+      settings: state.settings,
+      eventKey: params.eventKey,
+      recipientGroup: 'Customer',
+      recipientName: params.recipientName || params.to,
+      recipientEmail: params.to,
+      subject: rendered.subject,
+      bodyPreview: rendered.bodyText,
+      status: 'Queued',
+    });
+
+    if (auth.currentUser && !state.isDemoMode) {
+      try {
+        const headers = await getAuthHeaders();
+        const res = await fetch(params.isTest ? '/api/email/test' : '/api/email/send', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            to: params.to,
+            subject: rendered.subject,
+            html: rendered.bodyHtml,
+            text: rendered.bodyText,
+            senderDisplay: identity.senderDisplay,
+            replyTo: identity.replyToEmail,
+            verifiedDomainSender: !identity.antiSpoofingEnforced ? identity.senderAddress : undefined,
+          }),
+        });
+        const data = await res.json();
+        delivery = {
+          ...delivery,
+          status: res.ok && data?.ok ? 'Sent' : data?.fallbackAllowed ? 'Queued' : 'Failed',
+          provider: data?.provider || delivery.provider,
+          provider_message_id: data?.providerMessageId || undefined,
+          error_message: res.ok && data?.ok ? undefined : data?.error,
+          updated_at: new Date().toISOString(),
+        };
+        persistEmailLog(delivery);
+        return {
+          ok: Boolean(res.ok && data?.ok),
+          delivery,
+          message:
+            res.ok && data?.ok
+              ? `Delivered via ${delivery.provider} from ${delivery.sender_address}`
+              : data?.error || 'Queued in delivery log (configure EMAIL_PROVIDER_API_KEY on server for live relay).',
+        };
+      } catch (err: any) {
+        delivery = {
+          ...delivery,
+          status: 'Failed',
+          error_message: err?.message || 'Network failure',
+          updated_at: new Date().toISOString(),
+        };
+        persistEmailLog(delivery);
+        return { ok: false, delivery, message: delivery.error_message || 'Send failed.' };
+      }
+    }
+
+    delivery = { ...delivery, status: 'Sent', updated_at: new Date().toISOString() };
+    persistEmailLog(delivery);
+    return {
+      ok: true,
+      delivery,
+      message: `Sandbox delivery logged (${delivery.sender_display} <${delivery.sender_address}>).`,
+    };
+  };
+
+  const retryFailedEmailDelivery = async (logId: string): Promise<{ ok: boolean; message: string }> => {
+    const existing = state.emailLogs.find((l) => l.id === logId);
+    if (!existing) return { ok: false, message: 'Delivery record not found.' };
+    const nextRetry = (existing.retry_count || 0) + 1;
+    const now = new Date().toISOString();
+
+    if (auth.currentUser && !state.isDemoMode) {
+      const res = await sendCompanyEmailOrTest({
+        to: existing.recipient_email,
+        recipientName: existing.recipient_name,
+        eventKey: existing.event_key,
+        subject: existing.subject,
+        htmlBody: `<p>${existing.body_preview}</p>`,
+        textBody: existing.body_preview,
+      });
+      const nextStatus = res.ok ? 'Sent' : 'Failed';
+      if (isLiveSyncEnabled()) {
+        updateDoc(doc(db, 'email_logs', logId), {
+          status: nextStatus,
+          retry_count: nextRetry,
+          error_message: res.ok ? '' : res.message,
+          updated_at: now,
+        }).catch(() => {});
+      }
+      setState((prev) => ({
+        ...prev,
+        emailLogs: prev.emailLogs.map((l) =>
+          l.id === logId
+            ? { ...l, status: nextStatus, retry_count: nextRetry, error_message: res.ok ? undefined : res.message, updated_at: now }
+            : l
+        ),
+      }));
+      return { ok: res.ok, message: res.message };
+    }
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'email_logs', logId), {
+        status: 'Delivered',
+        retry_count: nextRetry,
+        error_message: '',
+        updated_at: now,
+      }).catch(() => {});
+    }
+    setState((prev) => ({
+      ...prev,
+      emailLogs: prev.emailLogs.map((l) =>
+        l.id === logId
+          ? { ...l, status: 'Delivered', retry_count: nextRetry, error_message: undefined, updated_at: now }
+          : l
+      ),
+    }));
+    return { ok: true, message: `Retry #${nextRetry} marked Delivered.` };
+  };
+
+  const updateEmailOptOutPreference = (pref: RecipientEmailPreference) => {
+    const current = state.settings.email_opt_outs || [];
+    const normalized = pref.email.trim().toLowerCase();
+    const nextList = [
+      { ...pref, email: normalized, updated_at: new Date().toISOString() },
+      ...current.filter((p) => p.email.trim().toLowerCase() !== normalized),
+    ];
+    updateCompanySettings({ email_opt_outs: nextList });
+  };
+
+  const addOrUpdateBranch = (branch: Omit<Branch, 'company_id'>) => {
+    const fullBranch: Branch = {
+      ...branch,
+      company_id: state.currentCompany.id,
+      created_at: branch.created_at || new Date().toISOString(),
+    };
+    if (isLiveSyncEnabled()) {
+      setDoc(doc(db, 'branches', fullBranch.id), cleanForFirestore(fullBranch)).catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `branches/${fullBranch.id}`)
+      );
+    }
+    setState((prev) => ({
+      ...prev,
+      branches: [fullBranch, ...prev.branches.filter((b) => b.id !== fullBranch.id)],
     }));
   };
 
@@ -5054,6 +7855,13 @@ export function useFleetStore() {
     drivers: scopeByTenant(state.drivers),
     bookings: scopeByTenant(state.bookings),
     logs: scopeByTenant(state.logs),
+    branches: scopeByTenant(state.branches),
+    dispatchAssignments: scopeByTenant(state.dispatchAssignments),
+    dispatchEvents: scopeByTenant(state.dispatchEvents),
+    driverNotifications: scopeByTenant(state.driverNotifications),
+    companyEmailTemplates: activeTenantTemplates,
+    companyNotificationRules: activeTenantRules,
+    emailLogs: scopeByTenant(state.emailLogs),
     activeTier: dynamicTiers.find((t) => t.id === state.activeTierId) || dynamicTiers[1],
     tiers: dynamicTiers,
     theme: state.theme,
@@ -5088,6 +7896,7 @@ export function useFleetStore() {
     seedSampleFleetForCompany,
     addBooking,
     updateBooking,
+    rescheduleBooking,
     deleteBooking,
     updateBookingStatus,
     dispatchDriverSMS,
@@ -5095,6 +7904,8 @@ export function useFleetStore() {
     updateFlightStatus,
     addVehicle,
     updateVehicle,
+    archiveVehicle,
+    restoreVehicle,
     deleteVehicle,
     updateVehicleStatus,
     updateVehicleRate,
@@ -5105,6 +7916,20 @@ export function useFleetStore() {
     completeDriverTrip,
     updateDriverStatus,
     assignDriverToBooking,
+    createOrUpdateDispatchAssignment,
+    respondToDispatchAssignment,
+    advanceDispatchStatus,
+    toggleDriverShift,
+    toggleDriverLocationSharing,
+    reportTripDelayOrIncident,
+    markDriverNotificationRead,
+    emitOperationalEvent,
+    saveCompanyEmailTemplate,
+    updateCompanyNotificationRule,
+    sendCompanyEmailOrTest,
+    retryFailedEmailDelivery,
+    updateEmailOptOutPreference,
+    addOrUpdateBranch,
     customers: scopeByTenant(state.customers),
     addCustomer,
     updateCustomer,
@@ -5113,6 +7938,8 @@ export function useFleetStore() {
     payments: scopeByTenant(state.payments),
     addPaymentRecord,
     updatePaymentStatus,
+    updatePaymentDetails,
+    reconcileBookingPayment,
     generateEBMReceipt,
     maintenance: scopeByTenant(state.maintenance),
     addMaintenanceRecord,
@@ -5170,6 +7997,7 @@ export function useFleetStore() {
     initiateMtnMoMoRequest,
     checkMtnMoMoStatus,
     initiateFlutterwaveMoMo,
+    checkFlutterwaveMoMoStatus,
     lookupFlightStatus,
     submitRealEbmReceipt,
     retryBackgroundJob,
@@ -5180,12 +8008,20 @@ export function useFleetStore() {
     updatePlatformSettings,
     createPlatformAdmin,
     updatePlatformAdmin,
-    settings: state.settings,
+    settings: canManagePrivacyMode(state.currentUser.role)
+      ? state.settings
+      : { ...state.settings, private_owner_notes: undefined },
+    companyMemberships: state.companyMemberships,
+    quoteRequests: scopeByTenant(state.quoteRequests),
+    submitQuoteRequest,
+    updateQuoteRequestStatus,
     updateCompanySettings,
     updateCompanyProfile,
     inviteStaffMember,
     revokeStaffInvite,
     updateStaffRole,
+    updateStaffBranch,
+    switchUserCompany,
     updateStaffStatus,
     deleteStaffMember,
     setTier,

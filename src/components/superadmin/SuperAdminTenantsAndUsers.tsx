@@ -779,54 +779,72 @@ export const SuperAdminTenantsAndUsers: React.FC<SuperAdminTenantsAndUsersProps>
                 </div>
               )}
 
-              {dossierTab === 'fleet' && (
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Showing cars in the system ({vehicles.length} total):
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {vehicles.slice(0, 6).map((v) => (
-                      <div
-                        key={v.id}
-                        className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">{v.model_name}</div>
-                          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                            {v.plate_number} · {formatMoney(v.daily_rate_rwf)}{tr('/day')}
+              {dossierTab === 'fleet' && (() => {
+                const companyVehicles = vehicles.filter((v) => v.company_id === dossierCompany.id);
+                return (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Showing cars for {dossierCompany.name} ({companyVehicles.length} total):
+                    </p>
+                    {companyVehicles.length === 0 ? (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center bg-slate-50/80 dark:bg-[#151e30] rounded-xl">
+                        No vehicles registered for this company yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {companyVehicles.slice(0, 6).map((v) => (
+                          <div
+                            key={v.id}
+                            className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">{v.model_name}</div>
+                              <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                {v.plate_number} · {formatMoney(v.daily_rate_rwf)}{tr('/day')}
+                              </div>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-md border text-xs font-medium ${getStatusStyles(v.status)}`}>
+                              {tr(v.status)}
+                            </span>
                           </div>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-md border text-xs font-medium ${getStatusStyles(v.status)}`}>
-                          {tr(v.status)}
-                        </span>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
-              {dossierTab === 'bookings' && (
-                <div className="space-y-2">
-                  {bookings.slice(0, 6).map((b) => (
-                    <div
-                      key={b.id}
-                      className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">
-                          {b.client_name} · {b.destination}
+              {dossierTab === 'bookings' && (() => {
+                const companyBookings = bookings.filter((b) => b.company_id === dossierCompany.id);
+                return (
+                  <div className="space-y-2">
+                    {companyBookings.length === 0 ? (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center bg-slate-50/80 dark:bg-[#151e30] rounded-xl">
+                        No bookings recorded for {dossierCompany.name} yet.
+                      </p>
+                    ) : (
+                      companyBookings.slice(0, 6).map((b) => (
+                        <div
+                          key={b.id}
+                          className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30] flex items-center justify-between"
+                        >
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-slate-100">
+                              {b.client_name} · {b.destination}
+                            </div>
+                            <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                              {formatHumanDateRange(b.start_date, b.end_date)} · {formatMoney(b.total_rwf)}
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-md border text-xs font-medium ${getStatusStyles(b.status)}`}>
+                            {tr(b.status)}
+                          </span>
                         </div>
-                        <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          {formatHumanDateRange(b.start_date, b.end_date)} · {formatMoney(b.total_rwf)}
-                        </div>
-                      </div>
-                      <span className={`px-2 py-0.5 rounded-md border text-xs font-medium ${getStatusStyles(b.status)}`}>
-                        {tr(b.status)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
 
               {dossierTab === 'billing' && (
                 <div className="space-y-2.5">

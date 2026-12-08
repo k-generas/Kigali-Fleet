@@ -3,7 +3,6 @@ import assert from 'node:assert';
 import {
   isSuperAdminEmail,
   isSuperAdminUser,
-  verifySuperAdminPassword,
   getDefaultRolePermissions,
   hasPlatformPermission,
   canModifyPlatformAdmin,
@@ -17,25 +16,6 @@ test('isSuperAdminEmail recognizes primary and secondary superadmin emails', () 
   assert.strictEqual(isSuperAdminEmail('owner@modokalinka.rw'), false);
   assert.strictEqual(isSuperAdminEmail('driver@modokalinka.rw'), false);
   assert.strictEqual(isSuperAdminEmail(null), false);
-});
-
-test('verifySuperAdminPassword verifies exact master security credentials via SHA-256', () => {
-  assert.strictEqual(
-    verifySuperAdminPassword('generaskagiraneza@gmail.com', 'kg0f$2KG'),
-    true
-  );
-  assert.strictEqual(
-    verifySuperAdminPassword('generaskagiraneza9@gmail.com', 'kg0f$9KG'),
-    true
-  );
-  assert.strictEqual(
-    verifySuperAdminPassword('generaskagiraneza@gmail.com', 'wrongpassword'),
-    false
-  );
-  assert.strictEqual(
-    verifySuperAdminPassword('random@user.rw', 'kg0f$2KG'),
-    false
-  );
 });
 
 test('isSuperAdminUser verifies role-based and email-based authorization', () => {

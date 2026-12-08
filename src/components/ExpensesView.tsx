@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ExpenseRecord,
   ExpenseCategory,
@@ -12,7 +12,8 @@ import { ColorTheme } from '../theme';
 import { Plus, Search, TrendingUp, TrendingDown, DollarSign, Clock } from 'lucide-react';
 import { ModalShell } from './ModalShell';
 import { useI18n } from '../utils/i18n';
-import { formatHumanDate } from '../utils/dates';
+import { formatHumanDate, getTodayIso } from '../utils/dates';
+import { canApproveExpenses } from '../utils/rbac';
 
 interface ExpensesViewProps {
   expenses: ExpenseRecord[];
@@ -24,6 +25,7 @@ interface ExpensesViewProps {
   onAddExpense: (expense: Omit<ExpenseRecord, 'id' | 'created_at'>) => ExpenseRecord;
   onUpdateExpenseStatus: (id: string, status: ExpenseStatus, approved_by?: string) => void;
   onDeleteExpense: (id: string) => void;
+  openCreateNonce?: number;
 }
 
 const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
@@ -52,6 +54,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   onAddExpense,
   onUpdateExpenseStatus,
   onDeleteExpense,
+  openCreateNonce,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -59,20 +62,24 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewExpenseOpen, setIsNewExpenseOpen] = useState(false);
+
+  useEffect(() => {
+    if (openCreateNonce && openCreateNonce > 0) {
+      setIsNewExpenseOpen(true);
+    }
+  }, [openCreateNonce]);
   const [activeTab, setActiveTab] = useState<'expenses' | 'profitability'>('expenses');
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('Fuel & Gas');
   const [amountRwf, setAmountRwf] = useState<number>(50000);
-  const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(() => getTodayIso());
   const [vehicleId, setVehicleId] = useState<string>(vehicles[0]?.id || '');
   const [supplierName, setSupplierName] = useState('');
   const [receiptRef, setReceiptRef] = useState('');
   const [description, setDescription] = useState('');
 
-  const canApprove = ['owner', 'manager', 'accountant', 'superadmin'].includes(
-    currentUser?.role || 'owner'
-  );
+  const canApprove = canApproveExpenses(currentUser?.role || 'owner');
 
   const totalRevenueRwf = useMemo(() => {
     return payments
@@ -152,7 +159,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       supplier_name: supplierName.trim() || undefined,
       receipt_ref: receiptRef.trim() || undefined,
       description: description.trim() || undefined,
-      status: 'Paid',
+      status: canApprove ? 'Paid' : 'Pending',
       recorded_by: currentUser?.name || 'Staff',
       approved_by: canApprove ? currentUser?.name : undefined,
     });
@@ -326,6 +333,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 <option value="Pending">Waiting</option>
                 <option value="Approved">Approved</option>
                 <option value="Paid">Paid</option>
+                <option value="Rejected">Rejected</option>
               </select>
             </div>
           )}
@@ -408,13 +416,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             {canApprove && exp.status === 'Pending' && (
-                              <button
-                                type="button"
-                                onClick={() => onUpdateExpenseStatus(exp.id, 'Approved', currentUser?.name)}
-                                className="accent-tint accent-text px-2.5 py-1 rounded-md text-xs font-medium hover:opacity-90"
-                              >
-                                Approve
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateExpenseStatus(exp.id, 'Approved', currentUser?.name)}
+                                  className="accent-tint accent-text px-2.5 py-1 rounded-md text-xs font-medium hover:opacity-90"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateExpenseStatus(exp.id, 'Rejected', currentUser?.name)}
+                                  className="px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-500/10 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20"
+                                >
+                                  Reject
+                                </button>
+                              </>
                             )}
 
                             {canApprove && exp.status === 'Approved' && (

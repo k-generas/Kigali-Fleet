@@ -1,30 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, ExternalLink, CheckCircle2, Mail, Clock, Lock } from 'lucide-react';
+import { Trash2, ExternalLink, CheckCircle2, Mail, Clock, Lock, Building2, Plus } from 'lucide-react';
 import { ModalShell } from './ModalShell';
-import { Company, CompanySettings, User, UserRole, SubscriptionTier, Vehicle, StaffInvite } from '../types';
+import {
+  Branch,
+  Company,
+  CompanySettings,
+  DispatchServiceType,
+  LocationTrackingPolicy,
+  User,
+  UserRole,
+  SubscriptionTier,
+  Vehicle,
+  StaffInvite,
+  OwnerPrivacyModeLevel,
+} from '../types';
 import { ColorTheme } from '../theme';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
 import { useI18n } from '../utils/i18n';
-import { canManagePrivacyMode } from '../utils/rbac';
+import {
+  canManagePrivacyMode,
+  COMPANY_STAFF_ROLES,
+  resolveOwnerPrivacyLevel,
+  ROLE_LABELS,
+} from '../utils/rbac';
 
 interface SettingsViewProps {
   currentCompany: Company;
   settings: CompanySettings;
   users: User[];
   staffInvites?: StaffInvite[];
+  branches?: Branch[];
   currentUser: User;
   tiers: SubscriptionTier[];
   currentTheme: ColorTheme;
   onUpdateCompanyProfile: (profile: Partial<Company>) => void;
   onUpdateCompanySettings: (settings: Partial<CompanySettings>) => void;
+  onAddOrUpdateBranch?: (branch: Omit<Branch, 'company_id'>) => void;
   onInviteStaffMember: (staff: Omit<User, 'id'>) => void;
   onRevokeStaffInvite?: (inviteId: string) => void;
   onUpdateStaffRole: (userId: string, role: UserRole) => void;
+  onUpdateStaffBranch?: (userId: string, branchId: string) => void;
   onUpdateStaffStatus: (userId: string, status: 'Active' | 'Invited' | 'Deactivated') => void;
   onDeleteStaffMember: (userId: string) => void;
   onSelectTier?: (tierId: 'starter' | 'growth' | 'enterprise') => void;
   vehicles?: Vehicle[];
   onOpenStorefront?: () => void;
+  onOpenEmailEngine?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -32,15 +53,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   users,
   staffInvites = [],
+  branches = [],
   currentUser,
   tiers,
   vehicles = [],
   onOpenStorefront,
+  onOpenEmailEngine,
   onUpdateCompanyProfile,
   onUpdateCompanySettings,
+  onAddOrUpdateBranch,
   onInviteStaffMember,
   onRevokeStaffInvite,
   onUpdateStaffRole,
+  onUpdateStaffBranch,
   onUpdateStaffStatus,
   onDeleteStaffMember,
   onSelectTier,
@@ -64,7 +89,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [maintenanceAutoLock, setMaintenanceAutoLock] = useState(settings.maintenance_auto_lock);
   const [ctAlertDays, setCtAlertDays] = useState(settings.controle_technique_alert_days);
   const [maxDriverHours, setMaxDriverHours] = useState(settings.max_driver_hours_per_day);
-  const [ownerPrivacyMode, setOwnerPrivacyMode] = useState(!!settings.owner_privacy_mode);
+  const [privacyMode, setPrivacyMode] = useState<OwnerPrivacyModeLevel>(() =>
+    resolveOwnerPrivacyLevel(settings.privacy_mode, settings.owner_privacy_mode)
+  );
+  const [privateOwnerNotes, setPrivateOwnerNotes] = useState(settings.private_owner_notes || '');
+  const [operatingModel, setOperatingModel] = useState<'rental' | 'transport' | 'hybrid'>(
+    settings.operating_model || 'hybrid'
+  );
+  const [autoDispatchServices, setAutoDispatchServices] = useState<DispatchServiceType[]>(
+    settings.auto_dispatch_services || ['Airport Pickup', 'Chauffeur Transfer', 'Safari Expedition']
+  );
+  const [locationTrackingPolicy, setLocationTrackingPolicy] = useState<LocationTrackingPolicy>(
+    settings.location_tracking_policy || 'Shift Only'
+  );
+  const [driverViewPhone, setDriverViewPhone] = useState<boolean>(
+    settings.driver_can_view_customer_phone ?? true
+  );
+  const [newBranchName, setNewBranchName] = useState('');
+  const [newBranchCity, setNewBranchCity] = useState('Kigali');
+  const [newBranchAddress, setNewBranchAddress] = useState('');
+  const [newBranchZones, setNewBranchZones] = useState('Kigali, Airport');
   const canEditPrivacy = canManagePrivacyMode(currentUser.role);
 
   // Booking Website State
@@ -96,6 +140,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePhone, setInvitePhone] = useState('+250 788 ');
   const [inviteRole, setInviteRole] = useState<UserRole>('dispatcher');
+  const [inviteBranchId, setInviteBranchId] = useState('');
 
   useEffect(() => {
     setCompanyName(currentCompany.name);
@@ -119,7 +164,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setMaintenanceAutoLock(settings.maintenance_auto_lock);
     setCtAlertDays(settings.controle_technique_alert_days);
     setMaxDriverHours(settings.max_driver_hours_per_day);
-    setOwnerPrivacyMode(!!settings.owner_privacy_mode);
+    setPrivacyMode(resolveOwnerPrivacyLevel(settings.privacy_mode, settings.owner_privacy_mode));
+    setPrivateOwnerNotes(settings.private_owner_notes || '');
+    setOperatingModel(settings.operating_model || 'hybrid');
+    setAutoDispatchServices(
+      settings.auto_dispatch_services || ['Airport Pickup', 'Chauffeur Transfer', 'Safari Expedition']
+    );
+    setLocationTrackingPolicy(settings.location_tracking_policy || 'Shift Only');
+    setDriverViewPhone(settings.driver_can_view_customer_phone ?? true);
     setStorefrontTagline(
       settings.storefront_tagline || 'Clean 4x4 cars, friendly drivers, and airport pickups across Rwanda'
     );
@@ -160,7 +212,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       maintenance_auto_lock: maintenanceAutoLock,
       controle_technique_alert_days: Number(ctAlertDays),
       max_driver_hours_per_day: Number(maxDriverHours),
-      ...(canEditPrivacy ? { owner_privacy_mode: ownerPrivacyMode } : {}),
+      operating_model: operatingModel,
+      auto_dispatch_services: autoDispatchServices,
+      location_tracking_policy: locationTrackingPolicy,
+      driver_can_view_customer_phone: driverViewPhone,
+      ...(canEditPrivacy
+        ? {
+            privacy_mode: privacyMode,
+            owner_privacy_mode: privacyMode !== 'transparent',
+            private_owner_notes: privateOwnerNotes,
+          }
+        : {}),
     });
     triggerSavedToast();
   };
@@ -198,12 +260,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       phone: invitePhone.trim(),
       role: inviteRole,
       company_id: currentCompany.id,
+      branch_id: inviteBranchId || undefined,
+      allowed_branch_ids: inviteBranchId ? [inviteBranchId] : undefined,
       status: 'Active',
     });
 
     setIsInviteModalOpen(false);
     setInviteName('');
     setInviteEmail('');
+    setInviteBranchId('');
     triggerSavedToast();
   };
 
@@ -471,35 +536,243 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                        <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>{tr('Owner Privacy Mode (Financial Shield)')}</span>
+                  <div className="py-3.5 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                          <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>{tr('Owner Privacy Mode (Financial Shield)')}</span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-xl">
+                          {tr('Control whether company profit, revenue, operating costs, salaries, and private owner notes are masked from staff roles.')}
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-xl">
-                        {tr('Mask company profit, total revenue, operating costs, and financial exports from non-owner staff roles. Only the company Owner can change this setting.')}
-                      </div>
-                    </div>
-                    {canEditPrivacy ? (
-                      <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={ownerPrivacyMode}
-                          onChange={(e) => setOwnerPrivacyMode(e.target.checked)}
-                          className="w-4 h-4 accent-emerald-600 rounded"
-                        />
-                        <span className="text-sm font-medium text-slate-900 dark:text-white">
-                          {ownerPrivacyMode ? tr('On') : tr('Off')}
+                      {canEditPrivacy ? (
+                        <select
+                          value={privacyMode}
+                          onChange={(e) => setPrivacyMode(e.target.value as OwnerPrivacyModeLevel)}
+                          className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-xs font-semibold outline-none shrink-0"
+                        >
+                          <option value="strict">Strict (Hide all financials, expenses & staff perf from non-owners)</option>
+                          <option value="balanced">Balanced (Allow Finance Manager & GM; mask from field staff)</option>
+                          <option value="transparent">Transparent (Show role-permitted financial reports)</option>
+                        </select>
+                      ) : (
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 capitalize">
+                          {privacyMode} ({tr('Owner Only')})
                         </span>
-                      </label>
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                        {ownerPrivacyMode ? tr('Locked by Owner') : tr('Owner Only')}
-                      </span>
+                      )}
+                    </div>
+
+                    {canEditPrivacy && (
+                      <div className="pt-1">
+                        <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          {tr('Private Owner Notes (Hidden from all staff roles)')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={privateOwnerNotes}
+                          onChange={(e) => setPrivateOwnerNotes(e.target.value)}
+                          placeholder="Private partner commissions, tax reminders, or executive notes..."
+                          className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2 text-xs outline-none focus:border-emerald-500"
+                        />
+                      </div>
                     )}
                   </div>
+
+                  {/* Dispatch Operating Model & Policy Governance */}
+                  <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-white">
+                        Company Operating Model
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Supports Car Rental, Chauffeur Transport, or Hybrid operations.
+                      </div>
+                    </div>
+                    <select
+                      value={operatingModel}
+                      onChange={(e) => setOperatingModel(e.target.value as 'rental' | 'transport' | 'hybrid')}
+                      className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-xs font-semibold outline-none"
+                    >
+                      <option value="hybrid">Hybrid (Rental + Chauffeur Dispatch)</option>
+                      <option value="transport">Chauffeur / Airport Transport</option>
+                      <option value="rental">Self-Drive Car Rental</option>
+                    </select>
+                  </div>
+
+                  <div className="py-3.5 space-y-2">
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-white">
+                        Services Automatically Routed to Dispatch Queue
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Selected service types appear immediately in the Dispatch Control Center awaiting driver/vehicle assignment.
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          'Airport Pickup',
+                          'Chauffeur Transfer',
+                          'Safari Expedition',
+                          'Corporate Contract',
+                          'Self-Drive Rental',
+                        ] as DispatchServiceType[]
+                      ).map((svc) => {
+                        const checked = autoDispatchServices.includes(svc);
+                        return (
+                          <label
+                            key={svc}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#151e30] text-xs cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setAutoDispatchServices((prev) =>
+                                  prev.includes(svc) ? prev.filter((x) => x !== svc) : [...prev, svc]
+                                )
+                              }
+                              className="accent-emerald-600"
+                            />
+                            <span className="font-medium text-slate-800 dark:text-slate-200">{svc}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-white">
+                        Driver GPS Location Tracking Policy
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Transparently displayed in the Driver Portal when sharing is active.
+                      </div>
+                    </div>
+                    <select
+                      value={locationTrackingPolicy}
+                      onChange={(e) => setLocationTrackingPolicy(e.target.value as LocationTrackingPolicy)}
+                      className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-xs font-semibold outline-none"
+                    >
+                      <option value="Shift Only">Shift Only (Recommended)</option>
+                      <option value="Active Trip Only">Active Trip Only</option>
+                      <option value="Dispatcher Override Allowed">Dispatcher Override Allowed</option>
+                      <option value="Disabled">Disabled (No Driver GPS)</option>
+                    </select>
+                  </div>
+
+                  <div className="py-3.5 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-medium text-slate-900 dark:text-white">
+                        Show Customer Phone Number to Assigned Driver
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        When off, guest phone numbers remain masked in Driver Portal.
+                      </div>
+                    </div>
+                    <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={driverViewPhone}
+                        onChange={(e) => setDriverViewPhone(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600 rounded"
+                      />
+                      <span className="text-sm font-medium text-slate-900 dark:text-white">
+                        {driverViewPhone ? tr('On') : tr('Off')}
+                      </span>
+                    </label>
+                  </div>
                 </div>
+
+                {/* Company Branches & Operating Zones */}
+                {onAddOrUpdateBranch && (
+                  <div className="pt-4 border-t border-slate-200 dark:border-slate-700/75 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-4 h-4 accent-text" />
+                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Branches & Operating Zones ({branches.length})
+                      </h5>
+                    </div>
+
+                    {branches.length > 0 && (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-700/50 border border-slate-200/80 dark:border-slate-700/75 rounded-xl bg-slate-50/70 dark:bg-[#151e30]">
+                        {branches.map((br) => (
+                          <div key={br.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                            <div>
+                              <div className="font-semibold text-slate-900 dark:text-white">
+                                {br.name} · {br.city}
+                              </div>
+                              <div className="text-slate-500 dark:text-slate-400">
+                                {br.address} · Zones: {br.service_zones.join(', ')}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+                      <input
+                        type="text"
+                        value={newBranchName}
+                        onChange={(e) => setNewBranchName(e.target.value)}
+                        placeholder="Branch name (e.g. Kigali Airport Desk)"
+                        className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={newBranchCity}
+                        onChange={(e) => setNewBranchCity(e.target.value)}
+                        placeholder="City"
+                        className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={newBranchAddress}
+                        onChange={(e) => setNewBranchAddress(e.target.value)}
+                        placeholder="Address / Sector"
+                        className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none"
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newBranchZones}
+                          onChange={(e) => setNewBranchZones(e.target.value)}
+                          placeholder="Zones comma-separated"
+                          className="flex-1 min-w-0 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={!newBranchName.trim()}
+                          onClick={() => {
+                            onAddOrUpdateBranch({
+                              id: `br-${Date.now()}`,
+                              name: newBranchName.trim(),
+                              city: newBranchCity.trim() || 'Kigali',
+                              address: newBranchAddress.trim() || 'Kigali, Rwanda',
+                              lat: -1.9536,
+                              lng: 30.0606,
+                              service_zones: newBranchZones
+                                .split(',')
+                                .map((z) => z.trim())
+                                .filter(Boolean),
+                            });
+                            setNewBranchName('');
+                            setNewBranchAddress('');
+                            triggerSavedToast();
+                          }}
+                          className="px-3 py-2 rounded-xl accent-bg font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap justify-between items-center gap-3 px-6 py-3.5 border-t border-slate-200 dark:border-slate-700/75 bg-slate-50/70 dark:bg-[#151e30]">
@@ -742,10 +1015,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {activeTab === 'sms' && (
             <form onSubmit={handleSaveSms} className="flex flex-col justify-between min-w-0">
               <div className="p-6 space-y-4 text-sm">
-                <div className="pb-3 border-b border-slate-200 dark:border-slate-700/75">
+                <div className="pb-3 border-b border-slate-200 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-2">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-white">
                     {tr('Text message (SMS) alerts')}
                   </h5>
+                  {onOpenEmailEngine && (
+                    <button
+                      type="button"
+                      onClick={onOpenEmailEngine}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold accent-text hover:underline cursor-pointer"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Open Email & Notification Engine</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -871,6 +1154,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <th className="py-3 px-4">{tr('Name')}</th>
                       <th className="py-3 px-4">{tr('Phone & email')}</th>
                       <th className="py-3 px-4">{tr('Role')}</th>
+                      <th className="py-3 px-4">{tr('Branch')}</th>
                       <th className="py-3 px-4">{tr('Status')}</th>
                       <th className="py-3 px-4 text-right">{tr('Actions')}</th>
                     </tr>
@@ -900,11 +1184,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               onChange={(e) => onUpdateStaffRole(u.id, e.target.value as UserRole)}
                               className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white text-xs rounded-xl px-2.5 py-1.5 outline-none cursor-pointer disabled:opacity-60"
                             >
-                              <option value="owner">Owner</option>
-                              <option value="manager">Manager</option>
-                              <option value="dispatcher">Trip coordinator</option>
-                              <option value="driver">Driver</option>
+                              {COMPANY_STAFF_ROLES.map((r) => (
+                                <option key={r} value={r}>
+                                  {ROLE_LABELS[r]}
+                                </option>
+                              ))}
                             </select>
+                          </td>
+                          <td className="py-3 px-4">
+                            {onUpdateStaffBranch ? (
+                              <select
+                                value={u.branch_id || ''}
+                                onChange={(e) => onUpdateStaffBranch(u.id, e.target.value)}
+                                className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white text-xs rounded-xl px-2.5 py-1.5 outline-none cursor-pointer"
+                              >
+                                <option value="">{tr('All Branches')}</option>
+                                {branches.map((br) => (
+                                  <option key={br.id} value={br.id}>
+                                    {br.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                {branches.find((b) => b.id === u.branch_id)?.name || tr('All Branches')}
+                              </span>
+                            )}
                           </td>
                           <td
                             className={`py-3 px-4 font-medium text-xs whitespace-nowrap ${
@@ -1163,12 +1468,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={(e) => setInviteRole(e.target.value as UserRole)}
             className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none"
           >
-            <option value="dispatcher">Trip coordinator (Daily trips & drivers)</option>
-            <option value="manager">Manager (Cars, drivers & bookings)</option>
-            <option value="driver">Driver (Phone trip updates)</option>
-            <option value="owner">Owner (Full access & settings)</option>
+            {COMPANY_STAFF_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r]}
+              </option>
+            ))}
           </select>
         </div>
+
+        {branches.length > 0 && (
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 text-xs font-medium mb-1">
+              {tr('Branch Assignment')}
+            </label>
+            <select
+              value={inviteBranchId}
+              onChange={(e) => setInviteBranchId(e.target.value)}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 outline-none"
+            >
+              <option value="">{tr('All Company Branches')}</option>
+              {branches.map((br) => (
+                <option key={br.id} value={br.id}>
+                  {br.name} ({br.city})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </ModalShell>
     </div>
   );

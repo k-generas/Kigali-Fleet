@@ -14,12 +14,6 @@ export const SUPER_ADMIN_EMAILS = [
   'generaskagiraneza9@gmail.com',
 ];
 
-// Domain-salted SHA-256 digests (`email:password`) — zero plaintext credentials in bundle
-const SUPER_ADMIN_CREDENTIAL_DIGESTS: Record<string, string> = {
-  'generaskagiraneza@gmail.com': '4bd659f35b6e2ef7046902d376ddd59b2d1f75b7a24d8a91e3c4b44ce1bd711e',
-  'generaskagiraneza9@gmail.com': '3724c43191c465ea63c6493dad72f065eb05e3e5fe6a97d45030c91b2946e274',
-};
-
 // Pure synchronous SHA-256 implementation for browser & Node verification
 function rightRotate(value: number, amount: number): number {
   return (value >>> amount) | (value << (32 - amount));
@@ -127,17 +121,6 @@ export function isSuperAdminUser(user?: { role?: string; email?: string } | null
   if (user.role === 'superadmin') return true;
   if (user.email && isSuperAdminEmail(user.email)) return true;
   return false;
-}
-
-/**
- * Verifies if entered password matches the salted SHA-256 Super Admin credential digest.
- */
-export function verifySuperAdminPassword(email: string, passwordAttempt: string): boolean {
-  const normalized = email.trim().toLowerCase();
-  const expectedDigest = SUPER_ADMIN_CREDENTIAL_DIGESTS[normalized];
-  if (!expectedDigest || !passwordAttempt) return false;
-  const attemptDigest = sha256Hex(`${normalized}:${passwordAttempt}`);
-  return attemptDigest === expectedDigest;
 }
 
 // ============================================================================

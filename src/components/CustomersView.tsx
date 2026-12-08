@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Customer, CustomerCategory, Booking, Vehicle } from '../types';
 import {
   Building2,
@@ -28,6 +28,7 @@ interface CustomersViewProps {
   onDeleteCustomer: (id: string) => void;
   onRecordPayment: (customerId: string, amountRwf: number) => void;
   onOpenNewBookingForCustomer: (clientName: string, clientPhone: string, clientEmail: string) => void;
+  initialSearchHint?: { query: string; nonce: number } | null;
 }
 
 export function getCategoryBadge(category: CustomerCategory) {
@@ -86,12 +87,21 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   onUpdateCustomer,
   onRecordPayment,
   onOpenNewBookingForCustomer,
+  initialSearchHint,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [onlyWithBalances, setOnlyWithBalances] = useState(false);
+
+  useEffect(() => {
+    if (initialSearchHint?.nonce) {
+      setSelectedCategory('All');
+      setOnlyWithBalances(false);
+      setSearchQuery(initialSearchHint.query);
+    }
+  }, [initialSearchHint]);
 
   const [selectedDossierCustomer, setSelectedDossierCustomer] = useState<Customer | null>(null);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);

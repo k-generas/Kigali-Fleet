@@ -266,6 +266,33 @@ export const INTEGRATION_SPEC_REGISTRY: Record<string, IntegrationSpecMeta> = {
       delay_threshold_min: 20,
     },
   },
+  'int-email-engine': {
+    id: 'int-email-engine',
+    docsUrl: 'https://resend.com/docs/api-reference/emails/send-email',
+    authScheme: 'Authorization: Bearer <EMAIL_PROVIDER_API_KEY> + Verified Platform Sender',
+    sandboxEndpoint: 'https://api.resend.com/emails',
+    productionEndpoint: 'https://api.resend.com/emails',
+    requiredEnvVars: ['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM_ADDRESS'],
+    configFields: [
+      {
+        key: 'default_sender_address',
+        label: 'Central Verified Sender Address',
+        placeholder: 'notifications@modokalinka.rw',
+        type: 'text',
+        helper: 'Used as the envelope From address for unverified company domains to prevent spoofing.',
+      },
+      {
+        key: 'default_monthly_quota',
+        label: 'Default Monthly Emails per Tenant',
+        placeholder: '2000',
+        type: 'number',
+      },
+    ],
+    defaultConfig: {
+      default_sender_address: 'notifications@modokalinka.rw',
+      default_monthly_quota: 2000,
+    },
+  },
 };
 
 export function normalizeRwandaMsisdn(phone: string, withPlus = true): string {

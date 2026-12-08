@@ -304,7 +304,55 @@ test('synthesizeBookingsFromVehicleLocks converts active slots without exposing 
   assert.equal(overlapCheck.hasCollision, true);
 });
 
+test('rescheduling excludes current booking ID while blocking overlaps with other active bookings', () => {
+  const twoBookings: Booking[] = [
+    mockBookings[0], // b-101: veh-landcruiser-01, drv-jean-paul, 2026-11-05..2026-11-08
+    {
+      ...mockBookings[0],
+      id: 'b-102',
+      client_name: 'Next Guest',
+      start_date: '2026-11-12',
+      end_date: '2026-11-15',
+    },
+  ];
 
+  // Moving b-101 to 2026-11-06..2026-11-10 passes when excluding b-101
+  const selfRescheduleVeh = checkBookingCollision(
+    'veh-landcruiser-01',
+    '2026-11-06',
+    '2026-11-10',
+    twoBookings,
+    'b-101'
+  );
+  assert.equal(selfRescheduleVeh.hasCollision, false);
 
+  const selfRescheduleDrv = checkDriverCollision(
+    'drv-jean-paul',
+    '2026-11-06',
+    '2026-11-10',
+    twoBookings,
+    'b-101'
+  );
+  assert.equal(selfRescheduleDrv.hasCollision, false);
 
+  // Moving b-101 to overlap b-102 is blocked for both vehicle and driver
+  const overlapVeh = checkBookingCollision(
+    'veh-landcruiser-01',
+    '2026-11-10',
+    '2026-11-13',
+    twoBookings,
+    'b-101'
+  );
+  assert.equal(overlapVeh.hasCollision, true);
+  assert.equal(overlapVeh.conflictingBooking?.id, 'b-102');
 
+  const overlapDrv = checkDriverCollision(
+    'drv-jean-paul',
+    '2026-11-10',
+    '2026-11-13',
+    twoBookings,
+    'b-101'
+  );
+  assert.equal(overlapDrv.hasCollision, true);
+  assert.equal(overlapDrv.conflictingBooking?.id, 'b-102');
+});

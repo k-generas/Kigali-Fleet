@@ -22,6 +22,8 @@ import {
   ClipboardCheck,
   CheckSquare,
   PanelLeftClose,
+  Mail,
+  Smartphone,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking, User, Company, Customer } from '../types';
@@ -163,10 +165,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'dispatch',
-      label: userRole === 'driver' ? 'Driver Screen' : 'Send Drivers',
+      label: userRole === 'driver' ? 'Dispatch Desk' : 'Send Drivers',
       icon: Radio,
       badge: undefined,
+      roles: ['owner', 'manager', 'dispatcher', 'receptionist', 'driver', 'superadmin'],
+    },
+    {
+      id: 'driver-portal',
+      label: 'Driver Portal',
+      icon: Smartphone,
+      badge: undefined,
       roles: ['owner', 'manager', 'dispatcher', 'driver', 'superadmin'],
+    },
+    {
+      id: 'notifications',
+      label: 'Email & Alerts',
+      icon: Mail,
+      badge: undefined,
+      roles: ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist', 'superadmin'],
     },
     {
       id: 'tasks',

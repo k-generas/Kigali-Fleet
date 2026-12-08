@@ -12,6 +12,7 @@ import {
   Send,
 } from 'lucide-react';
 import { ModalShell } from '../ModalShell';
+import { generateUniqueId } from '../../utils/id';
 import {
   Booking,
   Company,
@@ -589,7 +590,7 @@ export const SuperAdminOperationsAndSupport: React.FC<SuperAdminOperationsAndSup
             <button
               onClick={() =>
                 setEditingTpl({
-                  id: `tpl-${Date.now().toString().slice(-4)}`,
+                  id: generateUniqueId('tpl'),
                   name: '',
                   channel: 'SMS',
                   event_trigger: 'custom.platform_notice',

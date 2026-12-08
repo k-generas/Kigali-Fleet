@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
-import { Vehicle, Driver, Booking, ActivityLog, User, Company } from '../types';
+import {
+  Vehicle,
+  Driver,
+  Booking,
+  ActivityLog,
+  User,
+  Company,
+  PaymentRecord,
+  OwnerPrivacyModeLevel,
+} from '../types';
 import { formatRwf } from '../utils/collision';
-import { formatExpiryStatus, formatHumanDateRange } from '../utils/dates';
+import { formatExpiryStatus, formatHumanDateRange, getTodayIso } from '../utils/dates';
 import { CATEGORY_DEFAULT_IMAGES } from '../utils/vehicleImages';
 import {
   Plane,
@@ -19,43 +28,58 @@ import {
   ArrowUpRight,
   Calendar,
   Plus,
+  CreditCard,
+  Receipt,
+  Wrench,
+  Zap,
+  ChevronDown,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
-import { canAccessTab, isFinancialFiguresRestricted } from '../utils/rbac';
+import { canAccessTab, getPrivacyVisibility } from '../utils/rbac';
 
 interface OverviewViewProps {
   vehicles: Vehicle[];
   drivers: Driver[];
   bookings: Booking[];
+  payments?: PaymentRecord[];
   logs: ActivityLog[];
   currentTheme?: ColorTheme;
   currentUser?: User;
   currentCompany?: Company;
   ownerPrivacyMode?: boolean;
+  privacyMode?: OwnerPrivacyModeLevel;
   onOpenNewBooking: () => void;
   onOpenStorefront: () => void;
   onSelectBookingForDispatch: (bookingId: string) => void;
   onAcknowledgeCheckin: (bookingId: string) => void;
   onNavigateTab?: (tab: string) => void;
+  onQuickAction?: (action: 'payment' | 'expense' | 'maintenance' | 'booking') => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
   vehicles,
   drivers,
   bookings,
+  payments = [],
   logs,
   currentUser,
   currentCompany,
   ownerPrivacyMode = false,
+  privacyMode,
   onOpenNewBooking,
   onOpenStorefront,
   onSelectBookingForDispatch,
   onAcknowledgeCheckin,
   onNavigateTab,
+  onQuickAction,
 }) => {
-  const { formatMoney, tr, t } = useI18n();
+  const { formatMoney, tr } = useI18n();
   const [filterMode, setFilterMode] = useState<'all' | 'today' | 'airport' | 'safari'>('all');
+  const [quickClusterOpen, setQuickClusterOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
+  const todayIso = getTodayIso();
 
   const availableVehicles = vehicles.filter((v) => v.status === 'Available');
   const bookedVehicles = vehicles.filter((v) => v.status === 'Booked');
@@ -66,25 +90,35 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const offDutyDrivers = drivers.filter((d) => d.status === 'Off Duty');
 
   const activeBookings = bookings.filter((b) => b.status === 'Confirmed' || b.status === 'In Progress');
-  const totalRevenueRwf = activeBookings.reduce((sum, b) => sum + b.total_rwf, 0);
+  const nonCancelledBookings = bookings.filter((b) => b.status !== 'Cancelled');
+  const totalRevenueRwf = nonCancelledBookings.reduce((sum, b) => sum + b.total_rwf, 0);
 
-  const depositPaidRwf = activeBookings
-    .filter((b) => b.payment_status.includes('Paid'))
-    .reduce((sum, b) => sum + (b.payment_status === 'Fully Paid' ? b.total_rwf : b.total_rwf * 0.4), 0);
+  const collectedPaymentsRwf = payments
+    .filter((p) => p.status === 'Paid' || p.status === 'Partially Paid')
+    .reduce((sum, p) => sum + (p.amount_rwf || 0), 0);
+  const depositPaidRwf =
+    payments.length > 0
+      ? collectedPaymentsRwf
+      : nonCancelledBookings.reduce((sum, b) => {
+          if (b.payment_status === 'Fully Paid') return sum + b.total_rwf;
+          if (b.payment_status === 'Deposit Paid (MoMo)') return sum + (b.deposit_rwf || 0);
+          return sum;
+        }, 0);
 
   const fleetUtilizationRate = Math.round((bookedVehicles.length / (vehicles.length || 1)) * 100);
 
   const userRole = currentUser?.role || 'owner';
   const isDriverView = userRole === 'driver';
   const canSeeReports = canAccessTab(userRole, 'reports');
-  const hideFinancials = !canSeeReports || isFinancialFiguresRestricted(userRole, ownerPrivacyMode);
+  const privacyVis = getPrivacyVisibility(userRole, privacyMode, ownerPrivacyMode);
+  const hideFinancials = !canSeeReports || privacyVis.hideRevenueAndProfit;
 
   const filteredBookings = bookings.filter((b) => {
     if (isDriverView && currentUser?.driver_id) {
       if (b.driver_id !== currentUser.driver_id) return false;
     }
     if (filterMode === 'today') {
-      return b.start_date <= '2026-11-05' && b.end_date >= '2026-11-05';
+      return b.start_date <= todayIso && b.end_date >= todayIso;
     }
     if (filterMode === 'airport') {
       return Boolean(b.flight_number) || b.destination.toLowerCase().includes('airport');
@@ -99,6 +133,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
     return true;
   });
+
+  const driverNextBooking =
+    bookings.find(
+      (b) =>
+        b.status !== 'Completed' &&
+        b.status !== 'Cancelled' &&
+        (!currentUser?.driver_id || b.driver_id === currentUser.driver_id)
+    ) || null;
+  const driverNextVehicle = driverNextBooking
+    ? vehicles.find((v) => v.id === driverNextBooking.vehicle_id) || null
+    : null;
+  const airportFlightBookings = bookings
+    .filter((b) => Boolean(b.flight_number) && b.status !== 'Cancelled')
+    .slice(0, 5);
 
   const unassignedBookings = bookings.filter((b) => !b.driver_id || b.driver_id === 'Pending');
   const delayedFlightBookings = bookings.filter((b) => b.flight_status === 'Delayed');
@@ -560,66 +608,104 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-base font-bold text-emerald-600 dark:text-emerald-400">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span>Your Next Trip</span>
+              <span>{tr('Your Next Trip')}</span>
             </div>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Kigali Airport (KIA)</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {driverNextBooking?.pickup_location || currentCompany?.city || 'Kigali'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Guest and route</div>
-              <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
-                Dr. Sarah Jenkins
-              </div>
-              <div className="text-sm mt-1 font-semibold accent-text">
-                Kigali Airport to Musanze Lodge
-              </div>
-            </div>
+          {driverNextBooking ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Guest and route</div>
+                  <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
+                    {driverNextBooking.client_name}
+                  </div>
+                  <div className="text-sm mt-1 font-semibold accent-text">
+                    {driverNextBooking.pickup_location || 'Pickup'} → {driverNextBooking.destination}
+                  </div>
+                </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Your car</div>
-              <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
-                Toyota Prado TXL
-              </div>
-              <div className="text-sm text-slate-500 dark:text-slate-400 font-mono mt-1">RAD 450 B</div>
-            </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Your car</div>
+                  <div className="font-bold text-slate-900 dark:text-white text-lg mt-1">
+                    {driverNextVehicle?.model_name || 'Assigned Vehicle'}
+                  </div>
+                  <div className="text-sm text-slate-500 dark:text-slate-400 font-mono mt-1">
+                    {driverNextVehicle?.plate_number || 'Pending'}
+                  </div>
+                </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Flight time</div>
-              <div className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2 text-lg mt-1">
-                <Plane className="w-4 h-4" />
-                <span className="font-mono">WB 402 · 35m late</span>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151e30] border border-slate-100 dark:border-slate-700/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {driverNextBooking.flight_number ? 'Flight schedule' : 'Pickup schedule'}
+                  </div>
+                  <div className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2 text-lg mt-1">
+                    {driverNextBooking.flight_number ? (
+                      <>
+                        <Plane className="w-4 h-4" />
+                        <span className="font-mono">
+                          {driverNextBooking.flight_number}
+                          {driverNextBooking.flight_status === 'Delayed'
+                            ? ` · ${driverNextBooking.flight_delay_minutes || 30}m late`
+                            : ` · ${driverNextBooking.flight_status || 'Scheduled'}`}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="font-mono text-slate-900 dark:text-white">
+                        {formatHumanDateRange(driverNextBooking.start_date, driverNextBooking.end_date)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {driverNextBooking.pickup_time ? `Pickup at ${driverNextBooking.pickup_time}` : `Status: ${driverNextBooking.status}`}
+                  </div>
+                </div>
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Lands at 10:05</div>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onAcknowledgeCheckin(driverNextBooking.id)}
+                    className="px-4 py-2.5 rounded-xl text-sm font-bold accent-bg hover:opacity-95 inline-flex items-center gap-2 shadow-xs cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{tr('Open Trip Check-in')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab?.('driver-portal')}
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4 accent-text" />
+                    <span>{tr('Open Driver Portal')}</span>
+                  </button>
+                </div>
+
+                {currentCompany?.phone && (
+                  <div className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                    <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span className="font-mono">Office: {currentCompany.phone}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-slate-500 dark:text-slate-400">
+              <span>{tr('No active trip assignments scheduled right now.')}</span>
               <button
                 type="button"
-                onClick={() => onAcknowledgeCheckin('bk-101')}
-                className="px-4 py-2.5 rounded-xl text-sm font-bold accent-bg hover:opacity-95 inline-flex items-center gap-2 shadow-xs cursor-pointer"
+                onClick={() => onNavigateTab?.('driver-portal')}
+                className="px-4 py-2 rounded-xl text-xs font-bold accent-bg cursor-pointer"
               >
-                <Check className="w-4 h-4" />
-                <span>I Am At The Airport</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.('simulator')}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Smartphone className="w-4 h-4 accent-text" />
-                <span>Test Driver SMS</span>
+                {tr('Open Driver Portal')}
               </button>
             </div>
-
-            <div className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="font-mono">Office: +250 788 100 200</span>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -795,35 +881,35 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           <div className="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
-            <div className="px-5 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-slate-900 dark:text-white">RwandAir WB 402</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Entebbe to Kigali</div>
+            {airportFlightBookings.length === 0 ? (
+              <div className="px-5 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                {tr('No airport flight pickups scheduled yet. Add a flight number when creating an airport pickup booking.')}
               </div>
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400 whitespace-nowrap tabular-nums">
-                35m late
-              </span>
-            </div>
-
-            <div className="px-5 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-slate-900 dark:text-white">Kenya Airways KQ 448</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Nairobi to Kigali</div>
-              </div>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                On time
-              </span>
-            </div>
-
-            <div className="px-5 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-slate-900 dark:text-white">Ethiopian ET 807</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Addis Ababa to Kigali</div>
-              </div>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                On time
-              </span>
-            </div>
+            ) : (
+              airportFlightBookings.map((fb) => (
+                <div key={fb.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white truncate">
+                      {fb.flight_number} · {fb.client_name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      {fb.flight_origin ? `${fb.flight_origin} → ` : ''}{fb.destination}
+                    </div>
+                  </div>
+                  <span
+                    className={`text-xs font-semibold whitespace-nowrap tabular-nums ${
+                      fb.flight_status === 'Delayed'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {fb.flight_status === 'Delayed'
+                      ? `${fb.flight_delay_minutes || 30}m late`
+                      : fb.flight_status || 'On time'}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -845,6 +931,121 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Floating Quick Action Button Cluster */}
+      {(() => {
+        const quickActions = [
+          ...(canAccessTab(userRole, 'payments')
+            ? [
+                {
+                  id: 'payment' as const,
+                  label: tr('Record Payment'),
+                  icon: CreditCard,
+                  accentClass: 'text-emerald-600 dark:text-emerald-400',
+                  onTrigger: () =>
+                    onQuickAction ? onQuickAction('payment') : onNavigateTab?.('payments'),
+                },
+              ]
+            : []),
+          ...(canAccessTab(userRole, 'expenses')
+            ? [
+                {
+                  id: 'expense' as const,
+                  label: tr('Add Expense'),
+                  icon: Receipt,
+                  accentClass: 'text-amber-600 dark:text-amber-400',
+                  onTrigger: () =>
+                    onQuickAction ? onQuickAction('expense') : onNavigateTab?.('expenses'),
+                },
+              ]
+            : []),
+          ...(canAccessTab(userRole, 'maintenance')
+            ? [
+                {
+                  id: 'maintenance' as const,
+                  label: tr('Schedule Maintenance'),
+                  icon: Wrench,
+                  accentClass: 'text-sky-600 dark:text-sky-400',
+                  onTrigger: () =>
+                    onQuickAction ? onQuickAction('maintenance') : onNavigateTab?.('maintenance'),
+                },
+              ]
+            : []),
+          ...(!isDriverView
+            ? [
+                {
+                  id: 'booking' as const,
+                  label: tr('New Booking'),
+                  icon: Plus,
+                  accentClass: 'text-slate-700 dark:text-slate-200',
+                  onTrigger: () =>
+                    onQuickAction ? onQuickAction('booking') : onOpenNewBooking(),
+                },
+              ]
+            : []),
+        ];
+
+        if (quickActions.length === 0) return null;
+
+        return (
+          <div
+            role="region"
+            aria-label={tr('Quick Actions')}
+            className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-30 flex flex-col items-end gap-2 print:hidden"
+          >
+            {quickClusterOpen && (
+              <div className="w-60 rounded-2xl bg-white/95 dark:bg-[#1a2438]/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-lg p-1.5 space-y-0.5">
+                <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-700/70">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {tr('Quick Actions')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuickClusterOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    aria-label={tr('Collapse quick actions')}
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {quickActions.map((act) => {
+                  const Icon = act.icon;
+                  return (
+                    <button
+                      key={act.id}
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                          setQuickClusterOpen(false);
+                        }
+                        act.onTrigger();
+                      }}
+                      className="w-full min-h-[42px] px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-2.5 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-500"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className={`w-4 h-4 shrink-0 ${act.accentClass}`} />
+                        <span className="truncate">{act.label}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setQuickClusterOpen((prev) => !prev)}
+              aria-expanded={quickClusterOpen}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl accent-bg shadow-lg text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer hover:opacity-95 transition-all focus-visible:outline-2 focus-visible:outline-emerald-500"
+            >
+              <Zap className="w-4 h-4 shrink-0" />
+              <span>{tr('Quick Actions')}</span>
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 };

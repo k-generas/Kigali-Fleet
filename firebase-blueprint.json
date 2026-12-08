@@ -11,7 +11,12 @@
         "model_name": { "type": "string", "maxLength": 200 },
         "plate_number": { "type": "string", "maxLength": 20 },
         "daily_rate_rwf": { "type": "number" },
-        "status": { "type": "string", "enum": ["Available", "Booked", "Maintenance"] },
+        "status": { "type": "string", "enum": ["Available", "Booked", "Maintenance", "Archived"] },
+        "is_archived": { "type": "boolean" },
+        "archived_at": { "type": "string", "maxLength": 50 },
+        "ownership_type": { "type": "string", "enum": ["Company Owned", "Partner / Leased", "Chauffeur Supplied"] },
+        "owner_entity_name": { "type": "string", "maxLength": 200 },
+        "partner_commission_pct": { "type": "number" },
         "transmission": { "type": "string", "enum": ["Automatic", "Manual"] },
         "fuel_type": { "type": "string", "enum": ["Diesel", "Petrol"] },
         "seating_capacity": { "type": "number" },
@@ -70,7 +75,9 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
+        "booking_ref": { "type": "string", "maxLength": 64 },
         "company_id": { "type": "string", "maxLength": 128 },
+        "branch_id": { "type": "string", "maxLength": 128 },
         "client_name": { "type": "string", "maxLength": 200 },
         "client_email": { "type": "string", "maxLength": 200 },
         "client_phone": { "type": "string", "maxLength": 50 },
@@ -79,15 +86,18 @@
         "start_date": { "type": "string", "maxLength": 20 },
         "end_date": { "type": "string", "maxLength": 20 },
         "total_rwf": { "type": "number" },
+        "deposit_rwf": { "type": "number" },
         "flight_number": { "type": "string", "maxLength": 30 },
         "flight_status": { "type": "string", "enum": ["On Time", "Delayed", "Landed", "Scheduled"] },
         "flight_delay_minutes": { "type": "number" },
         "flight_origin": { "type": "string", "maxLength": 120 },
         "destination": { "type": "string", "maxLength": 200 },
         "status": { "type": "string", "enum": ["Confirmed", "Pending Dispatch", "In Progress", "Completed", "Cancelled"] },
-        "dispatch_status": { "type": "string", "enum": ["Not Sent", "Dispatched (SMS)", "Acknowledged by Driver", "Driver at Terminal", "Client Onboard"] },
+        "dispatch_status": { "type": "string", "maxLength": 50 },
         "payment_status": { "type": "string", "enum": ["Deposit Paid (MoMo)", "Fully Paid", "Pending Payment"] },
         "payment_method": { "type": "string", "enum": ["MTN Mobile Money", "Airtel Money", "Bank Transfer", "Credit Card"] },
+        "refund_status": { "type": "string", "enum": ["None", "Requested", "Approved", "Refunded"] },
+        "cancellation_reason": { "type": "string", "maxLength": 500 },
         "notes": { "type": "string", "maxLength": 500 },
         "source": { "type": "string", "enum": ["Storefront", "Phone Call", "WhatsApp", "Walk-in", "Corporate RFP"] },
         "handover_pickup_id": { "type": "string", "maxLength": 128 },
@@ -135,8 +145,10 @@
         "name": { "type": "string", "maxLength": 200 },
         "email": { "type": "string", "maxLength": 200 },
         "phone": { "type": "string", "maxLength": 50 },
-        "role": { "type": "string", "enum": ["owner", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist", "superadmin"] },
+        "role": { "type": "string", "enum": ["owner", "general_manager", "operations_manager", "finance_manager", "branch_manager", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist", "superadmin"] },
         "company_id": { "type": "string", "maxLength": 128 },
+        "branch_id": { "type": "string", "maxLength": 128 },
+        "allowed_branch_ids": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 128 } },
         "avatar_url": { "type": "string", "maxLength": 1000 },
         "driver_id": { "type": "string", "maxLength": 128 },
         "status": { "type": "string", "enum": ["Active", "Invited", "Deactivated", "Suspended"] },
@@ -180,11 +192,17 @@
         "id": { "type": "string", "maxLength": 128 },
         "company_id": { "type": "string", "maxLength": 128 },
         "booking_id": { "type": "string", "maxLength": 128 },
+        "record_type": { "type": "string", "enum": ["Payment", "Invoice", "Deposit", "Refund"] },
+        "invoice_number": { "type": "string", "maxLength": 64 },
         "customer_name": { "type": "string", "maxLength": 200 },
         "customer_phone": { "type": "string", "maxLength": 50 },
         "organization": { "type": "string", "maxLength": 200 },
         "amount_rwf": { "type": "number" },
         "expected_amount_rwf": { "type": "number" },
+        "deposit_status": { "type": "string", "enum": ["Held", "Released", "Forfeited"] },
+        "refund_amount_rwf": { "type": "number" },
+        "refund_reason": { "type": "string", "maxLength": 500 },
+        "approved_by": { "type": "string", "maxLength": 200 },
         "payment_method": { "type": "string", "enum": ["MTN Mobile Money", "Airtel Money", "Bank Transfer", "Credit Card", "Cash on Delivery"] },
         "momo_tx_id": { "type": "string", "maxLength": 128 },
         "provider_ref": { "type": "string", "maxLength": 128 },
@@ -495,7 +513,13 @@
           "maxItems": 200,
           "items": { "type": "string", "maxLength": 128 }
         },
+        "storefront_reviews": {
+          "type": "array",
+          "maxItems": 100
+        },
         "owner_privacy_mode": { "type": "boolean" },
+        "privacy_mode": { "type": "string", "enum": ["strict", "balanced", "transparent"] },
+        "private_owner_notes": { "type": "string", "maxLength": 2000 },
         "updated_at": { "type": "string", "maxLength": 50 }
       },
       "required": ["company_id", "turnaround_buffer_hours", "maintenance_auto_lock", "sms_sender_id"]
@@ -511,13 +535,55 @@
         "name": { "type": "string", "maxLength": 200 },
         "email": { "type": "string", "maxLength": 200 },
         "phone": { "type": "string", "maxLength": 50 },
-        "role": { "type": "string", "enum": ["owner", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist"] },
+        "role": { "type": "string", "enum": ["owner", "general_manager", "operations_manager", "finance_manager", "branch_manager", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist"] },
+        "branch_id": { "type": "string", "maxLength": 128 },
+        "allowed_branch_ids": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 128 } },
         "status": { "type": "string", "enum": ["Pending", "Accepted", "Revoked"] },
         "invited_by": { "type": "string", "maxLength": 200 },
         "created_at": { "type": "string", "maxLength": 50 },
         "accepted_at": { "type": "string", "maxLength": 50 }
       },
       "required": ["id", "company_id", "name", "email", "role", "status"]
+    },
+    "CompanyMembership": {
+      "title": "CompanyMembership",
+      "description": "Multi-company membership linking a user to one or more tenant companies with distinct roles",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "user_email": { "type": "string", "maxLength": 200 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "company_name": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["owner", "general_manager", "operations_manager", "finance_manager", "branch_manager", "manager", "dispatcher", "accountant", "fleet_manager", "mechanic", "driver", "receptionist"] },
+        "branch_id": { "type": "string", "maxLength": 128 },
+        "allowed_branch_ids": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 128 } },
+        "status": { "type": "string", "enum": ["Active", "Invited", "Deactivated", "Suspended"] },
+        "created_at": { "type": "string", "maxLength": 50 },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "user_email", "company_id", "role", "status"]
+    },
+    "QuoteRequest": {
+      "title": "QuoteRequest",
+      "description": "Public storefront quotation request submitted by a prospective customer",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "customer_name": { "type": "string", "maxLength": 200 },
+        "customer_email": { "type": "string", "maxLength": 200 },
+        "customer_phone": { "type": "string", "maxLength": 50 },
+        "vehicle_id": { "type": "string", "maxLength": 128 },
+        "vehicle_label": { "type": "string", "maxLength": 200 },
+        "start_date": { "type": "string", "maxLength": 30 },
+        "end_date": { "type": "string", "maxLength": 30 },
+        "passengers": { "type": "number" },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["New", "Quoted", "Converted", "Closed"] },
+        "created_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "customer_name", "customer_phone", "message", "status"]
     },
     "VehicleLock": {
       "title": "VehicleLock",
@@ -563,6 +629,170 @@
         }
       },
       "required": ["id", "name", "category", "provider", "status", "is_enabled"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Company operating branch with coordinates and permitted service zones",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "service_zones": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 80 } },
+        "is_default": { "type": "boolean" },
+        "created_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "name", "city"]
+    },
+    "DispatchAssignment": {
+      "title": "DispatchAssignment",
+      "description": "Vehicle and driver dispatch assignment tracked through the 12-stage canonical workflow",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "booking_id": { "type": "string", "maxLength": 128 },
+        "vehicle_id": { "type": "string", "maxLength": 128 },
+        "driver_id": { "type": "string", "maxLength": 128 },
+        "branch_id": { "type": "string", "maxLength": 128 },
+        "service_type": { "type": "string", "maxLength": 60 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Unassigned", "Assigned", "Awaiting acceptance", "Accepted", "Rejected",
+            "En route", "Arrived", "Passenger onboard", "In progress", "Completed", "Cancelled", "Failed"
+          ]
+        },
+        "assigned_by": { "type": "string", "maxLength": 200 },
+        "assigned_at": { "type": "string", "maxLength": 50 },
+        "responded_at": { "type": "string", "maxLength": 50 },
+        "en_route_at": { "type": "string", "maxLength": 50 },
+        "arrived_at": { "type": "string", "maxLength": 50 },
+        "onboard_at": { "type": "string", "maxLength": 50 },
+        "started_at": { "type": "string", "maxLength": 50 },
+        "completed_at": { "type": "string", "maxLength": 50 },
+        "rejection_reason": { "type": "string", "maxLength": 500 },
+        "delay_minutes": { "type": "number" },
+        "delay_reason": { "type": "string", "maxLength": 500 },
+        "incident_report": { "type": "string", "maxLength": 1000 },
+        "trip_notes": { "type": "string", "maxLength": 1000 },
+        "driver_can_view_customer_phone": { "type": "boolean" },
+        "eligibility_summary": { "type": "string", "maxLength": 500 },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "booking_id", "vehicle_id", "driver_id", "status", "assigned_at"]
+    },
+    "DispatchEvent": {
+      "title": "DispatchEvent",
+      "description": "Immutable append-only operational event log for dispatch transitions, rejections, and incidents",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "assignment_id": { "type": "string", "maxLength": 128 },
+        "booking_id": { "type": "string", "maxLength": 128 },
+        "vehicle_id": { "type": "string", "maxLength": 128 },
+        "driver_id": { "type": "string", "maxLength": 128 },
+        "event_type": { "type": "string", "maxLength": 60 },
+        "from_status": { "type": "string", "maxLength": 50 },
+        "to_status": { "type": "string", "maxLength": 50 },
+        "actor_name": { "type": "string", "maxLength": 200 },
+        "actor_role": { "type": "string", "maxLength": 40 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "metadata": { "type": "string", "maxLength": 500 },
+        "created_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "booking_id", "event_type", "to_status", "actor_name", "created_at"]
+    },
+    "DriverNotification": {
+      "title": "DriverNotification",
+      "description": "In-app driver alert delivered immediately alongside email/SMS notifications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "driver_id": { "type": "string", "maxLength": 128 },
+        "booking_id": { "type": "string", "maxLength": 128 },
+        "assignment_id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 600 },
+        "type": { "type": "string", "enum": ["assignment", "status_change", "delay", "shift", "system"] },
+        "is_read": { "type": "boolean" },
+        "created_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "driver_id", "title", "message", "type", "is_read", "created_at"]
+    },
+    "CompanyEmailTemplate": {
+      "title": "CompanyEmailTemplate",
+      "description": "Per-company branded email template keyed by operational notification event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "event_key": { "type": "string", "maxLength": 80 },
+        "recipient_group": { "type": "string", "enum": ["Customer", "Employee", "Platform User"] },
+        "name": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 250 },
+        "body_html": { "type": "string", "maxLength": 8000 },
+        "body_text": { "type": "string", "maxLength": 4000 },
+        "variables": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 60 } },
+        "is_active": { "type": "boolean" },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "event_key", "recipient_group", "subject", "is_active"]
+    },
+    "CompanyNotificationRule": {
+      "title": "CompanyNotificationRule",
+      "description": "Event-driven notification rule determining channels and enabled status per company",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "event_key": { "type": "string", "maxLength": 80 },
+        "recipient_group": { "type": "string", "enum": ["Customer", "Employee", "Platform User"] },
+        "label": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 400 },
+        "enabled": { "type": "boolean" },
+        "channels": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 20 } },
+        "template_id": { "type": "string", "maxLength": 128 },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "event_key", "recipient_group", "enabled"]
+    },
+    "EmailDeliveryRecord": {
+      "title": "EmailDeliveryRecord",
+      "description": "Tracked outbound email log with anti-spoofing sender record, status, and retry metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "company_id": { "type": "string", "maxLength": 128 },
+        "event_key": { "type": "string", "maxLength": 80 },
+        "recipient_group": { "type": "string", "enum": ["Customer", "Employee", "Platform User"] },
+        "recipient_name": { "type": "string", "maxLength": 200 },
+        "recipient_email": { "type": "string", "maxLength": 200 },
+        "sender_display": { "type": "string", "maxLength": 120 },
+        "sender_address": { "type": "string", "maxLength": 160 },
+        "reply_to_email": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 250 },
+        "body_preview": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["Queued", "Sent", "Delivered", "Bounced", "Failed", "Opened"] },
+        "provider": { "type": "string", "maxLength": 60 },
+        "provider_message_id": { "type": "string", "maxLength": 160 },
+        "booking_id": { "type": "string", "maxLength": 128 },
+        "assignment_id": { "type": "string", "maxLength": 128 },
+        "retry_count": { "type": "number" },
+        "max_retries": { "type": "number" },
+        "next_retry_at": { "type": "string", "maxLength": 50 },
+        "error_message": { "type": "string", "maxLength": 400 },
+        "opened_at": { "type": "string", "maxLength": 50 },
+        "created_at": { "type": "string", "maxLength": 50 },
+        "updated_at": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "company_id", "event_key", "recipient_email", "sender_address", "subject", "status", "created_at"]
     }
   },
   "firestore": {
@@ -581,6 +811,34 @@
     "/vehicle_locks/{vehicleId}": {
       "schema": "VehicleLock",
       "description": "Atomic vehicle date-range booking lock registry"
+    },
+    "/branches/{branchId}": {
+      "schema": "Branch",
+      "description": "Company branches and service coverage zones"
+    },
+    "/dispatch_assignments/{assignmentId}": {
+      "schema": "DispatchAssignment",
+      "description": "Dedicated dispatch assignment lifecycle records"
+    },
+    "/dispatch_events/{eventId}": {
+      "schema": "DispatchEvent",
+      "description": "Immutable dispatch event & status history log"
+    },
+    "/driver_notifications/{notificationId}": {
+      "schema": "DriverNotification",
+      "description": "Immediate in-app driver dispatch alerts"
+    },
+    "/company_email_templates/{templateId}": {
+      "schema": "CompanyEmailTemplate",
+      "description": "Company-branded event email templates"
+    },
+    "/company_notification_rules/{ruleId}": {
+      "schema": "CompanyNotificationRule",
+      "description": "Event notification rules matrix per company"
+    },
+    "/email_logs/{logId}": {
+      "schema": "EmailDeliveryRecord",
+      "description": "Outbound email delivery tracking & retry queue"
     },
     "/companies/{companyId}": {
       "schema": "Company",
@@ -657,6 +915,14 @@
     "/platform_integrations/{integrationId}": {
       "schema": "PlatformIntegration",
       "description": "Superadmin API control center configurations (non-secret)"
+    },
+    "/company_memberships/{membershipId}": {
+      "schema": "CompanyMembership",
+      "description": "Multi-company user memberships with per-company role and branch scoping"
+    },
+    "/quote_requests/{quoteId}": {
+      "schema": "QuoteRequest",
+      "description": "Public booking storefront quotation requests"
     }
   }
 }

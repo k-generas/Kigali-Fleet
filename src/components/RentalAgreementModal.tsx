@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Booking, Vehicle, Company, User } from '../types';
+import { Booking, Vehicle, Company, CompanySettings, User } from '../types';
 import { ColorTheme } from '../theme';
 import { calculateDays } from '../utils/collision';
-import { formatHumanDate } from '../utils/dates';
+import { formatHumanDate, getTodayIso } from '../utils/dates';
 import { useI18n } from '../utils/i18n';
 import {
   FileText,
@@ -22,6 +22,7 @@ interface RentalAgreementModalProps {
   booking: Booking | null;
   vehicle: Vehicle | null;
   currentCompany?: Company;
+  settings?: CompanySettings;
   currentUser?: User;
   currentTheme?: ColorTheme;
 }
@@ -32,6 +33,7 @@ export const RentalAgreementModal: React.FC<RentalAgreementModalProps> = ({
   booking,
   vehicle,
   currentCompany,
+  settings,
   currentUser,
   currentTheme: _currentTheme,
 }) => {
@@ -41,11 +43,18 @@ export const RentalAgreementModal: React.FC<RentalAgreementModalProps> = ({
   const companyName = currentCompany?.name || 'ModokaLinka Fleet & Safaris Ltd';
   const companyPhone = currentCompany?.phone || '+250 788 312 000';
   const companyEmail = currentCompany?.email || 'dispatch@modokalinka.rw';
-  const companyTin = '109823471';
-  const companyRdb = '109823471';
+  const companyTin = currentCompany?.tin_number?.trim() || 'Pending TIN';
+  const companyRdb = currentCompany?.tin_number?.trim() || 'Pending RDB';
+  const companyLocation = [currentCompany?.city, currentCompany?.country].filter(Boolean).join(', ') || 'Kigali, Rwanda';
+  const depositPercent = settings?.storefront_deposit_percent ?? 30;
+  const refundableDepositRwf = booking
+    ? booking.deposit_rwf && booking.deposit_rwf > 0
+      ? booking.deposit_rwf
+      : Math.round((booking.total_rwf * depositPercent) / 100)
+    : 0;
 
-  const contractReference = booking ? `AGR-${booking.id.toUpperCase()}` : '';
-  const agreementDate = formatHumanDate(new Date().toISOString().slice(0, 10));
+  const contractReference = booking ? `AGR-${(booking.booking_ref || booking.id).toUpperCase()}` : '';
+  const agreementDate = formatHumanDate(getTodayIso());
   const durationDays = booking ? calculateDays(booking.start_date, booking.end_date) : 1;
 
   const handlePrint = () => {
@@ -54,7 +63,7 @@ export const RentalAgreementModal: React.FC<RentalAgreementModalProps> = ({
 
   const contractTextSummary = booking && vehicle
     ? `
-CAR RENTAL PAPER (RWANDA)
+CAR RENTAL PAPER (${(currentCompany?.country || 'RWANDA').toUpperCase()})
 Paper No: ${contractReference}
 Date: ${agreementDate}
 Car Owner: ${companyName} (TIN: ${companyTin})
@@ -62,7 +71,7 @@ Guest: ${booking.client_name} (Phone: ${booking.client_phone}, Email: ${booking.
 Car: ${vehicle.model_name} [${vehicle.plate_number}]
 Dates: ${formatHumanDate(booking.start_date)} to ${formatHumanDate(booking.end_date)} (${durationDays} Days)
 Price Per Day: ${formatMoney(vehicle.daily_rate_rwf)} | Total: ${formatMoney(booking.total_rwf)}
-Refundable Deposit: ${formatMoney(150000)}
+Refundable Deposit (${depositPercent}%): ${formatMoney(refundableDepositRwf)}
 Fuel Rule: Return with the same fuel level.
   `.trim()
     : '';
@@ -145,7 +154,7 @@ Fuel Rule: Return with the same fuel level.
                 <span>{companyName}</span>
               </div>
               <p className="text-slate-500 dark:text-slate-400 mt-1">
-                Remera, Gasabo District, Kigali, Rwanda
+                {companyLocation}
               </p>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-500 dark:text-slate-400 font-mono text-xs mt-1.5 tabular-nums">
                 <span>RDB: <strong className="font-semibold text-slate-900 dark:text-white">{companyRdb}</strong></span>
@@ -159,7 +168,7 @@ Fuel Rule: Return with the same fuel level.
                 {contractReference}
               </span>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Date: {agreementDate}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Kigali, Rwanda</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{companyLocation}</p>
             </div>
           </div>
 
@@ -276,9 +285,9 @@ Fuel Rule: Return with the same fuel level.
                 </span>
               </div>
               <div>
-                <span className="block">{tr('Refundable Deposit')}:</span>
+                <span className="block">{tr('Refundable Deposit')} ({depositPercent}%):</span>
                 <span className="font-mono tabular-nums font-semibold accent-text text-sm">
-                  {formatMoney(150000)}
+                  {formatMoney(refundableDepositRwf)}
                 </span>
               </div>
               <div>

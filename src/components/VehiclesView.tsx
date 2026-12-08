@@ -1,7 +1,16 @@
-import React, { useState, useMemo } from 'react';
-import { Vehicle, VehicleCategory, VehicleStatus, Booking, Driver, ExpenseRecord, MaintenanceRecord } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Vehicle,
+  VehicleCategory,
+  VehicleOwnershipType,
+  VehicleStatus,
+  Booking,
+  Driver,
+  ExpenseRecord,
+  MaintenanceRecord,
+} from '../types';
 import { formatRwf } from '../utils/collision';
-import { formatExpiryStatus, formatHumanDate, formatHumanDateRange } from '../utils/dates';
+import { formatExpiryStatus, formatHumanDate, formatHumanDateRange, getTodayIso } from '../utils/dates';
 import { getCategoryBadge } from './CalendarTimelineView';
 import {
   Plus,
@@ -13,7 +22,8 @@ import {
   ShieldCheck,
   Check,
   Search,
-  Trash2,
+  Archive,
+  RotateCcw,
   LayoutGrid,
   List,
   CheckCircle2,
@@ -40,15 +50,20 @@ interface VehiclesViewProps {
   expenses?: ExpenseRecord[];
   maintenance?: MaintenanceRecord[];
   currentTheme?: ColorTheme;
-  onAddVehicle: (v: Omit<Vehicle, 'id'>) => void;
+  onAddVehicle: (v: Omit<Vehicle, 'id'>) => { success?: boolean; error?: string } | void;
   onUpdateStatus: (id: string, status: VehicleStatus) => void;
   onUpdateRate: (id: string, newRateRwf: number) => void;
   onToggleMaintenance: (id: string, notes?: string) => void;
   onOpenBookingForVehicle: (vehicleId: string) => void;
   onUpdateVehicle?: (id: string, updates: Partial<Vehicle>) => void;
   onDeleteVehicle?: (id: string) => void;
+  onArchiveVehicle?: (id: string) => void;
+  onRestoreVehicle?: (id: string) => void;
+  maxVehicles?: number;
+  tierName?: string;
   companyId?: string;
   isDemoMode?: boolean;
+  initialSearchHint?: { query: string; nonce: number } | null;
 }
 
 const inputCls =
@@ -70,8 +85,13 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   onOpenBookingForVehicle,
   onUpdateVehicle,
   onDeleteVehicle,
+  onArchiveVehicle,
+  onRestoreVehicle,
+  maxVehicles,
+  tierName,
   companyId,
   isDemoMode = false,
+  initialSearchHint,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const activeColor = currentTheme?.hex || '#0b6e8a';
@@ -80,12 +100,32 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
+  const [showArchived, setShowArchived] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (initialSearchHint?.nonce) {
+      const q = initialSearchHint.query.toLowerCase();
+      setSelectedCategory('All');
+      setSelectedStatus('All');
+      setComplianceFilter('All');
+      setSearchQuery(initialSearchHint.query);
+      const isArchivedMatch = vehicles.some(
+        (v) =>
+          (v.status === 'Archived' || v.is_archived) &&
+          (v.plate_number.toLowerCase().includes(q) || v.model_name.toLowerCase().includes(q))
+      );
+      if (isArchivedMatch) {
+        setShowArchived(true);
+      }
+    }
+  }, [initialSearchHint, vehicles]);
   const [complianceFilter, setComplianceFilter] = useState<'All' | 'Alerts'>('All');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedVehicleDetailsState, setSelectedVehicleDetails] = useState<Vehicle | null>(null);
+  const [detailsTab, setDetailsTab] = useState<'overview' | 'bookings' | 'maintenance' | 'expenses'>('overview');
   const selectedVehicleDetails = useMemo(
     () =>
       selectedVehicleDetailsState
@@ -94,6 +134,8 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
     [vehicles, selectedVehicleDetailsState]
   );
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [addVehicleError, setAddVehicleError] = useState<string | null>(null);
+  const [editVehicleError, setEditVehicleError] = useState<string | null>(null);
   const [maintenanceModalVehicle, setMaintenanceModalVehicle] = useState<Vehicle | null>(null);
   const [maintenanceReason, setMaintenanceReason] = useState<string>(
     'Routine 50,000 km oil & brake service'
@@ -115,6 +157,9 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [odometerKm, setOdometerKm] = useState('35000');
   const [location, setLocation] = useState('Kigali HQ - Remera');
   const [assignedDriverId, setAssignedDriverId] = useState('');
+  const [ownershipType, setOwnershipType] = useState<VehicleOwnershipType>('Company Owned');
+  const [ownerEntityName, setOwnerEntityName] = useState('');
+  const [partnerCommissionPct, setPartnerCommissionPct] = useState('20');
   const [insuranceExpiry, setInsuranceExpiry] = useState('2027-02-28');
   const [controleTechniqueExpiry, setControleTechniqueExpiry] = useState('2027-01-31');
   const [addGalleryUrls, setAddGalleryUrls] = useState<string[]>([]);
@@ -133,15 +178,24 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
   const categories = ['All', 'LandCruiser', 'RAV4', 'Coaster', 'Safari Van', 'Luxury Sedan'];
 
+  const activeFleet = useMemo(
+    () => vehicles.filter((v) => v.status !== 'Archived' && !v.is_archived),
+    [vehicles]
+  );
+  const archivedCount = useMemo(
+    () => vehicles.filter((v) => v.status === 'Archived' || v.is_archived).length,
+    [vehicles]
+  );
+
   // Metrics computation
   const metrics = useMemo(() => {
-    const totalCount = vehicles.length;
-    const availableCount = vehicles.filter((v) => v.status === 'Available').length;
-    const bookedCount = vehicles.filter((v) => v.status === 'Booked').length;
-    const maintenanceCount = vehicles.filter((v) => v.status === 'Maintenance').length;
-    const dailyPotentialRwf = vehicles.reduce((sum, v) => sum + v.daily_rate_rwf, 0);
+    const totalCount = activeFleet.length;
+    const availableCount = activeFleet.filter((v) => v.status === 'Available').length;
+    const bookedCount = activeFleet.filter((v) => v.status === 'Booked').length;
+    const maintenanceCount = activeFleet.filter((v) => v.status === 'Maintenance').length;
+    const dailyPotentialRwf = activeFleet.reduce((sum, v) => sum + v.daily_rate_rwf, 0);
 
-    const complianceIssuesCount = vehicles.filter((v) => {
+    const complianceIssuesCount = activeFleet.filter((v) => {
       const ins = formatExpiryStatus(v.insurance_expiry);
       const ct = formatExpiryStatus(v.controle_technique_expiry);
       return (
@@ -160,13 +214,21 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       dailyPotentialRwf,
       complianceIssuesCount,
     };
-  }, [vehicles]);
+  }, [activeFleet]);
 
   // Filtered vehicles
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
+      const isArchived = v.status === 'Archived' || Boolean(v.is_archived);
+      if (selectedStatus === 'Archived') {
+        if (!isArchived) return false;
+      } else if (!showArchived && isArchived) {
+        return false;
+      }
       if (selectedCategory !== 'All' && v.category !== selectedCategory) return false;
-      if (selectedStatus !== 'All' && v.status !== selectedStatus) return false;
+      if (selectedStatus !== 'All' && selectedStatus !== 'Archived' && v.status !== selectedStatus) {
+        return false;
+      }
 
       if (complianceFilter === 'Alerts') {
         const ins = formatExpiryStatus(v.insurance_expiry);
@@ -190,7 +252,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
       return true;
     });
-  }, [vehicles, selectedCategory, selectedStatus, complianceFilter, searchQuery]);
+  }, [vehicles, showArchived, selectedCategory, selectedStatus, complianceFilter, searchQuery]);
 
   const handleStartEditRate = (v: Vehicle) => {
     setEditingRateVehicleId(v.id);
@@ -247,6 +309,18 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const handleCreateVehicle = (e: React.FormEvent) => {
     e.preventDefault();
     if (!modelName || !plateNumber) return;
+    setAddVehicleError(null);
+
+    const normalizedPlate = plateNumber.trim().toUpperCase();
+    const localDuplicate = activeFleet.find(
+      (v) => v.plate_number.trim().toUpperCase() === normalizedPlate
+    );
+    if (localDuplicate) {
+      setAddVehicleError(
+        `Number plate ${normalizedPlate} is already assigned to ${localDuplicate.model_name}.`
+      );
+      return;
+    }
 
     const matchedDriver = drivers.find((d) => d.id === assignedDriverId);
     const normalized = normalizeVehicleGallery(
@@ -254,13 +328,17 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       category
     );
 
-    onAddVehicle({
+    const result = onAddVehicle({
       model_name: modelName.trim(),
-      plate_number: plateNumber.trim().toUpperCase(),
+      plate_number: normalizedPlate,
       category,
       year: Number(year) || 2023,
       daily_rate_rwf: Number(dailyRate) || 100000,
       status: 'Available',
+      ownership_type: ownershipType,
+      owner_entity_name: ownershipType !== 'Company Owned' ? ownerEntityName.trim() || undefined : undefined,
+      partner_commission_pct:
+        ownershipType !== 'Company Owned' ? Math.max(0, Math.min(100, Number(partnerCommissionPct) || 0)) : undefined,
       seating_capacity: Number(seating) || 5,
       transmission,
       fuel_type: fuelType,
@@ -274,23 +352,44 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       features: addFeatures.length > 0 ? addFeatures : undefined,
       insurance_expiry: insuranceExpiry,
       controle_technique_expiry: controleTechniqueExpiry,
-      last_service_date: new Date().toISOString().split('T')[0],
+      last_service_date: getTodayIso(),
       last_service_notes: 'Initial pre-delivery vehicle inspection passed.',
       next_service_km: (Number(odometerKm) || 35000) + 5000,
     });
 
+    if (result && result.success === false) {
+      setAddVehicleError(result.error || 'Could not add vehicle.');
+      return;
+    }
+
     setModelName('');
     setPlateNumber('');
     setOdometerKm('35000');
+    setOwnershipType('Company Owned');
+    setOwnerEntityName('');
+    setPartnerCommissionPct('20');
     setAddGalleryUrls([]);
     setAddDescription('');
     setAddFeatures(['Air Conditioning', 'Bluetooth & USB', 'Unlimited Rwanda km']);
+    setAddVehicleError(null);
     setIsAddModalOpen(false);
   };
 
   const handleSaveEditVehicle = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingVehicle || !onUpdateVehicle) return;
+    setEditVehicleError(null);
+
+    const normalizedPlate = editingVehicle.plate_number.trim().toUpperCase();
+    const duplicate = activeFleet.find(
+      (v) => v.id !== editingVehicle.id && v.plate_number.trim().toUpperCase() === normalizedPlate
+    );
+    if (duplicate) {
+      setEditVehicleError(
+        `Number plate ${normalizedPlate} is already registered to ${duplicate.model_name}.`
+      );
+      return;
+    }
 
     const matchedDriver = drivers.find((d) => d.id === editingVehicle.assigned_driver_id);
     const normalized = normalizeVehicleGallery(
@@ -303,8 +402,17 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
     const updatedRecord: Vehicle = {
       ...editingVehicle,
       model_name: editingVehicle.model_name.trim(),
-      plate_number: editingVehicle.plate_number.trim().toUpperCase(),
+      plate_number: normalizedPlate,
       location: editingVehicle.location.trim(),
+      ownership_type: editingVehicle.ownership_type || 'Company Owned',
+      owner_entity_name:
+        editingVehicle.ownership_type && editingVehicle.ownership_type !== 'Company Owned'
+          ? editingVehicle.owner_entity_name?.trim() || undefined
+          : undefined,
+      partner_commission_pct:
+        editingVehicle.ownership_type && editingVehicle.ownership_type !== 'Company Owned'
+          ? Math.max(0, Math.min(100, Number(editingVehicle.partner_commission_pct) || 0))
+          : undefined,
       year: Number(editingVehicle.year) || 2023,
       daily_rate_rwf: Math.max(10000, Number(editingVehicle.daily_rate_rwf) || 100000),
       seating_capacity: Math.max(2, Number(editingVehicle.seating_capacity) || 5),
@@ -332,7 +440,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
     const newOdometer = Number(serviceOdometerInput) || selectedVehicleDetails.current_odometer_km;
     const newNextKm = Number(nextServiceKmInput) || newOdometer + 5000;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIso();
 
     const updates: Partial<Vehicle> = {
       current_odometer_km: newOdometer,
@@ -354,6 +462,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   };
 
   const statusMeta = (status: VehicleStatus) => {
+    if (status === 'Archived') {
+      return {
+        dot: 'bg-slate-400',
+        text: 'text-slate-600 dark:text-slate-300',
+        bg: 'bg-slate-100 dark:bg-slate-800',
+        label: tr('Archived'),
+      };
+    }
     if (status === 'Available') {
       return {
         dot: 'bg-emerald-500',
@@ -391,14 +507,24 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{tr('Add Car')}</span>
-        </button>
+        <div className="flex items-center gap-3">
+          {typeof maxVehicles === 'number' && maxVehicles < 999 && (
+            <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 tabular-nums">
+              {metrics.totalCount}/{maxVehicles} {tierName || 'Plan'} {tr('cars')}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setAddVehicleError(null);
+              setIsAddModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{tr('Add Car')}</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. 4-Card Modern KPI Grid */}
@@ -521,7 +647,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             className="bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 text-xs font-medium outline-none"
           >
             {categories.map((cat) => {
-              const count = cat === 'All' ? vehicles.length : vehicles.filter((v) => v.category === cat).length;
+              const count = cat === 'All' ? activeFleet.length : activeFleet.filter((v) => v.category === cat).length;
               return (
                 <option key={cat} value={cat}>
                   {cat === 'All' ? 'All car types' : cat} ({count})
@@ -542,6 +668,25 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Papers due</span>
           </button>
+
+          {archivedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !showArchived;
+                setShowArchived(next);
+                if (!next && selectedStatus === 'Archived') setSelectedStatus('All');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                showArchived || selectedStatus === 'Archived'
+                  ? 'border-slate-400 dark:border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>{showArchived ? 'Hide archived' : `Archived (${archivedCount})`}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -929,7 +1074,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       {selectedVehicleDetails && (
         <ModalShell
           isOpen={true}
-          onClose={() => setSelectedVehicleDetails(null)}
+          onClose={() => {
+            setSelectedVehicleDetails(null);
+            setDetailsTab('overview');
+          }}
           maxWidthClass="max-w-2xl"
           title={selectedVehicleDetails.model_name}
           subtitle={
@@ -949,6 +1097,12 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               <span className="font-mono font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs">
                 {selectedVehicleDetails.plate_number}
               </span>
+              {selectedVehicleDetails.ownership_type && selectedVehicleDetails.ownership_type !== 'Company Owned' && (
+                <span className="text-xs px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
+                  {selectedVehicleDetails.ownership_type}
+                  {selectedVehicleDetails.owner_entity_name ? ` · ${selectedVehicleDetails.owner_entity_name}` : ''}
+                </span>
+              )}
               <span>Parked at {selectedVehicleDetails.location}</span>
             </div>
           }
@@ -965,276 +1119,394 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           bodyClassName="p-5 sm:p-6 space-y-5"
           footer={
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (onDeleteVehicle) {
-                    onDeleteVehicle(selectedVehicleDetails.id);
-                    setSelectedVehicleDetails(null);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:underline"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Remove car</span>
-              </button>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setMaintenanceModalVehicle(selectedVehicleDetails)}
-                  className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  {selectedVehicleDetails.status === 'Maintenance' ? 'Mark ready now' : 'Send to garage'}
-                </button>
+              {selectedVehicleDetails.status === 'Archived' || selectedVehicleDetails.is_archived ? (
                 <button
                   type="button"
                   onClick={() => {
-                    onOpenBookingForVehicle(selectedVehicleDetails.id);
+                    onRestoreVehicle?.(selectedVehicleDetails.id);
                     setSelectedVehicleDetails(null);
                   }}
-                  disabled={selectedVehicleDetails.status === 'Maintenance'}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg ${
-                    selectedVehicleDetails.status === 'Maintenance'
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                      : 'accent-bg hover:opacity-95'
-                  }`}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
                 >
-                  + Book this car
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Restore car to fleet</span>
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onArchiveVehicle) {
+                      onArchiveVehicle(selectedVehicleDetails.id);
+                    } else if (onDeleteVehicle) {
+                      onDeleteVehicle(selectedVehicleDetails.id);
+                    }
+                    setSelectedVehicleDetails(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:underline"
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>Archive car</span>
+                </button>
+              )}
+
+              <div className="flex items-center gap-2.5">
+                {selectedVehicleDetails.status !== 'Archived' && !selectedVehicleDetails.is_archived && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setMaintenanceModalVehicle(selectedVehicleDetails)}
+                      className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {selectedVehicleDetails.status === 'Maintenance' ? 'Mark ready now' : 'Send to garage'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenBookingForVehicle(selectedVehicleDetails.id);
+                        setSelectedVehicleDetails(null);
+                      }}
+                      disabled={selectedVehicleDetails.status === 'Maintenance'}
+                      className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                        selectedVehicleDetails.status === 'Maintenance'
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                          : 'accent-bg hover:opacity-95'
+                      }`}
+                    >
+                      + Book this car
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           }
         >
 
-            <VehiclePhotoGallery
-              vehicle={selectedVehicleDetails}
-              aspectClass="h-56"
-              showThumbnails={true}
-              accentColor={activeColor}
-            />
-
-            {/* Customer-Facing Info Preview */}
-            <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {tr('What Customers See on Booking Site')}
-                </h4>
+            {/* Detail View Tabs (Overview, Bookings, Maintenance, Expenses) */}
+            <div className="inline-flex items-center bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl w-full sm:w-auto overflow-x-auto">
+              {[
+                { id: 'overview', label: 'Overview & Finance' },
+                {
+                  id: 'bookings',
+                  label: `Bookings (${bookings.filter((b) => b.vehicle_id === selectedVehicleDetails.id).length})`,
+                },
+                {
+                  id: 'maintenance',
+                  label: `Repairs (${maintenance.filter((m) => m.vehicle_id === selectedVehicleDetails.id).length})`,
+                },
+                {
+                  id: 'expenses',
+                  label: `Expenses (${expenses.filter((e) => e.vehicle_id === selectedVehicleDetails.id).length})`,
+                },
+              ].map((t) => (
                 <button
+                  key={t.id}
                   type="button"
-                  onClick={() => startEditingVehicle(selectedVehicleDetails)}
-                  className="text-xs font-medium accent-text hover:underline"
+                  onClick={() => setDetailsTab(t.id as typeof detailsTab)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                    detailsTab === t.id
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
                 >
-                  {tr('Update Info')}
+                  {t.label}
                 </button>
-              </div>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {getVehicleCustomerSummary(selectedVehicleDetails)}
-              </p>
-              {selectedVehicleDetails.features && selectedVehicleDetails.features.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {selectedVehicleDetails.features.map((feat) => (
-                    <span
-                      key={feat}
-                      className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-                    >
-                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>{tr(feat)}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
+              ))}
             </div>
 
-            {/* Quick Facts Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Day Price')}</span>
-                <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
-                  {formatMoney(selectedVehicleDetails.daily_rate_rwf)}
-                </span>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Distance Driven')}</span>
-                <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
-                  {selectedVehicleDetails.current_odometer_km.toLocaleString()} km
-                </span>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Next Checkup')}</span>
-                <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
-                  {selectedVehicleDetails.next_service_km
-                    ? `${selectedVehicleDetails.next_service_km.toLocaleString()} km`
-                    : '70,000 km'}
-                </span>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Year')}</span>
-                <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
-                  {selectedVehicleDetails.year || '2023'}
-                </span>
-              </div>
-            </div>
+            {detailsTab === 'overview' && (
+              <>
+                <VehiclePhotoGallery
+                  vehicle={selectedVehicleDetails}
+                  aspectClass="h-56"
+                  showThumbnails={true}
+                  accentColor={activeColor}
+                />
 
-            {/* Car Money Summary */}
-            {(() => {
-              const vBookings = bookings.filter((b) => b.vehicle_id === selectedVehicleDetails.id && b.status !== 'Cancelled');
-              const grossRevenue = vBookings.reduce((sum, b) => sum + (b.total_rwf || 0), 0);
-              const vMaintenance = maintenance.filter((m) => m.vehicle_id === selectedVehicleDetails.id);
-              const totalMaintCost = vMaintenance.reduce((sum, m) => sum + (m.cost_rwf || 0), 0);
-              const vExpenses = expenses.filter((e) => e.vehicle_id === selectedVehicleDetails.id && e.status !== 'Rejected');
-              const totalFuelExpenses = vExpenses.reduce((sum, e) => sum + (e.amount_rwf || 0), 0);
-              const totalRecordedCosts = totalMaintCost + totalFuelExpenses;
-              const netOperatingContribution = grossRevenue - totalRecordedCosts;
-              const marginPct = grossRevenue > 0 ? Math.round((netOperatingContribution / grossRevenue) * 100) : 0;
-
-              return (
-                <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-3">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
+                {/* Customer-Facing Info Preview */}
+                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Money earned by this car
+                      {tr('What Customers See on Booking Site')}
                     </h4>
-                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                      {vBookings.length} trips · {marginPct}% kept
+                    <button
+                      type="button"
+                      onClick={() => startEditingVehicle(selectedVehicleDetails)}
+                      className="text-xs font-medium accent-text hover:underline"
+                    >
+                      {tr('Update Info')}
+                    </button>
+                  </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {getVehicleCustomerSummary(selectedVehicleDetails)}
+                  </p>
+                  {selectedVehicleDetails.features && selectedVehicleDetails.features.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {selectedVehicleDetails.features.map((feat) => (
+                        <span
+                          key={feat}
+                          className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md bg-white dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                        >
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{tr(feat)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick Facts Row */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Day Price')}</span>
+                    <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
+                      {formatMoney(selectedVehicleDetails.daily_rate_rwf)}
                     </span>
                   </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                    <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Total earned</span>
-                      <span className="font-semibold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 block">
-                        {formatRwf(grossRevenue)}
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Repairs</span>
-                      <span className="font-semibold font-mono text-rose-600 dark:text-rose-400 tabular-nums mt-0.5 block">
-                        -{formatRwf(totalMaintCost)}
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Fuel and trip pay</span>
-                      <span className="font-semibold font-mono text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 block">
-                        -{formatRwf(totalFuelExpenses)}
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Profit</span>
-                      <span
-                        className={`font-semibold font-mono tabular-nums mt-0.5 block ${
-                          netOperatingContribution >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {formatRwf(netOperatingContribution)}
-                      </span>
-                    </div>
+                  <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Distance Driven')}</span>
+                    <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
+                      {selectedVehicleDetails.current_odometer_km.toLocaleString()} km
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Next Checkup')}</span>
+                    <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
+                      {selectedVehicleDetails.next_service_km
+                        ? `${selectedVehicleDetails.next_service_km.toLocaleString()} km`
+                        : '70,000 km'}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">{tr('Year')}</span>
+                    <span className="text-base font-semibold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5 block">
+                      {selectedVehicleDetails.year || '2023'}
+                    </span>
                   </div>
                 </div>
-              );
-            })()}
 
-            {/* Car Papers */}
-            <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900 dark:text-white">Car papers and safety dates</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Rwanda Police & Insurance</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Police safety check</span>
-                  <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).level)}`}>
-                    {formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).text}
-                  </span>
-                </div>
-                <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Car insurance</span>
-                  <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.insurance_expiry).level)}`}>
-                    {formatExpiryStatus(selectedVehicleDetails.insurance_expiry).text}
-                  </span>
-                </div>
-              </div>
-            </div>
+                {/* Car Money Summary */}
+                {(() => {
+                  const vBookings = bookings.filter((b) => b.vehicle_id === selectedVehicleDetails.id && b.status !== 'Cancelled');
+                  const grossRevenue = vBookings.reduce((sum, b) => sum + (b.total_rwf || 0), 0);
+                  const vMaintenance = maintenance.filter((m) => m.vehicle_id === selectedVehicleDetails.id);
+                  const totalMaintCost = vMaintenance.reduce((sum, m) => sum + (m.cost_rwf || 0), 0);
+                  const vExpenses = expenses.filter((e) => e.vehicle_id === selectedVehicleDetails.id && e.status !== 'Rejected');
+                  const totalFuelExpenses = vExpenses.reduce((sum, e) => sum + (e.amount_rwf || 0), 0);
+                  const totalRecordedCosts = totalMaintCost + totalFuelExpenses;
+                  const netOperatingContribution = grossRevenue - totalRecordedCosts;
+                  const marginPct = grossRevenue > 0 ? Math.round((netOperatingContribution / grossRevenue) * 100) : 0;
 
-            {/* Garage History */}
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-slate-900 dark:text-white">Garage and repair notes</h4>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setServiceOdometerInput(selectedVehicleDetails.current_odometer_km.toString());
-                    setNextServiceKmInput(
-                      ((selectedVehicleDetails.next_service_km || selectedVehicleDetails.current_odometer_km) + 5000).toString()
-                    );
-                    setIsServiceLogModalOpen(true);
-                  }}
-                  className="text-xs font-medium accent-text hover:underline inline-flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add garage note</span>
-                </button>
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>
-                  Last visit:{' '}
-                  <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                    {formatHumanDate(selectedVehicleDetails.last_service_date) || 'Recent'}
-                  </strong>
-                </span>
-                <span className="font-mono">Next: {selectedVehicleDetails.next_service_km?.toLocaleString()} km</span>
-              </div>
-              <p className="text-slate-700 dark:text-slate-200 bg-slate-50/90 dark:bg-slate-800/40 p-3 rounded-lg text-sm">
-                "{selectedVehicleDetails.last_service_notes || 'Oil, filters, brakes, and tires checked and working well.'}"
-              </p>
-            </div>
+                  return (
+                    <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Money earned by this car
+                        </h4>
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                          {vBookings.length} trips · {marginPct}% kept
+                        </span>
+                      </div>
 
-            {/* Past & Coming Trips */}
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-slate-900 dark:text-white">Past and coming trips</h4>
-                <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  Total earned:{' '}
-                  {formatRwf(
-                    bookings
-                      .filter((b) => b.vehicle_id === selectedVehicleDetails.id && b.status !== 'Cancelled')
-                      .reduce((sum, b) => sum + b.total_rwf, 0)
-                  )}
-                </span>
-              </div>
-
-              {bookings.filter((b) => b.vehicle_id === selectedVehicleDetails.id).length === 0 ? (
-                <div className="p-5 text-center text-slate-500 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/40 rounded-lg text-sm">
-                  No trips recorded for this car yet.
-                </div>
-              ) : (
-                <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                  {bookings
-                    .filter((b) => b.vehicle_id === selectedVehicleDetails.id)
-                    .map((bk) => (
-                      <div key={bk.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">#{bk.id}</span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{bk.client_name}</span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400">· {bk.status}</span>
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {formatHumanDateRange(bk.start_date, bk.end_date)} · {bk.destination}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-mono font-semibold text-slate-900 dark:text-white block tabular-nums">
-                            {formatRwf(bk.total_rwf)}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                        <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">Total earned</span>
+                          <span className="font-semibold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 block">
+                            {formatRwf(grossRevenue)}
                           </span>
-                          <span className="text-xs text-emerald-600 dark:text-emerald-400">{bk.payment_status}</span>
+                        </div>
+                        <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">Repairs</span>
+                          <span className="font-semibold font-mono text-rose-600 dark:text-rose-400 tabular-nums mt-0.5 block">
+                            -{formatRwf(totalMaintCost)}
+                          </span>
+                        </div>
+                        <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">Fuel and trip pay</span>
+                          <span className="font-semibold font-mono text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 block">
+                            -{formatRwf(totalFuelExpenses)}
+                          </span>
+                        </div>
+                        <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-slate-800/40">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">Profit</span>
+                          <span
+                            className={`font-semibold font-mono tabular-nums mt-0.5 block ${
+                              netOperatingContribution >= 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {formatRwf(netOperatingContribution)}
+                          </span>
                         </div>
                       </div>
-                    ))}
+                    </div>
+                  );
+                })()}
+
+                {/* Car Papers */}
+                <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-900 dark:text-white">Car papers and safety dates</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Rwanda Police & Insurance</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Police safety check</span>
+                      <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).level)}`}>
+                        {formatExpiryStatus(selectedVehicleDetails.controle_technique_expiry).text}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Car insurance</span>
+                      <span className={`text-xs ${expiryTextClass(formatExpiryStatus(selectedVehicleDetails.insurance_expiry).level)}`}>
+                        {formatExpiryStatus(selectedVehicleDetails.insurance_expiry).text}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
+
+                {/* Garage Quick Note */}
+                <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/75 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold text-slate-900 dark:text-white">Garage and repair notes</h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setServiceOdometerInput(selectedVehicleDetails.current_odometer_km.toString());
+                        setNextServiceKmInput(
+                          ((selectedVehicleDetails.next_service_km || selectedVehicleDetails.current_odometer_km) + 5000).toString()
+                        );
+                        setIsServiceLogModalOpen(true);
+                      }}
+                      className="text-xs font-medium accent-text hover:underline inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add garage note</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>
+                      Last visit:{' '}
+                      <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                        {formatHumanDate(selectedVehicleDetails.last_service_date) || 'Recent'}
+                      </strong>
+                    </span>
+                    <span className="font-mono">Next: {selectedVehicleDetails.next_service_km?.toLocaleString()} km</span>
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200 bg-slate-50/90 dark:bg-slate-800/40 p-3 rounded-lg text-sm">
+                    "{selectedVehicleDetails.last_service_notes || 'Oil, filters, brakes, and tires checked and working well.'}"
+                  </p>
+                </div>
+              </>
+            )}
+
+            {detailsTab === 'bookings' && (
+              <div className="space-y-2.5 text-sm">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold text-slate-900 dark:text-white">Past and coming trips</h4>
+                  <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    Total earned:{' '}
+                    {formatRwf(
+                      bookings
+                        .filter((b) => b.vehicle_id === selectedVehicleDetails.id && b.status !== 'Cancelled')
+                        .reduce((sum, b) => sum + b.total_rwf, 0)
+                    )}
+                  </span>
+                </div>
+                {bookings.filter((b) => b.vehicle_id === selectedVehicleDetails.id).length === 0 ? (
+                  <div className="p-6 text-center text-slate-500 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/40 rounded-lg text-sm">
+                    No trips recorded for this car yet.
+                  </div>
+                ) : (
+                  <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                    {bookings
+                      .filter((b) => b.vehicle_id === selectedVehicleDetails.id)
+                      .map((bk) => (
+                        <div key={bk.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">#{bk.id}</span>
+                              <span className="font-semibold text-slate-900 dark:text-white">{bk.client_name}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">· {bk.status}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {formatHumanDateRange(bk.start_date, bk.end_date)} · {bk.destination}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-mono font-semibold text-slate-900 dark:text-white block tabular-nums">
+                              {formatRwf(bk.total_rwf)}
+                            </span>
+                            <span className="text-xs text-emerald-600 dark:text-emerald-400">{bk.payment_status}</span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {detailsTab === 'maintenance' && (
+              <div className="space-y-2.5 text-sm">
+                <h4 className="font-semibold text-slate-900 dark:text-white">Maintenance & Garage History</h4>
+                {maintenance.filter((m) => m.vehicle_id === selectedVehicleDetails.id).length === 0 ? (
+                  <div className="p-6 text-center text-slate-500 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/40 rounded-lg text-sm">
+                    No garage work orders recorded for this car.
+                  </div>
+                ) : (
+                  <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                    {maintenance
+                      .filter((m) => m.vehicle_id === selectedVehicleDetails.id)
+                      .map((m) => (
+                        <div key={m.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {m.service_type} · <span className="text-xs font-normal text-slate-500">{m.status}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {formatHumanDateRange(m.start_date, m.expected_completion_date)} · {m.garage_name}
+                            </div>
+                          </div>
+                          <div className="font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                            {formatMoney(m.cost_rwf)}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {detailsTab === 'expenses' && (
+              <div className="space-y-2.5 text-sm">
+                <h4 className="font-semibold text-slate-900 dark:text-white">Fuel & Operating Expenses</h4>
+                {expenses.filter((e) => e.vehicle_id === selectedVehicleDetails.id).length === 0 ? (
+                  <div className="p-6 text-center text-slate-500 dark:text-slate-400 bg-slate-50/90 dark:bg-slate-800/40 rounded-lg text-sm">
+                    No vehicle expenses recorded yet.
+                  </div>
+                ) : (
+                  <div className="border border-slate-200/80 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                    {expenses
+                      .filter((e) => e.vehicle_id === selectedVehicleDetails.id)
+                      .map((ex) => (
+                        <div key={ex.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {ex.category} · <span className="text-xs font-normal text-slate-500">{ex.status}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {formatHumanDate(ex.date)} · {ex.description}
+                            </div>
+                          </div>
+                          <div className="font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                            {formatMoney(ex.amount_rwf)}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
 
         </ModalShell>
       )}
@@ -1243,7 +1515,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       {editingVehicle && (
         <ModalShell
           isOpen={true}
-          onClose={() => setEditingVehicle(null)}
+          onClose={() => {
+            setEditingVehicle(null);
+            setEditVehicleError(null);
+          }}
           asForm
           onSubmit={handleSaveEditVehicle}
           maxWidthClass="max-w-2xl"
@@ -1254,7 +1529,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setEditingVehicle(null)}
+                onClick={() => {
+                  setEditingVehicle(null);
+                  setEditVehicleError(null);
+                }}
                 className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 {tr('Cancel')}
@@ -1268,6 +1546,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             </div>
           }
         >
+              {editVehicleError && (
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                  {editVehicleError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                   {tr('Car Model & Name')}
@@ -1429,6 +1712,64 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     className={inputCls}
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                    Ownership Type
+                  </label>
+                  <select
+                    value={editingVehicle.ownership_type || 'Company Owned'}
+                    onChange={(e) =>
+                      setEditingVehicle({
+                        ...editingVehicle,
+                        ownership_type: e.target.value as VehicleOwnershipType,
+                      })
+                    }
+                    className={selectCls}
+                  >
+                    <option value="Company Owned">Company Owned</option>
+                    <option value="Partner / Leased">Partner / Leased</option>
+                    <option value="Chauffeur Supplied">Chauffeur Supplied</option>
+                  </select>
+                </div>
+                {editingVehicle.ownership_type && editingVehicle.ownership_type !== 'Company Owned' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                        Partner / Owner Name
+                      </label>
+                      <input
+                        type="text"
+                        value={editingVehicle.owner_entity_name || ''}
+                        onChange={(e) =>
+                          setEditingVehicle({ ...editingVehicle, owner_entity_name: e.target.value })
+                        }
+                        placeholder="e.g. Kigali Motors Partner"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                        Partner Share (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={editingVehicle.partner_commission_pct ?? 20}
+                        onChange={(e) =>
+                          setEditingVehicle({
+                            ...editingVehicle,
+                            partner_commission_pct: Number(e.target.value),
+                          })
+                        }
+                        className={`${inputCls} font-mono`}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1651,7 +1992,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       {isAddModalOpen && (
         <ModalShell
           isOpen={true}
-          onClose={() => setIsAddModalOpen(false)}
+          onClose={() => {
+            setIsAddModalOpen(false);
+            setAddVehicleError(null);
+          }}
           asForm
           onSubmit={handleCreateVehicle}
           maxWidthClass="max-w-2xl"
@@ -1662,7 +2006,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setIsAddModalOpen(false);
+                  setAddVehicleError(null);
+                }}
                 className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 {tr('Cancel')}
@@ -1676,6 +2023,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             </div>
           }
         >
+              {addVehicleError && (
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                  {addVehicleError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                   {tr('Car Model & Name')}
@@ -1826,6 +2178,52 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     className={inputCls}
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                    Ownership Type
+                  </label>
+                  <select
+                    value={ownershipType}
+                    onChange={(e) => setOwnershipType(e.target.value as VehicleOwnershipType)}
+                    className={selectCls}
+                  >
+                    <option value="Company Owned">Company Owned</option>
+                    <option value="Partner / Leased">Partner / Leased</option>
+                    <option value="Chauffeur Supplied">Chauffeur Supplied</option>
+                  </select>
+                </div>
+                {ownershipType !== 'Company Owned' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                        Partner / Owner Name
+                      </label>
+                      <input
+                        type="text"
+                        value={ownerEntityName}
+                        onChange={(e) => setOwnerEntityName(e.target.value)}
+                        placeholder="e.g. Kigali Safari Partner"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                        Partner Share (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={partnerCommissionPct}
+                        onChange={(e) => setPartnerCommissionPct(e.target.value)}
+                        className={`${inputCls} font-mono`}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

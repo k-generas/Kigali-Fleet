@@ -65,16 +65,33 @@ service cloud.firestore {
       return userDocExists() && companyId is string && companyId.size() > 0 && currentUserCompanyId() == companyId;
     }
 
+    function isActiveUser() {
+      return !userDocExists() || !(currentUserDoc().get('status', 'Active') in ['Deactivated', 'Suspended']);
+    }
+
+    function isCompanyActive(companyId) {
+      return !exists(/databases/$(database)/documents/companies/$(companyId)) ||
+        !(get(/databases/$(database)/documents/companies/$(companyId)).data.get('status', 'Active') in ['Suspended', 'Closed', 'Inactive']);
+    }
+
+    function isOperationalCompanyMember(companyId) {
+      return isSameCompany(companyId) && isActiveUser() && isCompanyActive(companyId);
+    }
+
     function isCompanyManagerOrOwner(companyId) {
-      return isSameCompany(companyId) && currentUserDoc().role in ['owner', 'manager'];
+      return isOperationalCompanyMember(companyId) && currentUserDoc().role in ['owner', 'general_manager', 'manager'];
     }
 
     function hasCompanyRole(companyId, roles) {
       return isSameCompany(companyId) && currentUserDoc().role in roles;
     }
 
+    function hasOperationalCompanyRole(companyId, roles) {
+      return isOperationalCompanyMember(companyId) && currentUserDoc().role in roles;
+    }
+
     function isCompanyOwnerOnly(companyId) {
-      return isSameCompany(companyId) && currentUserDoc().role == 'owner';
+      return isOperationalCompanyMember(companyId) && currentUserDoc().role == 'owner';
     }
 
     function isValidId(id) {
@@ -97,6 +114,10 @@ service cloud.firestore {
       return !(key in data) || data[key] is bool;
     }
 
+    function isOptionalGeoCoord(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= -180 && data[key] <= 180);
+    }
+
     // =========================================================================
     // Entity Validation Blueprints (Anti-Update-Gap & Schema Enforcement)
     // =========================================================================
@@ -104,9 +125,11 @@ service cloud.firestore {
     function isValidVehicle(data) {
       return data.keys().hasAll(['category', 'model_name', 'plate_number', 'daily_rate_rwf', 'status']) &&
         data.keys().hasOnly([
-          'id', 'company_id', 'category', 'model_name', 'plate_number', 'daily_rate_rwf', 'status',
+          'id', 'company_id', 'branch_id', 'category', 'model_name', 'plate_number', 'daily_rate_rwf', 'status',
+          'is_archived', 'archived_at', 'ownership_type', 'owner_entity_name', 'partner_commission_pct',
           'transmission', 'fuel_type', 'seating_capacity', 'current_odometer_km',
-          'location', 'image_url', 'gallery_urls', 'description', 'features',
+          'location', 'lat', 'lng', 'location_updated_at', 'location_source', 'speed_kmh', 'permitted_services',
+          'image_url', 'gallery_urls', 'description', 'features',
           'year', 'assigned_driver_id', 'assigned_driver_name',
           'insurance_expiry', 'controle_technique_expiry', 'last_service_date',
           'last_service_notes', 'next_service_km'
@@ -115,14 +138,30 @@ service cloud.firestore {
         isBoundedString(data.model_name, 200) &&
         isBoundedString(data.plate_number, 20) &&
         data.daily_rate_rwf is number && data.daily_rate_rwf >= 0 &&
-        data.status in ['Available', 'Booked', 'Maintenance'] &&
+        data.status in ['Available', 'Booked', 'Maintenance', 'Archived'] &&
+        isOptionalBool(data, 'is_archived') &&
+        isOptionalBoundedString(data, 'archived_at', 50) &&
+        (!('ownership_type' in data) || data.ownership_type in ['Company Owned', 'Partner / Leased', 'Chauffeur Supplied']) &&
+        isOptionalBoundedString(data, 'owner_entity_name', 200) &&
+        isOptionalNumber(data, 'partner_commission_pct') &&
         isOptionalBoundedString(data, 'id', 128) &&
         isOptionalBoundedString(data, 'company_id', 128) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
         isOptionalBoundedString(data, 'transmission', 30) &&
         isOptionalBoundedString(data, 'fuel_type', 30) &&
         isOptionalNumber(data, 'seating_capacity') &&
         isOptionalNumber(data, 'current_odometer_km') &&
         isOptionalBoundedString(data, 'location', 200) &&
+        isOptionalGeoCoord(data, 'lat') &&
+        isOptionalGeoCoord(data, 'lng') &&
+        isOptionalBoundedString(data, 'location_updated_at', 50) &&
+        isOptionalBoundedString(data, 'location_source', 40) &&
+        isOptionalNumber(data, 'speed_kmh') &&
+        (!('permitted_services' in data) || (
+          data.permitted_services is list &&
+          data.permitted_services.size() <= 10 &&
+          (data.permitted_services.size() == 0 || data.permitted_services[0] is string)
+        )) &&
         isOptionalBoundedString(data, 'image_url', 250000) &&
         (!('gallery_urls' in data) || (
           data.gallery_urls is list &&
@@ -148,8 +187,10 @@ service cloud.firestore {
     function isValidDriver(data) {
       return data.keys().hasAll(['name', 'phone', 'language', 'status', 'license_number']) &&
         data.keys().hasOnly([
-          'id', 'company_id', 'name', 'phone', 'email', 'national_id', 'license_expiry',
+          'id', 'company_id', 'branch_id', 'name', 'phone', 'email', 'national_id', 'license_expiry',
           'experience_years', 'emergency_phone', 'language', 'status',
+          'shift_status', 'shift_started_at', 'location_sharing_enabled', 'lat', 'lng', 'location_updated_at',
+          'qualified_categories', 'qualified_services',
           'license_number', 'trips_completed', 'rating', 'assigned_vehicle_id', 'notes'
         ]) &&
         isBoundedString(data.name, 200) &&
@@ -159,11 +200,20 @@ service cloud.firestore {
         isBoundedString(data.license_number, 100) &&
         isOptionalBoundedString(data, 'id', 128) &&
         isOptionalBoundedString(data, 'company_id', 128) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
         isOptionalBoundedString(data, 'email', 200) &&
         isOptionalBoundedString(data, 'national_id', 32) &&
         isOptionalBoundedString(data, 'license_expiry', 20) &&
         isOptionalNumber(data, 'experience_years') &&
         isOptionalBoundedString(data, 'emergency_phone', 50) &&
+        isOptionalBoundedString(data, 'shift_status', 30) &&
+        isOptionalBoundedString(data, 'shift_started_at', 50) &&
+        isOptionalBool(data, 'location_sharing_enabled') &&
+        isOptionalGeoCoord(data, 'lat') &&
+        isOptionalGeoCoord(data, 'lng') &&
+        isOptionalBoundedString(data, 'location_updated_at', 50) &&
+        (!('qualified_categories' in data) || (data.qualified_categories is list && data.qualified_categories.size() <= 10)) &&
+        (!('qualified_services' in data) || (data.qualified_services is list && data.qualified_services.size() <= 10)) &&
         isOptionalNumber(data, 'trips_completed') &&
         isOptionalNumber(data, 'rating') &&
         isOptionalBoundedString(data, 'assigned_vehicle_id', 128) &&
@@ -173,10 +223,12 @@ service cloud.firestore {
     function isValidBooking(data) {
       return data.keys().hasAll(['client_name', 'vehicle_id', 'driver_id', 'start_date', 'end_date', 'total_rwf', 'status']) &&
         data.keys().hasOnly([
-          'id', 'company_id', 'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
-          'start_date', 'end_date', 'total_rwf', 'flight_number', 'flight_status',
+          'id', 'booking_ref', 'company_id', 'branch_id', 'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
+          'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode', 'passenger_count',
+          'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time',
+          'flight_number', 'flight_status',
           'flight_delay_minutes', 'flight_origin', 'destination', 'status',
-          'dispatch_status', 'payment_status', 'payment_method', 'notes',
+          'dispatch_status', 'payment_status', 'payment_method', 'refund_status', 'cancellation_reason', 'notes',
           'source', 'handover_pickup_id', 'handover_return_id', 'created_at'
         ]) &&
         isBoundedString(data.client_name, 200) &&
@@ -187,9 +239,19 @@ service cloud.firestore {
         data.total_rwf is number && data.total_rwf >= 0 &&
         data.status in ['Confirmed', 'Pending Dispatch', 'In Progress', 'Completed', 'Cancelled'] &&
         isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'booking_ref', 64) &&
         isOptionalBoundedString(data, 'company_id', 128) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
         isOptionalBoundedString(data, 'client_email', 200) &&
         isOptionalBoundedString(data, 'client_phone', 50) &&
+        isOptionalNumber(data, 'deposit_rwf') &&
+        isOptionalBoundedString(data, 'service_type', 60) &&
+        isOptionalBoundedString(data, 'rental_mode', 40) &&
+        isOptionalNumber(data, 'passenger_count') &&
+        isOptionalBoundedString(data, 'pickup_location', 200) &&
+        isOptionalGeoCoord(data, 'pickup_lat') &&
+        isOptionalGeoCoord(data, 'pickup_lng') &&
+        isOptionalBoundedString(data, 'pickup_time', 20) &&
         isOptionalBoundedString(data, 'flight_number', 30) &&
         isOptionalBoundedString(data, 'flight_status', 30) &&
         isOptionalNumber(data, 'flight_delay_minutes') &&
@@ -198,6 +260,8 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'dispatch_status', 50) &&
         isOptionalBoundedString(data, 'payment_status', 50) &&
         isOptionalBoundedString(data, 'payment_method', 50) &&
+        (!('refund_status' in data) || data.refund_status in ['None', 'Requested', 'Approved', 'Refunded']) &&
+        isOptionalBoundedString(data, 'cancellation_reason', 500) &&
         isOptionalBoundedString(data, 'notes', 500) &&
         isOptionalBoundedString(data, 'source', 50) &&
         isOptionalBoundedString(data, 'handover_pickup_id', 128) &&
@@ -255,9 +319,13 @@ service cloud.firestore {
           'controle_technique_alert_days', 'max_driver_hours_per_day',
           'sms_sender_id', 'sms_default_language', 'auto_flight_delay_alerts',
           'customer_booking_sms', 'cancellation_refund_policy',
+          'operating_model', 'auto_dispatch_services', 'default_driver_assignment_channels',
+          'location_tracking_policy', 'driver_can_view_customer_phone',
+          'company_email_config', 'email_opt_outs',
           'storefront_tagline', 'storefront_instant_booking',
           'storefront_deposit_percent', 'storefront_whatsapp',
-          'storefront_published_vehicles', 'owner_privacy_mode', 'updated_at'
+          'storefront_published_vehicles', 'storefront_reviews',
+          'owner_privacy_mode', 'privacy_mode', 'private_owner_notes', 'updated_at'
         ]) &&
         isValidId(data.company_id) &&
         data.turnaround_buffer_hours is number && data.turnaround_buffer_hours >= 0 &&
@@ -269,6 +337,13 @@ service cloud.firestore {
         isOptionalBool(data, 'auto_flight_delay_alerts') &&
         isOptionalBool(data, 'customer_booking_sms') &&
         isOptionalBoundedString(data, 'cancellation_refund_policy', 50) &&
+        isOptionalBoundedString(data, 'operating_model', 30) &&
+        (!('auto_dispatch_services' in data) || (data.auto_dispatch_services is list && data.auto_dispatch_services.size() <= 10)) &&
+        (!('default_driver_assignment_channels' in data) || (data.default_driver_assignment_channels is list && data.default_driver_assignment_channels.size() <= 6)) &&
+        isOptionalBoundedString(data, 'location_tracking_policy', 50) &&
+        isOptionalBool(data, 'driver_can_view_customer_phone') &&
+        (!('company_email_config' in data) || data.company_email_config is map) &&
+        (!('email_opt_outs' in data) || (data.email_opt_outs is list && data.email_opt_outs.size() <= 500)) &&
         isOptionalBoundedString(data, 'storefront_tagline', 300) &&
         isOptionalBool(data, 'storefront_instant_booking') &&
         isOptionalNumber(data, 'storefront_deposit_percent') &&
@@ -281,22 +356,198 @@ service cloud.firestore {
             data.storefront_published_vehicles[0].size() <= 128
           ))
         )) &&
+        (!('storefront_reviews' in data) || (data.storefront_reviews is list && data.storefront_reviews.size() <= 100)) &&
         isOptionalBool(data, 'owner_privacy_mode') &&
+        (!('privacy_mode' in data) || data.privacy_mode in ['strict', 'balanced', 'transparent']) &&
+        isOptionalBoundedString(data, 'private_owner_notes', 2000) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll(['id', 'company_id', 'name', 'city']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'name', 'city', 'address', 'lat', 'lng',
+          'service_zones', 'is_default', 'created_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.name, 160) &&
+        isBoundedString(data.city, 100) &&
+        isOptionalBoundedString(data, 'address', 240) &&
+        isOptionalGeoCoord(data, 'lat') &&
+        isOptionalGeoCoord(data, 'lng') &&
+        (!('service_zones' in data) || (data.service_zones is list && data.service_zones.size() <= 20)) &&
+        isOptionalBool(data, 'is_default') &&
+        isOptionalBoundedString(data, 'created_at', 50);
+    }
+
+    function isValidDispatchAssignment(data) {
+      return data.keys().hasAll(['id', 'company_id', 'booking_id', 'vehicle_id', 'driver_id', 'status', 'assigned_at']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'booking_id', 'vehicle_id', 'driver_id', 'branch_id', 'service_type',
+          'status', 'assigned_by', 'assigned_at', 'responded_at', 'en_route_at', 'arrived_at',
+          'onboard_at', 'started_at', 'completed_at', 'rejection_reason', 'delay_minutes',
+          'delay_reason', 'incident_report', 'trip_notes', 'driver_can_view_customer_phone',
+          'eligibility_summary', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isValidId(data.booking_id) &&
+        isValidId(data.vehicle_id) &&
+        isValidId(data.driver_id) &&
+        data.status in [
+          'Unassigned', 'Assigned', 'Awaiting acceptance', 'Accepted', 'Rejected',
+          'En route', 'Arrived', 'Passenger onboard', 'In progress', 'Completed', 'Cancelled', 'Failed'
+        ] &&
+        isBoundedString(data.assigned_at, 50) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
+        isOptionalBoundedString(data, 'service_type', 60) &&
+        isOptionalBoundedString(data, 'assigned_by', 200) &&
+        isOptionalBoundedString(data, 'responded_at', 50) &&
+        isOptionalBoundedString(data, 'en_route_at', 50) &&
+        isOptionalBoundedString(data, 'arrived_at', 50) &&
+        isOptionalBoundedString(data, 'onboard_at', 50) &&
+        isOptionalBoundedString(data, 'started_at', 50) &&
+        isOptionalBoundedString(data, 'completed_at', 50) &&
+        isOptionalBoundedString(data, 'rejection_reason', 500) &&
+        isOptionalNumber(data, 'delay_minutes') &&
+        isOptionalBoundedString(data, 'delay_reason', 500) &&
+        isOptionalBoundedString(data, 'incident_report', 1000) &&
+        isOptionalBoundedString(data, 'trip_notes', 1000) &&
+        isOptionalBool(data, 'driver_can_view_customer_phone') &&
+        isOptionalBoundedString(data, 'eligibility_summary', 500) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
+    function isValidDispatchEvent(data) {
+      return data.keys().hasAll(['id', 'company_id', 'booking_id', 'event_type', 'to_status', 'actor_name', 'created_at']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'assignment_id', 'booking_id', 'vehicle_id', 'driver_id',
+          'event_type', 'from_status', 'to_status', 'actor_name', 'actor_role',
+          'reason', 'metadata', 'created_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isValidId(data.booking_id) &&
+        isBoundedString(data.event_type, 60) &&
+        isBoundedString(data.to_status, 50) &&
+        isBoundedString(data.actor_name, 200) &&
+        isBoundedString(data.created_at, 50) &&
+        isOptionalBoundedString(data, 'assignment_id', 128) &&
+        isOptionalBoundedString(data, 'vehicle_id', 128) &&
+        isOptionalBoundedString(data, 'driver_id', 128) &&
+        isOptionalBoundedString(data, 'from_status', 50) &&
+        isOptionalBoundedString(data, 'actor_role', 40) &&
+        isOptionalBoundedString(data, 'reason', 500) &&
+        isOptionalBoundedString(data, 'metadata', 500);
+    }
+
+    function isValidDriverNotification(data) {
+      return data.keys().hasAll(['id', 'company_id', 'driver_id', 'title', 'message', 'type', 'is_read', 'created_at']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'driver_id', 'booking_id', 'assignment_id',
+          'title', 'message', 'type', 'is_read', 'created_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isValidId(data.driver_id) &&
+        isBoundedString(data.title, 200) &&
+        isBoundedString(data.message, 600) &&
+        data.type in ['assignment', 'status_change', 'delay', 'shift', 'system'] &&
+        data.is_read is bool &&
+        isBoundedString(data.created_at, 50) &&
+        isOptionalBoundedString(data, 'booking_id', 128) &&
+        isOptionalBoundedString(data, 'assignment_id', 128);
+    }
+
+    function isValidCompanyEmailTemplate(data) {
+      return data.keys().hasAll(['id', 'company_id', 'event_key', 'recipient_group', 'subject', 'is_active']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'event_key', 'recipient_group', 'name',
+          'subject', 'body_html', 'body_text', 'variables', 'is_active', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.event_key, 80) &&
+        data.recipient_group in ['Customer', 'Employee', 'Platform User'] &&
+        isBoundedString(data.subject, 250) &&
+        data.is_active is bool &&
+        isOptionalBoundedString(data, 'name', 200) &&
+        isOptionalBoundedString(data, 'body_html', 8000) &&
+        isOptionalBoundedString(data, 'body_text', 4000) &&
+        (!('variables' in data) || (data.variables is list && data.variables.size() <= 20)) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
+    function isValidCompanyNotificationRule(data) {
+      return data.keys().hasAll(['id', 'company_id', 'event_key', 'recipient_group', 'enabled']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'event_key', 'recipient_group', 'label',
+          'description', 'enabled', 'channels', 'template_id', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.event_key, 80) &&
+        data.recipient_group in ['Customer', 'Employee', 'Platform User'] &&
+        data.enabled is bool &&
+        isOptionalBoundedString(data, 'label', 200) &&
+        isOptionalBoundedString(data, 'description', 400) &&
+        (!('channels' in data) || (data.channels is list && data.channels.size() <= 6)) &&
+        isOptionalBoundedString(data, 'template_id', 128) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
+    function isValidEmailDeliveryRecord(data) {
+      return data.keys().hasAll(['id', 'company_id', 'event_key', 'recipient_email', 'sender_address', 'subject', 'status', 'created_at']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'event_key', 'recipient_group', 'recipient_name', 'recipient_email',
+          'sender_display', 'sender_address', 'reply_to_email', 'subject', 'body_preview',
+          'status', 'provider', 'provider_message_id', 'booking_id', 'assignment_id',
+          'retry_count', 'max_retries', 'next_retry_at', 'error_message', 'opened_at',
+          'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.event_key, 80) &&
+        isBoundedString(data.recipient_email, 200) &&
+        isBoundedString(data.sender_address, 160) &&
+        isBoundedString(data.subject, 250) &&
+        data.status in ['Queued', 'Sent', 'Delivered', 'Bounced', 'Failed', 'Opened'] &&
+        isBoundedString(data.created_at, 50) &&
+        isOptionalBoundedString(data, 'recipient_group', 30) &&
+        isOptionalBoundedString(data, 'recipient_name', 200) &&
+        isOptionalBoundedString(data, 'sender_display', 120) &&
+        isOptionalBoundedString(data, 'reply_to_email', 160) &&
+        isOptionalBoundedString(data, 'body_preview', 400) &&
+        isOptionalBoundedString(data, 'provider', 60) &&
+        isOptionalBoundedString(data, 'provider_message_id', 160) &&
+        isOptionalBoundedString(data, 'booking_id', 128) &&
+        isOptionalBoundedString(data, 'assignment_id', 128) &&
+        isOptionalNumber(data, 'retry_count') &&
+        isOptionalNumber(data, 'max_retries') &&
+        isOptionalBoundedString(data, 'next_retry_at', 50) &&
+        isOptionalBoundedString(data, 'error_message', 400) &&
+        isOptionalBoundedString(data, 'opened_at', 50) &&
         isOptionalBoundedString(data, 'updated_at', 50);
     }
 
     function isValidUser(data) {
       return data.keys().hasAll(['name', 'email', 'role', 'company_id']) &&
         data.keys().hasOnly([
-          'id', 'name', 'email', 'phone', 'role', 'company_id', 'avatar_url',
+          'id', 'name', 'email', 'phone', 'role', 'company_id', 'branch_id', 'allowed_branch_ids', 'avatar_url',
           'driver_id', 'status', 'last_login', 'sessions_revoked_at',
           'recovery_requested_at', 'suspension_reason', 'created_at'
         ]) &&
         isBoundedString(data.name, 200) &&
         isBoundedString(data.email, 200) &&
-        data.role in ['owner', 'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist', 'superadmin'] &&
+        data.role in [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist', 'superadmin'
+        ] &&
         isBoundedString(data.company_id, 128) &&
         isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
+        (!('allowed_branch_ids' in data) || (data.allowed_branch_ids is list && data.allowed_branch_ids.size() <= 20)) &&
         isOptionalBoundedString(data, 'phone', 50) &&
         isOptionalBoundedString(data, 'avatar_url', 1000) &&
         isOptionalBoundedString(data, 'driver_id', 128) &&
@@ -312,16 +563,21 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'company_id', 'name', 'email', 'role', 'status']) &&
         data.keys().hasOnly([
           'id', 'company_id', 'company_name', 'name', 'email', 'phone',
-          'role', 'status', 'invited_by', 'created_at', 'accepted_at'
+          'role', 'branch_id', 'allowed_branch_ids', 'status', 'invited_by', 'created_at', 'accepted_at'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.company_id) &&
         isBoundedString(data.name, 200) &&
         isBoundedString(data.email, 200) &&
-        data.role in ['owner', 'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist'] &&
+        data.role in [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist'
+        ] &&
         data.status in ['Pending', 'Accepted', 'Revoked'] &&
         isOptionalBoundedString(data, 'company_name', 200) &&
         isOptionalBoundedString(data, 'phone', 50) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
+        (!('allowed_branch_ids' in data) || (data.allowed_branch_ids is list && data.allowed_branch_ids.size() <= 20)) &&
         isOptionalBoundedString(data, 'invited_by', 200) &&
         isOptionalBoundedString(data, 'created_at', 50) &&
         isOptionalBoundedString(data, 'accepted_at', 50);
@@ -355,8 +611,10 @@ service cloud.firestore {
     function isValidPaymentRecord(data) {
       return data.keys().hasAll(['booking_id', 'customer_name', 'amount_rwf', 'expected_amount_rwf', 'payment_method', 'date', 'status']) &&
         data.keys().hasOnly([
-          'id', 'company_id', 'booking_id', 'customer_name', 'customer_phone', 'organization',
-          'amount_rwf', 'expected_amount_rwf', 'payment_method', 'momo_tx_id', 'provider_ref',
+          'id', 'company_id', 'booking_id', 'record_type', 'invoice_number',
+          'customer_name', 'customer_phone', 'organization',
+          'amount_rwf', 'expected_amount_rwf', 'deposit_status',
+          'refund_amount_rwf', 'refund_reason', 'approved_by', 'payment_method', 'momo_tx_id', 'provider_ref',
           'ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data',
           'date', 'status', 'notes', 'created_at'
         ]) &&
@@ -369,8 +627,14 @@ service cloud.firestore {
         data.status in ['Paid', 'Partially Paid', 'Pending', 'Overdue', 'Refunded'] &&
         isOptionalBoundedString(data, 'id', 128) &&
         isOptionalBoundedString(data, 'company_id', 128) &&
+        (!('record_type' in data) || data.record_type in ['Payment', 'Invoice', 'Deposit', 'Refund']) &&
+        isOptionalBoundedString(data, 'invoice_number', 64) &&
         isOptionalBoundedString(data, 'customer_phone', 50) &&
         isOptionalBoundedString(data, 'organization', 200) &&
+        (!('deposit_status' in data) || data.deposit_status in ['Held', 'Released', 'Forfeited']) &&
+        isOptionalNumber(data, 'refund_amount_rwf') &&
+        isOptionalBoundedString(data, 'refund_reason', 500) &&
+        isOptionalBoundedString(data, 'approved_by', 200) &&
         isOptionalBoundedString(data, 'momo_tx_id', 128) &&
         isOptionalBoundedString(data, 'provider_ref', 128) &&
         isOptionalBoundedString(data, 'ebm_receipt_number', 128) &&
@@ -719,8 +983,52 @@ service cloud.firestore {
         ));
     }
 
+    function isValidCompanyMembership(data) {
+      return data.keys().hasAll(['id', 'user_email', 'company_id', 'role', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'user_email', 'company_id', 'company_name',
+          'role', 'branch_id', 'allowed_branch_ids', 'status', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.user_email, 200) &&
+        isValidId(data.company_id) &&
+        data.role in [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist'
+        ] &&
+        data.status in ['Active', 'Invited', 'Deactivated', 'Suspended'] &&
+        isOptionalBoundedString(data, 'user_id', 128) &&
+        isOptionalBoundedString(data, 'company_name', 200) &&
+        isOptionalBoundedString(data, 'branch_id', 128) &&
+        (!('allowed_branch_ids' in data) || (data.allowed_branch_ids is list && data.allowed_branch_ids.size() <= 20)) &&
+        isOptionalBoundedString(data, 'created_at', 50) &&
+        isOptionalBoundedString(data, 'updated_at', 50);
+    }
+
+    function isValidQuoteRequest(data) {
+      return data.keys().hasAll(['id', 'company_id', 'customer_name', 'customer_phone', 'message', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'company_id', 'customer_name', 'customer_email', 'customer_phone',
+          'vehicle_id', 'vehicle_label', 'start_date', 'end_date', 'passengers',
+          'message', 'status', 'created_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.company_id) &&
+        isBoundedString(data.customer_name, 200) &&
+        isOptionalBoundedString(data, 'customer_email', 200) &&
+        isBoundedString(data.customer_phone, 50) &&
+        isOptionalBoundedString(data, 'vehicle_id', 128) &&
+        isOptionalBoundedString(data, 'vehicle_label', 200) &&
+        isOptionalBoundedString(data, 'start_date', 30) &&
+        isOptionalBoundedString(data, 'end_date', 30) &&
+        isOptionalNumber(data, 'passengers') &&
+        isBoundedString(data.message, 2000) &&
+        data.status in ['New', 'Quoted', 'Converted', 'Closed'] &&
+        isOptionalBoundedString(data, 'created_at', 50);
+    }
+
     // =========================================================================
-    // Collection Security Rules (23 Active Paths)
+    // Collection Security Rules
     // =========================================================================
 
     // 1. Vehicles (Public Storefront Catalog + Tenant-Isolated Fleet Management)
@@ -729,19 +1037,23 @@ service cloud.firestore {
       allow list: if isMasterOwner() || resource.data.company_id is string;
       allow create: if isVerifiedUser() && isValidId(vehicleId) && isValidVehicle(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && isOperationalCompanyMember(incoming().company_id))
       );
       allow update: if isVerifiedUser() && isValidId(vehicleId) && isValidVehicle(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && isOperationalCompanyMember(existing().company_id) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) && (
             incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'is_archived', 'archived_at']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['daily_rate_rwf']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['lat', 'lng', 'location_updated_at', 'location_source', 'speed_kmh']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['current_odometer_km', 'status', 'last_service_date', 'last_service_notes', 'next_service_km']) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'category', 'model_name', 'plate_number', 'daily_rate_rwf', 'status',
+              'branch_id', 'category', 'model_name', 'plate_number', 'daily_rate_rwf', 'status',
+              'is_archived', 'archived_at', 'ownership_type', 'owner_entity_name', 'partner_commission_pct',
               'transmission', 'fuel_type', 'seating_capacity', 'current_odometer_km',
-              'location', 'image_url', 'gallery_urls', 'description', 'features',
+              'location', 'lat', 'lng', 'location_updated_at', 'location_source', 'speed_kmh', 'permitted_services',
+              'image_url', 'gallery_urls', 'description', 'features',
               'year', 'assigned_driver_id', 'assigned_driver_name',
               'insurance_expiry', 'controle_technique_expiry', 'last_service_date',
               'last_service_notes', 'next_service_km'
@@ -751,33 +1063,36 @@ service cloud.firestore {
       );
       allow delete: if isVerifiedUser() && isValidId(vehicleId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && isOperationalCompanyMember(existing().company_id))
       );
     }
 
-    // 2. Drivers (Tenant-Isolated Chauffeur Roster + Available Storefront Assignment)
+    // 2. Drivers (Tenant-Isolated Chauffeur Roster - Strict PII Protection)
     match /drivers/{driverId} {
       allow get: if isValidId(driverId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id)) ||
-        existing().status == 'Available'
+        ('company_id' in existing() && isSameCompany(existing().company_id))
       );
       allow list: if isMasterOwner() ||
-        (isVerifiedUser() && isSameCompany(resource.data.company_id)) ||
-        (resource.data.company_id is string && resource.data.status == 'Available');
+        (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(driverId) && isValidDriver(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && isOperationalCompanyMember(incoming().company_id))
       );
       allow update: if isVerifiedUser() && isValidId(driverId) && isValidDriver(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && isOperationalCompanyMember(existing().company_id) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) && (
             incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['trips_completed']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trips_completed']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['shift_status', 'shift_started_at', 'status']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['location_sharing_enabled', 'lat', 'lng', 'location_updated_at']) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'phone', 'email', 'national_id', 'license_expiry',
+              'branch_id', 'name', 'phone', 'email', 'national_id', 'license_expiry',
               'experience_years', 'emergency_phone', 'language', 'status',
+              'shift_status', 'shift_started_at', 'location_sharing_enabled', 'lat', 'lng', 'location_updated_at',
+              'qualified_categories', 'qualified_services',
               'license_number', 'assigned_vehicle_id', 'notes'
             ])
           )
@@ -785,7 +1100,7 @@ service cloud.firestore {
       );
       allow delete: if isVerifiedUser() && isValidId(driverId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && isOperationalCompanyMember(existing().company_id))
       );
     }
 
@@ -807,32 +1122,44 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)) &&
         get(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)).data.company_id == incoming().company_id &&
         existsAfter(/databases/$(database)/documents/vehicle_locks/$(incoming().vehicle_id)) && (
-          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(incoming().company_id))) ||
+          (isVerifiedUser() && (isSuperAdmin() || isOperationalCompanyMember(incoming().company_id))) ||
           (incoming().status in ['Confirmed', 'Pending Dispatch'] && ('source' in incoming()) && incoming().source == 'Storefront')
         );
       allow update: if isVerifiedUser() && isValidId(bookingId) && isValidBooking(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
-          (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
-          existing().status != 'Completed' && existing().status != 'Cancelled' && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['dispatch_status']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['dispatch_status', 'status']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['driver_id']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['flight_status', 'flight_delay_minutes']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['handover_pickup_id']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['handover_return_id', 'status']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
-              'start_date', 'end_date', 'total_rwf', 'destination', 'status',
-              'dispatch_status', 'payment_status', 'payment_method', 'notes'
-            ])
+        (('company_id' in existing()) && isOperationalCompanyMember(existing().company_id) &&
+          (!('company_id' in incoming()) || incoming().company_id == existing().company_id) && (
+            (existing().status == 'Completed' &&
+              hasOperationalCompanyRole(existing().company_id, ['owner', 'general_manager', 'finance_manager', 'manager', 'accountant']) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['payment_status']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['payment_status', 'payment_method']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['refund_status', 'cancellation_reason'])
+              )
+            ) ||
+            (existing().status != 'Completed' && existing().status != 'Cancelled' && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellation_reason', 'refund_status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['dispatch_status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['dispatch_status', 'status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['driver_id']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['driver_id', 'dispatch_status', 'status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['vehicle_id', 'driver_id', 'dispatch_status', 'status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['flight_status', 'flight_delay_minutes']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['handover_pickup_id']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['handover_return_id', 'status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'branch_id', 'booking_ref', 'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
+                'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode', 'passenger_count',
+                'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time', 'destination', 'status',
+                'dispatch_status', 'payment_status', 'payment_method', 'refund_status', 'cancellation_reason', 'notes'
+              ])
+            ))
           )
         )
       );
       allow delete: if isVerifiedUser() && isValidId(bookingId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && isOperationalCompanyMember(existing().company_id))
       );
     }
 
@@ -845,14 +1172,14 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/vehicles/$(vehicleId)) &&
         get(/databases/$(database)/documents/vehicles/$(vehicleId)).data.company_id == incoming().company_id &&
         (
-          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(incoming().company_id))) ||
+          (isVerifiedUser() && (isSuperAdmin() || isOperationalCompanyMember(incoming().company_id))) ||
           incoming().slots.size() <= 1
         );
       allow update: if isValidId(vehicleId) && isValidVehicleLock(incoming()) &&
         incoming().vehicle_id == vehicleId &&
         incoming().company_id == existing().company_id &&
         exists(/databases/$(database)/documents/vehicles/$(vehicleId)) && (
-          (isVerifiedUser() && (isSuperAdmin() || isSameCompany(existing().company_id))) ||
+          (isVerifiedUser() && (isSuperAdmin() || isOperationalCompanyMember(existing().company_id))) ||
           (
             incoming().slots.diff(existing().slots).removedKeys().size() == 0 &&
             incoming().slots.diff(existing().slots).changedKeys().size() == 0 &&
@@ -861,7 +1188,7 @@ service cloud.firestore {
         );
       allow delete: if isVerifiedUser() && isValidId(vehicleId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && isOperationalCompanyMember(existing().company_id))
       );
     }
 
@@ -875,14 +1202,14 @@ service cloud.firestore {
       );
       allow update: if isVerifiedUser() && isValidId(companyId) && isValidCompany(incoming()) && (
         isSuperAdmin() ||
-        (isSameCompany(companyId) && incoming().diff(existing()).affectedKeys().hasOnly([
+        (isOperationalCompanyMember(companyId) && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'phone', 'email', 'city', 'business_type', 'tin_number', 'owner_name'
         ]))
       );
       allow delete: if isSuperAdmin() && isValidId(companyId);
     }
 
-    // 4b. Company Settings (Persisted Operational Rules, Owner Privacy Mode & Public Booking Website Settings)
+    // 4b. Company Settings (Persisted Operational Rules, 3-Tier Owner Privacy Mode & Public Booking Website Settings)
     match /company_settings/{companyId} {
       allow get: if isValidId(companyId);
       allow list: if isMasterOwner();
@@ -890,20 +1217,24 @@ service cloud.firestore {
         incoming().company_id == companyId && (
           isSuperAdmin() ||
           isCompanyOwnerOnly(companyId) ||
-          (hasCompanyRole(companyId, ['manager']) &&
-            (!('owner_privacy_mode' in incoming()) || incoming().owner_privacy_mode == false))
+          (hasOperationalCompanyRole(companyId, ['general_manager', 'operations_manager', 'manager']) &&
+            (!('owner_privacy_mode' in incoming()) || incoming().owner_privacy_mode == false) &&
+            (!('privacy_mode' in incoming()) || incoming().privacy_mode == 'transparent') &&
+            !('private_owner_notes' in incoming()))
         );
       allow update: if isVerifiedUser() && isValidId(companyId) && isValidCompanySettings(incoming()) &&
         incoming().company_id == companyId && (
           isSuperAdmin() ||
           isCompanyOwnerOnly(companyId) ||
-          (hasCompanyRole(companyId, ['manager']) &&
-            incoming().get('owner_privacy_mode', false) == existing().get('owner_privacy_mode', false))
+          (hasOperationalCompanyRole(companyId, ['general_manager', 'operations_manager', 'manager']) &&
+            incoming().get('owner_privacy_mode', false) == existing().get('owner_privacy_mode', false) &&
+            incoming().get('privacy_mode', 'transparent') == existing().get('privacy_mode', 'transparent') &&
+            incoming().get('private_owner_notes', '') == existing().get('private_owner_notes', ''))
         );
       allow delete: if isSuperAdmin() && isValidId(companyId);
     }
 
-    // 5. Users (PII-Isolated Staff & User Directory + Anti-Privilege-Escalation)
+    // 5. Users (PII-Isolated Staff & User Directory + Multi-Company Switching via Verified Membership)
     match /users/{userId} {
       allow get: if isValidId(userId) && (
         isSuperAdmin() ||
@@ -932,11 +1263,19 @@ service cloud.firestore {
           incoming().company_id == existing().company_id &&
           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'avatar_url', 'last_login'])
         ) ||
+        ((isOwner(userId) || existing().email == request.auth.token.email) &&
+          incoming().role != 'superadmin' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['company_id', 'role', 'branch_id', 'allowed_branch_ids']) &&
+          exists(/databases/$(database)/documents/company_memberships/$(request.auth.uid + '_' + incoming().company_id)) &&
+          get(/databases/$(database)/documents/company_memberships/$(request.auth.uid + '_' + incoming().company_id)).data.status == 'Active' &&
+          get(/databases/$(database)/documents/company_memberships/$(request.auth.uid + '_' + incoming().company_id)).data.role == incoming().role &&
+          get(/databases/$(database)/documents/company_memberships/$(request.auth.uid + '_' + incoming().company_id)).data.user_email == request.auth.token.email
+        ) ||
         (isCompanyManagerOrOwner(existing().company_id) &&
           existing().role != 'superadmin' &&
           incoming().role != 'superadmin' &&
           incoming().company_id == existing().company_id &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'name', 'phone'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'name', 'phone', 'branch_id', 'allowed_branch_ids'])
         )
       );
       allow delete: if isVerifiedUser() && isValidId(userId) && (
@@ -984,16 +1323,28 @@ service cloud.firestore {
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+        'manager', 'dispatcher', 'accountant', 'receptionist'
+      ]));
       allow create: if isVerifiedUser() && isValidId(customerId) && isValidCustomer(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']))
+        ('company_id' in incoming() && hasOperationalCompanyRole(incoming().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]))
       );
       allow update: if isVerifiedUser() && isValidId(customerId) && isValidCustomer(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist']) &&
+        (('company_id' in existing()) && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) && (
             incoming().diff(existing()).affectedKeys().hasOnly(['total_spent_rwf', 'total_bookings_count', 'outstanding_balance_rwf']) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1005,30 +1356,45 @@ service cloud.firestore {
       );
       allow delete: if isVerifiedUser() && isValidId(customerId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+        ]))
       );
     }
 
-    // 7. Payments (Tenant-Isolated Booking Payments & EBM Receipts - Finance/Owner Roles Only)
+    // 7. Payments (Tenant-Isolated Booking Payments, Invoices, Deposits, Refunds & EBM Receipts)
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+        ]))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'accountant']));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+      ]));
       allow create: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
         exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) && (
           isSuperAdmin() ||
-          ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'accountant']))
+          ('company_id' in incoming() && hasOperationalCompanyRole(incoming().company_id, [
+            'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+          ]))
         );
       allow update: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']) &&
+        (('company_id' in existing()) && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+        ]) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           existing().status != 'Refunded' && (
             incoming().diff(existing()).affectedKeys().hasOnly(['ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['ebm_receipt_number']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amount_rwf', 'momo_tx_id', 'provider_ref', 'ebm_receipt_number', 'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data', 'notes'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['deposit_status', 'notes']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'amount_rwf', 'momo_tx_id', 'provider_ref', 'ebm_receipt_number',
+              'ebm_sdc_id', 'ebm_rcpt_sign', 'ebm_qr_data', 'deposit_status',
+              'refund_amount_rwf', 'refund_reason', 'approved_by', 'invoice_number', 'notes'
+            ])
           )
         )
       );
@@ -1039,26 +1405,43 @@ service cloud.firestore {
     match /maintenance/{maintenanceId} {
       allow get: if isValidId(maintenanceId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic', 'dispatcher']))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager',
+          'manager', 'fleet_manager', 'mechanic', 'dispatcher'
+        ]))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'fleet_manager', 'mechanic', 'dispatcher']));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'branch_manager',
+        'manager', 'fleet_manager', 'mechanic', 'dispatcher'
+      ]));
       allow create: if isVerifiedUser() && isValidId(maintenanceId) && isValidMaintenanceRecord(incoming()) &&
         exists(/databases/$(database)/documents/vehicles/$(incoming().vehicle_id)) && (
           isSuperAdmin() ||
-          ('company_id' in incoming() && hasCompanyRole(incoming().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic']))
+          ('company_id' in incoming() && hasOperationalCompanyRole(incoming().company_id, [
+            'owner', 'general_manager', 'operations_manager', 'branch_manager',
+            'manager', 'fleet_manager', 'mechanic'
+          ]))
         );
       allow update: if isVerifiedUser() && isValidId(maintenanceId) && isValidMaintenanceRecord(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager', 'mechanic']) &&
+        (('company_id' in existing()) && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager',
+          'manager', 'fleet_manager', 'mechanic'
+        ]) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           existing().status != 'Completed' && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'actual_completion_date', 'cost_rwf', 'invoice_ref', 'description', 'parts_replaced', 'technician_name'
+            'status', 'actual_completion_date', 'expected_completion_date', 'cost_rwf',
+            'invoice_ref', 'description', 'parts_replaced', 'technician_name',
+            'garage_name', 'garage_phone', 'garage_location', 'service_type',
+            'odometer_at_service_km', 'next_service_due_km'
           ])
         )
       );
       allow delete: if isVerifiedUser() && isValidId(maintenanceId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'fleet_manager']))
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'manager', 'fleet_manager'
+        ]))
       );
     }
 
@@ -1066,14 +1449,20 @@ service cloud.firestore {
     match /expenses/{expenseId} {
       allow get: if isValidId(expenseId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant', 'fleet_manager', 'driver']))
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager',
+          'branch_manager', 'manager', 'accountant', 'fleet_manager', 'driver'
+        ]))
       );
-      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, ['owner', 'manager', 'accountant', 'fleet_manager', 'driver']));
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'finance_manager',
+        'branch_manager', 'manager', 'accountant', 'fleet_manager', 'driver'
+      ]));
       allow create: if isVerifiedUser() && isValidId(expenseId) && isValidExpense(incoming()) && (
         isSuperAdmin() ||
         ('company_id' in incoming() && (
-          hasCompanyRole(incoming().company_id, ['owner', 'manager', 'accountant']) ||
-          (hasCompanyRole(incoming().company_id, ['fleet_manager', 'driver']) && incoming().status == 'Pending')
+          hasOperationalCompanyRole(incoming().company_id, ['owner', 'general_manager', 'finance_manager', 'manager', 'accountant']) ||
+          (hasOperationalCompanyRole(incoming().company_id, ['operations_manager', 'branch_manager', 'fleet_manager', 'driver']) && incoming().status == 'Pending')
         ))
       );
       allow update: if isVerifiedUser() && isValidId(expenseId) && isValidExpense(incoming()) && (
@@ -1084,14 +1473,16 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'status', 'approved_by', 'receipt_ref', 'description', 'amount_rwf'
           ]) && (
-            hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']) ||
-            (hasCompanyRole(existing().company_id, ['fleet_manager', 'driver']) && incoming().status == 'Pending')
+            hasOperationalCompanyRole(existing().company_id, ['owner', 'general_manager', 'finance_manager', 'manager', 'accountant']) ||
+            (hasOperationalCompanyRole(existing().company_id, ['operations_manager', 'branch_manager', 'fleet_manager', 'driver']) && incoming().status == 'Pending')
           )
         )
       );
       allow delete: if isVerifiedUser() && isValidId(expenseId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && hasCompanyRole(existing().company_id, ['owner', 'manager', 'accountant']))
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'finance_manager', 'manager', 'accountant'
+        ]))
       );
     }
 
@@ -1105,7 +1496,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(handoverId) && isValidHandover(incoming()) &&
         exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) && (
           isSuperAdmin() ||
-          ('company_id' in incoming() && isSameCompany(incoming().company_id))
+          ('company_id' in incoming() && isOperationalCompanyMember(incoming().company_id))
         );
       allow update: if isSuperAdmin() && isValidId(handoverId) && isValidHandover(incoming());
       allow delete: if isSuperAdmin() && isValidId(handoverId);
@@ -1120,18 +1511,18 @@ service cloud.firestore {
       allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(taskId) && isValidTask(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && isOperationalCompanyMember(incoming().company_id))
       );
       allow update: if isVerifiedUser() && isValidId(taskId) && isValidTask(incoming()) && (
         isSuperAdmin() ||
-        (('company_id' in existing()) && isSameCompany(existing().company_id) &&
+        (('company_id' in existing()) && isOperationalCompanyMember(existing().company_id) &&
           (!('company_id' in incoming()) || incoming().company_id == existing().company_id) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['status'])
         )
       );
       allow delete: if isVerifiedUser() && isValidId(taskId) && (
         isSuperAdmin() ||
-        ('company_id' in existing() && isSameCompany(existing().company_id))
+        ('company_id' in existing() && isOperationalCompanyMember(existing().company_id))
       );
     }
 
@@ -1144,7 +1535,7 @@ service cloud.firestore {
       allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
       allow create: if isVerifiedUser() && isValidId(logId) && isValidActivityLog(incoming()) && (
         isSuperAdmin() ||
-        ('company_id' in incoming() && isSameCompany(incoming().company_id))
+        ('company_id' in incoming() && isOperationalCompanyMember(incoming().company_id))
       );
       allow update, delete: if false;
     }
@@ -1225,6 +1616,241 @@ service cloud.firestore {
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
+    }
+
+    // 21. Company Branches & Service Zones
+    match /branches/{branchId} {
+      allow get: if isValidId(branchId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow create, update: if isVerifiedUser() && isValidId(branchId) && isValidBranch(incoming()) && (
+        isSuperAdmin() ||
+        hasOperationalCompanyRole(incoming().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ])
+      );
+      allow delete: if isVerifiedUser() && isValidId(branchId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, ['owner', 'general_manager', 'manager']))
+      );
+    }
+
+    // 22. Dispatch Assignments (Dedicated Dispatch Workflow State)
+    match /dispatch_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow create: if isVerifiedUser() && isValidId(assignmentId) && isValidDispatchAssignment(incoming()) && (
+        isSuperAdmin() ||
+        hasOperationalCompanyRole(incoming().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher', 'receptionist'
+        ])
+      );
+      allow update: if isVerifiedUser() && isValidId(assignmentId) && isValidDispatchAssignment(incoming()) && (
+        isSuperAdmin() ||
+        (hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher', 'receptionist'
+        ]) &&
+          incoming().company_id == existing().company_id) ||
+        (hasOperationalCompanyRole(existing().company_id, ['driver']) &&
+          incoming().company_id == existing().company_id &&
+          (!('driver_id' in currentUserDoc()) || !(currentUserDoc().driver_id is string) || currentUserDoc().driver_id.size() == 0 || existing().driver_id == currentUserDoc().driver_id) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'responded_at', 'en_route_at', 'arrived_at', 'onboard_at',
+            'started_at', 'completed_at', 'rejection_reason', 'delay_minutes',
+            'delay_reason', 'incident_report', 'trip_notes', 'updated_at'
+          ]))
+      );
+      allow delete: if isVerifiedUser() && isValidId(assignmentId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ]))
+      );
+    }
+
+    // 23. Dispatch Events (Immutable Append-Only Assignment & Status History)
+    match /dispatch_events/{eventId} {
+      allow get: if isValidId(eventId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow create: if isVerifiedUser() && isValidId(eventId) && isValidDispatchEvent(incoming()) && (
+        isSuperAdmin() ||
+        isOperationalCompanyMember(incoming().company_id)
+      );
+      allow update, delete: if false;
+    }
+
+    // 24. Driver In-App Notifications
+    match /driver_notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isSameCompany(existing().company_id))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && isSameCompany(resource.data.company_id));
+      allow create: if isVerifiedUser() && isValidId(notificationId) && isValidDriverNotification(incoming()) && (
+        isSuperAdmin() ||
+        isOperationalCompanyMember(incoming().company_id)
+      );
+      allow update: if isVerifiedUser() && isValidId(notificationId) && isValidDriverNotification(incoming()) && (
+        isSuperAdmin() ||
+        (isOperationalCompanyMember(existing().company_id) &&
+          incoming().company_id == existing().company_id &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['is_read']))
+      );
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ]))
+      );
+    }
+
+    // 25. Company Email Templates (Centralized Notification Engine)
+    match /company_email_templates/{templateId} {
+      allow get: if isValidId(templateId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+        'manager', 'dispatcher', 'accountant', 'receptionist'
+      ]));
+      allow create, update: if isVerifiedUser() && isValidId(templateId) && isValidCompanyEmailTemplate(incoming()) && (
+        isSuperAdmin() ||
+        hasOperationalCompanyRole(incoming().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ])
+      );
+      allow delete: if isVerifiedUser() && isValidId(templateId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, ['owner', 'general_manager', 'manager']))
+      );
+    }
+
+    // 26. Company Notification Rules
+    match /company_notification_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+        'manager', 'dispatcher', 'accountant', 'receptionist'
+      ]));
+      allow create, update: if isVerifiedUser() && isValidId(ruleId) && isValidCompanyNotificationRule(incoming()) && (
+        isSuperAdmin() ||
+        hasOperationalCompanyRole(incoming().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ])
+      );
+      allow delete: if isVerifiedUser() && isValidId(ruleId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasOperationalCompanyRole(existing().company_id, ['owner', 'general_manager', 'manager']))
+      );
+    }
+
+    // 27. Centralized Email Delivery Logs & Retry Ledger
+    match /email_logs/{logId} {
+      allow get: if isValidId(logId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+          'manager', 'dispatcher', 'accountant', 'receptionist'
+        ]))
+      );
+      allow list: if isMasterOwner() || (isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+        'owner', 'general_manager', 'operations_manager', 'finance_manager', 'branch_manager',
+        'manager', 'dispatcher', 'accountant', 'receptionist'
+      ]));
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidEmailDeliveryRecord(incoming()) && (
+        isSuperAdmin() ||
+        isOperationalCompanyMember(incoming().company_id)
+      );
+      allow update: if isVerifiedUser() && isValidId(logId) && isValidEmailDeliveryRecord(incoming()) && (
+        isSuperAdmin() ||
+        (hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher'
+        ]) &&
+          incoming().company_id == existing().company_id &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'retry_count', 'next_retry_at', 'error_message', 'provider_message_id', 'opened_at', 'updated_at'
+          ]))
+      );
+      allow delete: if isSuperAdmin() && isValidId(logId);
+    }
+
+    // 28. Multi-Company Memberships (Cross-Tenant Access for Owners & Multi-Company Staff)
+    match /company_memberships/{membershipId} {
+      allow get: if isValidId(membershipId) && (
+        isSuperAdmin() ||
+        (isVerifiedUser() && existing().user_email == request.auth.token.email) ||
+        ('company_id' in existing() && isCompanyManagerOrOwner(existing().company_id))
+      );
+      allow list: if isMasterOwner() || (
+        isVerifiedUser() && (
+          resource.data.user_email == request.auth.token.email ||
+          isCompanyManagerOrOwner(resource.data.company_id)
+        )
+      );
+      allow create: if isVerifiedUser() && isValidId(membershipId) && isValidCompanyMembership(incoming()) && (
+        isSuperAdmin() ||
+        isCompanyManagerOrOwner(incoming().company_id) ||
+        (incoming().user_id == request.auth.uid &&
+          incoming().user_email == request.auth.token.email &&
+          incoming().role != 'superadmin' &&
+          userDocExists() &&
+          currentUserDoc().company_id == incoming().company_id &&
+          currentUserDoc().role == incoming().role)
+      );
+      allow update: if isVerifiedUser() && isValidId(membershipId) && isValidCompanyMembership(incoming()) && (
+        isSuperAdmin() ||
+        (isCompanyManagerOrOwner(existing().company_id) && incoming().company_id == existing().company_id)
+      );
+      allow delete: if isVerifiedUser() && isValidId(membershipId) && (
+        isSuperAdmin() ||
+        isCompanyManagerOrOwner(existing().company_id)
+      );
+    }
+
+    // 29. Storefront Quote Requests (Public Inbound Lead Submission & Tenant Triage)
+    match /quote_requests/{quoteId} {
+      allow get: if isValidId(quoteId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && hasCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher', 'receptionist'
+        ]))
+      );
+      allow list: if isMasterOwner() || (
+        isVerifiedUser() && hasCompanyRole(resource.data.company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher', 'receptionist'
+        ])
+      );
+      allow create: if isValidId(quoteId) && isValidQuoteRequest(incoming()) && incoming().status == 'New';
+      allow update: if isVerifiedUser() && isValidId(quoteId) && isValidQuoteRequest(incoming()) && (
+        isSuperAdmin() ||
+        (hasOperationalCompanyRole(existing().company_id, [
+          'owner', 'general_manager', 'operations_manager', 'branch_manager', 'manager', 'dispatcher', 'receptionist'
+        ]) &&
+          incoming().company_id == existing().company_id &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isVerifiedUser() && isValidId(quoteId) && (
+        isSuperAdmin() ||
+        ('company_id' in existing() && isCompanyManagerOrOwner(existing().company_id))
+      );
     }
   }
 }

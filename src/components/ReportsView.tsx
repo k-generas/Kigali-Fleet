@@ -46,7 +46,11 @@ import {
   ServiceClassification,
   suggestDefaultPeriod,
 } from '../utils/reportsAnalytics';
-import { canManagePrivacyMode, isFinancialFiguresRestricted } from '../utils/rbac';
+import {
+  canManagePrivacyMode,
+  getPrivacyVisibility,
+  resolveOwnerPrivacyLevel,
+} from '../utils/rbac';
 import {
   BookingGrowthChart,
   CustomerGrowthChart,
@@ -127,8 +131,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const userRole = currentUser?.role || 'owner';
   const isOwnerOrAdmin = canManagePrivacyMode(userRole);
-  const companyPrivacyLocked = !!settings?.owner_privacy_mode;
-  const restrictedByOwnerPolicy = isFinancialFiguresRestricted(userRole, companyPrivacyLocked);
+  const privacyLevel = resolveOwnerPrivacyLevel(settings?.privacy_mode, settings?.owner_privacy_mode);
+  const privacyVis = getPrivacyVisibility(userRole, settings?.privacy_mode, settings?.owner_privacy_mode);
+  const companyPrivacyLocked = privacyLevel !== 'transparent';
+  const restrictedByOwnerPolicy = privacyVis.hideRevenueAndProfit || privacyVis.hideSensitiveReports;
   const hideFinancialFigures = restrictedByOwnerPolicy || localScreenMask;
 
   const moneyText = (rwf: number) => (hideFinancialFigures ? '••••••' : formatMoney(rwf));
@@ -190,7 +196,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleToggleCompanyPrivacy = () => {
     if (!isOwnerOrAdmin || !onUpdateCompanySettings) return;
-    onUpdateCompanySettings({ owner_privacy_mode: !companyPrivacyLocked });
+    const nextLocked = !companyPrivacyLocked;
+    onUpdateCompanySettings({
+      owner_privacy_mode: nextLocked,
+      privacy_mode: nextLocked ? 'strict' : 'transparent',
+    });
   };
 
   const handleExportCSV = () => {

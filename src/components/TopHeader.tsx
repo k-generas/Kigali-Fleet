@@ -38,12 +38,23 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
-import { User, Company, UserRole, SuperAdminModuleId, Vehicle, Driver, Booking, Customer } from '../types';
+import {
+  User,
+  Company,
+  CompanyMembership,
+  UserRole,
+  SuperAdminModuleId,
+  Vehicle,
+  Driver,
+  Booking,
+  Customer,
+} from '../types';
 import { isSuperAdminUser } from '../utils/auth';
 import { useI18n } from '../utils/i18n';
 import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
-import { canAccessTab } from '../utils/rbac';
+import { canAccessTab, COMPANY_STAFF_ROLES, ROLE_LABELS } from '../utils/rbac';
 import { ModokaLinkaLogo } from './ModokaLinkaLogo';
+import { searchGlobalEntities } from '../utils/fuzzySearch';
 
 export interface InAppNotification {
   id: string;
@@ -68,6 +79,8 @@ interface TopHeaderProps {
   activeTierName: string;
   currentUser?: User;
   currentCompany?: Company;
+  companyMemberships?: CompanyMembership[];
+  onSwitchCompany?: (companyId: string) => void;
   vehicles?: Vehicle[];
   drivers?: Driver[];
   bookings?: Booking[];
@@ -78,6 +91,12 @@ interface TopHeaderProps {
   isFirebaseConnected?: boolean;
   onLoginWithGoogle?: () => void;
   onNavigateTab?: (tab: string) => void;
+  onGlobalSearchSelect?: (target: {
+    tab: string;
+    query?: string;
+    entityType: 'booking' | 'customer' | 'vehicle' | 'driver' | 'page';
+    entityId: string;
+  }) => void;
   onOpenSuperAdminModule?: (module: SuperAdminModuleId) => void;
   isDesktopSidebarHidden?: boolean;
   onToggleDesktopSidebar?: () => void;
@@ -113,8 +132,16 @@ const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'All customer trips, dates, prices, and payment status',
   },
   dispatch: {
-    title: 'Send drivers',
-    subtitle: 'Assign a driver and send trip details by SMS',
+    title: 'Dispatch Control Center',
+    subtitle: 'Coordinate live vehicles, eligible drivers, and active assignments',
+  },
+  'driver-portal': {
+    title: 'Driver Mobile Portal',
+    subtitle: 'Shifts, location sharing, incoming assignments, and trip updates',
+  },
+  notifications: {
+    title: 'Email & Notification Engine',
+    subtitle: 'Branded email templates, event notification rules, and delivery logs',
   },
   customers: {
     title: 'Customers',
@@ -162,17 +189,7 @@ const TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
 };
 
-const ROLE_NAMES: Record<string, string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  dispatcher: 'Booking Staff',
-  accountant: 'Accountant',
-  fleet_manager: 'Car Manager',
-  mechanic: 'Mechanic',
-  driver: 'Driver',
-  receptionist: 'Front Desk',
-  superadmin: 'Admin',
-};
+const ROLE_NAMES: Record<string, string> = ROLE_LABELS;
 
 type ProfileMenuPanel = 'menu' | 'alerts' | 'theme';
 
@@ -187,6 +204,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onToggleThemeMode,
   currentUser,
   currentCompany,
+  companyMemberships = [],
+  onSwitchCompany,
   vehicles = [],
   drivers = [],
   bookings = [],
@@ -196,6 +215,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   isDemoMode = false,
   onLoginWithGoogle,
   onNavigateTab,
+  onGlobalSearchSelect,
   onOpenSuperAdminModule,
   isDesktopSidebarHidden = false,
   onToggleDesktopSidebar,
@@ -203,8 +223,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const { tr, formatMoney } = useI18n();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
+  const [isInlineSearchFocused, setIsInlineSearchFocused] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const quickSearchInputRef = useRef<HTMLInputElement>(null);
+  const inlineSearchInputRef = useRef<HTMLInputElement>(null);
+  const inlineSearchContainerRef = useRef<HTMLDivElement>(null);
   const [menuPanel, setMenuPanel] = useState<ProfileMenuPanel>('menu');
   const [avatarError, setAvatarError] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -304,18 +328,37 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setIsInlineSearchFocused(false);
         setIsQuickSearchOpen((prev) => !prev);
-      } else if (e.key === 'Escape' && isQuickSearchOpen) {
-        setIsQuickSearchOpen(false);
+      } else if (e.key === 'Escape') {
+        if (isQuickSearchOpen) setIsQuickSearchOpen(false);
+        if (isInlineSearchFocused) {
+          setIsInlineSearchFocused(false);
+          inlineSearchInputRef.current?.blur();
+        }
       }
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [isQuickSearchOpen]);
+  }, [isQuickSearchOpen, isInlineSearchFocused]);
+
+  useEffect(() => {
+    if (!isInlineSearchFocused) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        inlineSearchContainerRef.current &&
+        !inlineSearchContainerRef.current.contains(e.target as Node)
+      ) {
+        setIsInlineSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isInlineSearchFocused]);
 
   useEffect(() => {
     if (isQuickSearchOpen) {
-      setQuickSearchQuery('');
+      setActiveSearchIndex(0);
       const timer = setTimeout(() => quickSearchInputRef.current?.focus(), 40);
       return () => clearTimeout(timer);
     }
@@ -356,83 +399,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   const userRole = currentUser?.role || 'owner';
   const quickNavItems = [
-    {
-      id: 'overview',
-      label: 'Dashboard',
-      shortLabel: 'Home',
-      icon: LayoutDashboard,
-      roles: ['owner', 'manager', 'dispatcher', 'accountant', 'fleet_manager', 'mechanic', 'driver', 'receptionist', 'superadmin'],
-    },
-    {
-      id: 'calendar',
-      label: 'Trip calendar',
-      shortLabel: 'Calendar',
-      icon: Calendar,
-      roles: ['owner', 'manager', 'dispatcher', 'fleet_manager', 'receptionist', 'superadmin'],
-    },
-    {
-      id: 'vehicles',
-      label: 'Cars',
-      shortLabel: 'Cars',
-      icon: Car,
-      roles: ['owner', 'manager', 'dispatcher', 'fleet_manager', 'mechanic', 'superadmin'],
-    },
-    {
-      id: 'bookings',
-      label: 'Bookings',
-      shortLabel: 'Trips',
-      icon: FileText,
-      roles: ['owner', 'manager', 'dispatcher', 'accountant', 'receptionist', 'superadmin'],
-    },
-    {
-      id: 'maintenance',
-      label: 'Repairs',
-      shortLabel: 'Repairs',
-      icon: Wrench,
-      roles: ['owner', 'manager', 'fleet_manager', 'mechanic', 'superadmin'],
-    },
-    {
-      id: 'drivers',
-      label: 'Drivers',
-      shortLabel: 'Drivers',
-      icon: Users,
-      roles: ['owner', 'manager', 'dispatcher', 'fleet_manager', 'driver', 'superadmin'],
-    },
-    {
-      id: 'dispatch',
-      label: 'Send drivers',
-      shortLabel: 'Send',
-      icon: Radio,
-      roles: ['owner', 'manager', 'dispatcher', 'fleet_manager', 'driver', 'superadmin'],
-    },
-    {
-      id: 'payments',
-      label: 'Payments',
-      shortLabel: 'Money',
-      icon: CreditCard,
-      roles: ['owner', 'manager', 'accountant', 'superadmin'],
-    },
-    {
-      id: 'reports',
-      label: 'Reports',
-      shortLabel: 'Reports',
-      icon: BarChart3,
-      roles: ['owner', 'manager', 'accountant', 'superadmin'],
-    },
-    ...(isSuper
-      ? [
-          {
-            id: 'super-admin',
-            label: 'Platform',
-            shortLabel: 'Platform',
-            icon: ShieldCheck,
-            roles: ['superadmin'],
-          },
-        ]
-      : []),
-  ].filter((item) => item.roles.includes(userRole));
+    { id: 'overview', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
+    { id: 'calendar', label: 'Trip calendar', shortLabel: 'Calendar', icon: Calendar },
+    { id: 'vehicles', label: 'Cars', shortLabel: 'Cars', icon: Car },
+    { id: 'bookings', label: 'Bookings', shortLabel: 'Trips', icon: FileText },
+    { id: 'maintenance', label: 'Repairs', shortLabel: 'Repairs', icon: Wrench },
+    { id: 'drivers', label: 'Drivers', shortLabel: 'Drivers', icon: Users },
+    { id: 'dispatch', label: 'Send drivers', shortLabel: 'Send', icon: Radio },
+    { id: 'payments', label: 'Payments', shortLabel: 'Money', icon: CreditCard },
+    { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: BarChart3 },
+    ...(isSuper ? [{ id: 'super-admin', label: 'Platform', shortLabel: 'Platform', icon: ShieldCheck }] : []),
+  ].filter((item) => canAccessTab(userRole, item.id));
 
-  const mobileQuickItems = quickNavItems.slice(0, 4);
   const isSecondaryTab = !quickNavItems.some((item) => item.id === currentTab);
   const userInitial = currentUser?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
 
@@ -441,7 +419,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     { id: 'calendar', label: tr('Trip calendar'), hint: tr('See which cars are booked or free on any day') },
     { id: 'vehicles', label: tr('Cars'), hint: tr('All your cars, daily prices, and car check dates') },
     { id: 'bookings', label: tr('Bookings'), hint: tr('All customer trips, dates, prices, and payment status') },
-    { id: 'dispatch', label: tr('Send drivers'), hint: tr('Assign a driver and send trip details by SMS') },
+    { id: 'dispatch', label: tr('Dispatch Control Center'), hint: tr('Live fleet map, driver eligibility, and trip dispatch') },
+    { id: 'driver-portal', label: tr('Driver Mobile Portal'), hint: tr('Accept/reject trips, update status, and share shift GPS') },
+    { id: 'notifications', label: tr('Email & Notification Engine'), hint: tr('Branded customer, employee, and platform emails & logs') },
     { id: 'drivers', label: tr('Drivers'), hint: tr('Your driver list, phone numbers, and current trips') },
     { id: 'maintenance', label: tr('Repairs'), hint: tr('Track cars in the garage') },
     { id: 'handovers', label: tr('Car checks'), hint: tr('Check fuel, mileage, and scratches') },
@@ -456,28 +436,342 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     ...(isSuper ? [{ id: 'super-admin', label: tr('Platform Control'), hint: tr('Platform governance & API keys') }] : []),
   ].filter((page) => canAccessTab(userRole, page.id));
 
-  const normalizedSearch = quickSearchQuery.trim().toLowerCase();
-  const matchedPages = searchablePages
-    .filter((p) => !normalizedSearch || p.label.toLowerCase().includes(normalizedSearch) || p.hint.toLowerCase().includes(normalizedSearch))
-    .slice(0, 6);
-  const matchedVehicles = normalizedSearch && canAccessTab(userRole, 'vehicles')
-    ? vehicles.filter((v) => v.model_name.toLowerCase().includes(normalizedSearch) || v.plate_number.toLowerCase().includes(normalizedSearch) || v.category.toLowerCase().includes(normalizedSearch)).slice(0, 4)
-    : [];
-  const matchedBookings = normalizedSearch && canAccessTab(userRole, 'bookings')
-    ? bookings.filter((b) => b.client_name.toLowerCase().includes(normalizedSearch) || b.id.toLowerCase().includes(normalizedSearch) || b.destination.toLowerCase().includes(normalizedSearch) || (b.flight_number || '').toLowerCase().includes(normalizedSearch)).slice(0, 4)
-    : [];
-  const matchedDrivers = normalizedSearch && canAccessTab(userRole, 'drivers')
-    ? drivers.filter((d) => d.name.toLowerCase().includes(normalizedSearch) || d.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
-    : [];
-  const matchedCustomers = normalizedSearch && canAccessTab(userRole, 'customers')
-    ? customers.filter((c) => c.name.toLowerCase().includes(normalizedSearch) || (c.organization || '').toLowerCase().includes(normalizedSearch) || c.phone.toLowerCase().includes(normalizedSearch)).slice(0, 3)
-    : [];
+  const normalizedSearch = quickSearchQuery.trim();
+  const fuzzyResults = searchGlobalEntities({
+    query: normalizedSearch,
+    userRole,
+    vehicles,
+    bookings,
+    customers,
+    drivers,
+    pages: searchablePages,
+    limits: {
+      bookings: 5,
+      vehicles: 5,
+      customers: 4,
+      drivers: 3,
+      pages: 5,
+    },
+  });
+
+  const flatSelectableItems: Array<{
+    key: string;
+    tab: string;
+    query?: string;
+    entityType: 'booking' | 'customer' | 'vehicle' | 'driver' | 'page';
+    entityId: string;
+  }> = [
+    ...fuzzyResults.bookings.map((hit) => ({
+      key: `booking-${hit.item.id}`,
+      tab: 'bookings',
+      query: hit.item.booking_ref || hit.item.id,
+      entityType: 'booking' as const,
+      entityId: hit.item.id,
+    })),
+    ...fuzzyResults.vehicles.map((hit) => ({
+      key: `vehicle-${hit.item.id}`,
+      tab: 'vehicles',
+      query: hit.item.plate_number,
+      entityType: 'vehicle' as const,
+      entityId: hit.item.id,
+    })),
+    ...fuzzyResults.customers.map((hit) => ({
+      key: `customer-${hit.item.id}`,
+      tab: 'customers',
+      query: hit.item.name,
+      entityType: 'customer' as const,
+      entityId: hit.item.id,
+    })),
+    ...fuzzyResults.drivers.map((hit) => ({
+      key: `driver-${hit.item.id}`,
+      tab: 'drivers',
+      query: hit.item.name,
+      entityType: 'driver' as const,
+      entityId: hit.item.id,
+    })),
+    ...fuzzyResults.pages.map((hit) => ({
+      key: `page-${hit.item.id}`,
+      tab: hit.item.id,
+      entityType: 'page' as const,
+      entityId: hit.item.id,
+    })),
+  ];
+
+  const handleSelectSearchTarget = (target: {
+    tab: string;
+    query?: string;
+    entityType: 'booking' | 'customer' | 'vehicle' | 'driver' | 'page';
+    entityId: string;
+  }) => {
+    if (onGlobalSearchSelect) {
+      onGlobalSearchSelect(target);
+    } else {
+      onNavigateTab?.(target.tab);
+    }
+    setIsQuickSearchOpen(false);
+    setIsInlineSearchFocused(false);
+  };
+
+  const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (flatSelectableItems.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSearchIndex((prev) => (prev + 1) % flatSelectableItems.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSearchIndex((prev) => (prev - 1 + flatSelectableItems.length) % flatSelectableItems.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = flatSelectableItems[activeSearchIndex] || flatSelectableItems[0];
+      if (target) handleSelectSearchTarget(target);
+    }
+  };
+
+  const renderSearchResults = () => {
+    let runningIndex = 0;
+    return (
+      <div className="space-y-3.5">
+        {fuzzyResults.bookings.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {tr('Bookings')}
+            </div>
+            <div className="space-y-0.5">
+              {fuzzyResults.bookings.map(({ item: b, matchedHint }) => {
+                const idx = runningIndex++;
+                const isSelected = idx === activeSearchIndex;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
+                    onClick={() =>
+                      handleSelectSearchTarget({
+                        tab: 'bookings',
+                        query: b.booking_ref || b.id,
+                        entityType: 'booking',
+                        entityId: b.id,
+                      })
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-100 dark:bg-slate-800/90'
+                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {b.client_name}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono tabular-nums">
+                        {b.booking_ref || b.id} · {matchedHint} · {b.status}
+                      </div>
+                    </div>
+                    <FileText className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {fuzzyResults.vehicles.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {tr('Vehicles & Plate Numbers')}
+            </div>
+            <div className="space-y-0.5">
+              {fuzzyResults.vehicles.map(({ item: v }) => {
+                const idx = runningIndex++;
+                const isSelected = idx === activeSearchIndex;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
+                    onClick={() =>
+                      handleSelectSearchTarget({
+                        tab: 'vehicles',
+                        query: v.plate_number,
+                        entityType: 'vehicle',
+                        entityId: v.id,
+                      })
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-100 dark:bg-slate-800/90'
+                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <span className="font-mono">{v.plate_number}</span> · {v.model_name}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {v.category} · {v.status} · {v.location}
+                      </div>
+                    </div>
+                    <Car className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {fuzzyResults.customers.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {tr('Customers')}
+            </div>
+            <div className="space-y-0.5">
+              {fuzzyResults.customers.map(({ item: c }) => {
+                const idx = runningIndex++;
+                const isSelected = idx === activeSearchIndex;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
+                    onClick={() =>
+                      handleSelectSearchTarget({
+                        tab: 'customers',
+                        query: c.name,
+                        entityType: 'customer',
+                        entityId: c.id,
+                      })
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-100 dark:bg-slate-800/90'
+                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {c.name}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {[c.organization, c.phone, c.tin_number ? `TIN ${c.tin_number}` : '']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </div>
+                    <Building2 className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {fuzzyResults.drivers.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {tr('Drivers')}
+            </div>
+            <div className="space-y-0.5">
+              {fuzzyResults.drivers.map(({ item: d }) => {
+                const idx = runningIndex++;
+                const isSelected = idx === activeSearchIndex;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
+                    onClick={() =>
+                      handleSelectSearchTarget({
+                        tab: 'drivers',
+                        query: d.name,
+                        entityType: 'driver',
+                        entityId: d.id,
+                      })
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-100 dark:bg-slate-800/90'
+                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {d.name}
+                      </div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                        {d.phone} · {d.status}
+                      </div>
+                    </div>
+                    <Users className="w-4 h-4 accent-text shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {fuzzyResults.pages.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {tr('Pages')}
+            </div>
+            <div className="space-y-0.5">
+              {fuzzyResults.pages.map(({ item: page }) => {
+                const idx = runningIndex++;
+                const isSelected = idx === activeSearchIndex;
+                return (
+                  <button
+                    key={page.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSearchIndex(idx)}
+                    onClick={() =>
+                      handleSelectSearchTarget({
+                        tab: page.id,
+                        entityType: 'page',
+                        entityId: page.id,
+                      })
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-100 dark:bg-slate-800/90'
+                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {page.label}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {page.hint}
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {normalizedSearch && fuzzyResults.totalCount === 0 && (
+          <div className="py-7 text-center text-sm text-slate-500 dark:text-slate-400">
+            {tr('No matching booking, customer, vehicle plate, driver, or page found.')}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const quickSearchPortal = isQuickSearchOpen ? (
-    <div className="fixed inset-0 z-[9999] bg-slate-900/45 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[10vh]" onClick={() => setIsQuickSearchOpen(false)}>
+    <div
+      className="fixed inset-0 z-[9999] bg-slate-900/45 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[10vh]"
+      onClick={() => setIsQuickSearchOpen(false)}
+    >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 kf-modal overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr('Global Search')}
       >
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 dark:border-slate-700/75">
           <Search className="w-5 h-5 text-slate-400 shrink-0" />
@@ -485,10 +779,24 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             ref={quickSearchInputRef}
             type="text"
             value={quickSearchQuery}
-            onChange={(e) => setQuickSearchQuery(e.target.value)}
-            placeholder={tr('Search pages, cars, plate numbers, bookings, or drivers...')}
+            onChange={(e) => {
+              setQuickSearchQuery(e.target.value);
+              setActiveSearchIndex(0);
+            }}
+            onKeyDown={handleSearchInputKeyDown}
+            placeholder={tr('Fuzzy search bookings, customers, plate numbers, drivers...')}
             className="flex-1 bg-transparent text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
           />
+          {quickSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setQuickSearchQuery('')}
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              aria-label={tr('Clear search')}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsQuickSearchOpen(false)}
@@ -498,142 +806,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
-          <div>
-            <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {tr('Pages')}
-            </div>
-            <div className="space-y-1">
-              {matchedPages.map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigateTab?.(page.id);
-                    setIsQuickSearchOpen(false);
-                  }}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{page.label}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{page.hint}</div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {matchedVehicles.length > 0 && (
-            <div>
-              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Cars')}</div>
-              <div className="space-y-1">
-                {matchedVehicles.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => {
-                      onNavigateTab?.('vehicles');
-                      setIsQuickSearchOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{v.model_name}</div>
-                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{v.plate_number} · {v.status}</div>
-                    </div>
-                    <Car className="w-4 h-4 accent-text shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {matchedBookings.length > 0 && (
-            <div>
-              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Bookings')}</div>
-              <div className="space-y-1">
-                {matchedBookings.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      onNavigateTab?.('bookings');
-                      setIsQuickSearchOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{b.client_name}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">#{b.id} · {b.destination}</div>
-                    </div>
-                    <FileText className="w-4 h-4 accent-text shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {matchedDrivers.length > 0 && (
-            <div>
-              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Drivers')}</div>
-              <div className="space-y-1">
-                {matchedDrivers.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      onNavigateTab?.('drivers');
-                      setIsQuickSearchOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{d.name}</div>
-                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{d.phone} · {d.status}</div>
-                    </div>
-                    <Users className="w-4 h-4 accent-text shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {matchedCustomers.length > 0 && (
-            <div>
-              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{tr('Customers')}</div>
-              <div className="space-y-1">
-                {matchedCustomers.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      onNavigateTab?.('customers');
-                      setIsQuickSearchOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{c.name}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.organization || c.phone}</div>
-                    </div>
-                    <Building2 className="w-4 h-4 accent-text shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {normalizedSearch &&
-            matchedPages.length === 0 &&
-            matchedVehicles.length === 0 &&
-            matchedBookings.length === 0 &&
-            matchedDrivers.length === 0 &&
-            matchedCustomers.length === 0 && (
-              <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                {tr('No matching page, car, booking, or driver found.')}
-              </div>
-            )}
+        <div className="max-h-[60vh] overflow-y-auto p-3">
+          {renderSearchResults()}
         </div>
       </div>
     </div>
@@ -860,6 +1034,41 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 </div>
               )}
 
+              {/* Multi-Company Switcher (visible when user belongs to 2+ companies) */}
+              {companyMemberships.filter((m) => m.status === 'Active').length > 1 && onSwitchCompany && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700/75 space-y-1.5">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                    <span>{tr('Switch Company Workspace')}</span>
+                    <span className="font-mono">{companyMemberships.filter((m) => m.status === 'Active').length}</span>
+                  </div>
+                  <div className="space-y-1 max-h-36 overflow-y-auto">
+                    {companyMemberships
+                      .filter((m) => m.status === 'Active')
+                      .map((m) => {
+                        const isActiveComp = m.company_id === currentCompany?.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              onSwitchCompany(m.company_id);
+                              setIsUserMenuOpen(false);
+                            }}
+                            className={`w-full px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                              isActiveComp
+                                ? 'font-semibold accent-tint accent-text'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <span className="truncate">{m.company_name || m.company_id}</span>
+                            <span className="text-[11px] opacity-75 shrink-0">{ROLE_LABELS[m.role] || m.role}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* Switch Role View */}
               <details className="pt-2 border-t border-slate-100 dark:border-slate-700/75 group">
                 <summary className="py-1 text-xs font-medium text-slate-500 dark:text-slate-400 cursor-pointer list-none flex items-center justify-between hover:text-slate-900 dark:hover:text-white">
@@ -869,16 +1078,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <div className="mt-2 grid grid-cols-2 gap-1 max-h-48 overflow-y-auto">
                   {(
                     [
-                      { role: 'owner', label: 'Owner' },
-                      { role: 'manager', label: 'Manager' },
-                      { role: 'dispatcher', label: 'Booking Staff' },
-                      { role: 'accountant', label: 'Accountant' },
-                      { role: 'fleet_manager', label: 'Car Manager' },
-                      { role: 'mechanic', label: 'Mechanic' },
-                      { role: 'driver', label: 'Driver' },
-                      { role: 'receptionist', label: 'Front Desk' },
-                      ...(isSuper ? [{ role: 'superadmin' as UserRole, label: 'Admin Control' }] : []),
-                    ] as { role: UserRole; label: string }[]
+                      ...COMPANY_STAFF_ROLES.map((r) => ({ role: r as UserRole, label: ROLE_LABELS[r] })),
+                      ...(isSuper ? [{ role: 'superadmin' as UserRole, label: ROLE_LABELS.superadmin }] : []),
+                    ]
                   ).map(({ role: r, label }) => (
                     <button
                       key={r}
@@ -1229,15 +1431,64 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <button
             type="button"
             onClick={() => setIsQuickSearchOpen(true)}
-            className="hidden md:inline-flex items-center gap-2.5 px-3 py-1.5 text-sm text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-[#1a2438] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            title={tr('Search pages, cars, bookings (Ctrl+K)')}
+            className="md:hidden w-10 h-10 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label={tr('Search bookings, customers, vehicle plates')}
+            title={tr('Search')}
           >
-            <Search className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>{tr('Search pages')}</span>
-            <kbd className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-400 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
-              ⌘K
-            </kbd>
+            <Search className="w-4 h-4" />
           </button>
+
+          <div ref={inlineSearchContainerRef} className="hidden md:block relative">
+            <div className="flex items-center gap-2 px-3 py-1.5 text-sm bg-slate-50 dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 focus-within:border-slate-400 dark:focus-within:border-slate-500 rounded-xl transition-all w-52 lg:w-64 xl:w-72 focus-within:w-72 xl:focus-within:w-80">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <input
+                ref={inlineSearchInputRef}
+                type="text"
+                value={quickSearchQuery}
+                onFocus={() => {
+                  setIsInlineSearchFocused(true);
+                  setActiveSearchIndex(0);
+                }}
+                onChange={(e) => {
+                  setQuickSearchQuery(e.target.value);
+                  setIsInlineSearchFocused(true);
+                  setActiveSearchIndex(0);
+                }}
+                onKeyDown={handleSearchInputKeyDown}
+                placeholder={tr('Search bookings, customers, plates...')}
+                aria-label={tr('Global search')}
+                className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+              />
+              {quickSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickSearchQuery('');
+                    inlineSearchInputRef.current?.focus();
+                  }}
+                  className="p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                  aria-label={tr('Clear search')}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsQuickSearchOpen(true)}
+                  className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-400 bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded cursor-pointer shrink-0"
+                  title={tr('Open search modal (Ctrl+K)')}
+                >
+                  ⌘K
+                </button>
+              )}
+            </div>
+
+            {isInlineSearchFocused && (
+              <div className="absolute right-0 top-full mt-2 w-[380px] lg:w-[440px] max-h-[65vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 shadow-xl z-50 p-3">
+                {renderSearchResults()}
+              </div>
+            )}
+          </div>
 
           <button
             onClick={onOpenStorefront}
@@ -1350,49 +1601,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
 
           <LocaleCurrencySwitcher currentTheme={currentTheme} compact className="py-1" />
-        </nav>
-      )}
-
-      {/* Mobile Global Currency & Language Row + Persistent Quick Navigation Strip */}
-      <div className="md:hidden flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/75 py-1.5">
-        <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-      </div>
-
-      {onNavigateTab && (
-        <nav
-          aria-label="Mobile quick navigation"
-          className="md:hidden grid grid-cols-5 gap-1 border-t border-slate-100 dark:border-slate-700/75 pt-1"
-        >
-          {mobileQuickItems.map((item) => {
-            const isActive = currentTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigateTab(item.id)}
-                className={`py-2 px-1 text-xs border-b-2 text-center truncate transition-colors ${
-                  isActive
-                    ? 'font-semibold text-slate-900 dark:text-white'
-                    : 'font-normal text-slate-500 dark:text-slate-400 border-transparent'
-                }`}
-                style={isActive ? { borderBottomColor: activeHex } : undefined}
-              >
-                {tr(item.shortLabel)}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={onOpenMobileMenu}
-            className={`py-2 px-1 text-xs border-b-2 text-center truncate transition-colors ${
-              isSecondaryTab
-                ? 'font-semibold text-slate-900 dark:text-white'
-                : 'font-normal text-slate-500 dark:text-slate-400 border-transparent'
-            }`}
-            style={isSecondaryTab ? { borderBottomColor: activeHex } : undefined}
-          >
-            {tr('More')}
-          </button>
         </nav>
       )}
 

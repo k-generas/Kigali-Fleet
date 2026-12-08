@@ -20,6 +20,7 @@ import { ColorTheme } from '../../theme';
 import { ReasonActionModal, exportToCsv, getStatusDotColor, getStatusStyles } from './SuperAdminShared';
 import { useI18n } from '../../utils/i18n';
 import { formatHumanDate } from '../../utils/dates';
+import { generateUniqueId } from '../../utils/id';
 
 interface SuperAdminBillingAndPlansProps {
   mode: 'subscriptions' | 'plans' | 'saas_payments' | 'revenue';
@@ -403,7 +404,7 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
   if (mode === 'plans') {
     const openCreatePlan = () => {
       setEditingPlan({
-        id: `plan-custom-${Date.now().toString().slice(-4)}`,
+        id: generateUniqueId('plan-custom'),
         tier_key: 'growth',
         name: '',
         target_fleet_size: '',

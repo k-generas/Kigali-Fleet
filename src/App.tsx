@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useFleetStore } from './store/useFleetStore';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
+import { MobileAppBottomNav } from './components/MobileAppBottomNav';
 import { OverviewView } from './components/OverviewView';
 import { CalendarTimelineView } from './components/CalendarTimelineView';
 import { VehiclesView } from './components/VehiclesView';
@@ -32,12 +33,14 @@ import { SettingsView } from './components/SettingsView';
 import { HandoversView } from './components/HandoversView';
 import { ExpensesView } from './components/ExpensesView';
 import { TasksView } from './components/TasksView';
+import { DriverPortalView } from './components/DriverPortalView';
+import { EmailNotificationsView } from './components/EmailNotificationsView';
 import { RentalAgreementModal } from './components/RentalAgreementModal';
 import { Booking, SuperAdminModuleId, Vehicle } from './types';
-import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock } from 'lucide-react';
+import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock, AlertTriangle } from 'lucide-react';
 import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
-import { canAccessTab, PUBLIC_TABS } from './utils/rbac';
+import { canAccessTab, isRecordVisibleToUserBranch, PUBLIC_TABS } from './utils/rbac';
 import { ModokaLinkaLogo } from './components/ModokaLinkaLogo';
 
 const VALID_TABS = [
@@ -51,6 +54,8 @@ const VALID_TABS = [
   'drivers',
   'bookings',
   'dispatch',
+  'driver-portal',
+  'notifications',
   'handovers',
   'expenses',
   'tasks',
@@ -132,6 +137,22 @@ export default function App() {
   const [requestedAdminModule, setRequestedAdminModule] = useState<SuperAdminModuleId | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [quickCreateTrigger, setQuickCreateTrigger] = useState<{
+    tab: 'payments' | 'expenses' | 'maintenance';
+    nonce: number;
+  } | null>(null);
+  const [searchDeepLink, setSearchDeepLink] = useState<{
+    tab: string;
+    query: string;
+    nonce: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const toggleDesktopSidebar = useCallback(() => {
     setIsDesktopSidebarHidden((prev) => {
@@ -192,6 +213,37 @@ export default function App() {
     setSmsDispatchBookingId(bookingId);
   };
 
+  const handleQuickAction = useCallback(
+    (action: 'payment' | 'expense' | 'maintenance' | 'booking') => {
+      if (action === 'booking') {
+        setSelectedVehicleForBooking(undefined);
+        setSelectedDateForBooking(undefined);
+        setIsNewBookingOpen(true);
+        return;
+      }
+      const targetTab =
+        action === 'payment' ? 'payments' : action === 'expense' ? 'expenses' : 'maintenance';
+      setQuickCreateTrigger({ tab: targetTab, nonce: Date.now() });
+      handleSelectTab(targetTab);
+    },
+    [handleSelectTab]
+  );
+
+  const handleGlobalSearchSelect = useCallback(
+    (target: {
+      tab: string;
+      query?: string;
+      entityType: 'booking' | 'customer' | 'vehicle' | 'driver' | 'page';
+      entityId: string;
+    }) => {
+      if (target.query) {
+        setSearchDeepLink({ tab: target.tab, query: target.query, nonce: Date.now() });
+      }
+      handleSelectTab(target.tab);
+    },
+    [handleSelectTab]
+  );
+
   const activeDispatchBooking = store.bookings.find((b) => b.id === smsDispatchBookingId) || null;
   const activeDispatchDriver = activeDispatchBooking
     ? store.drivers.find((d) => d.id === activeDispatchBooking.driver_id) || null
@@ -199,6 +251,27 @@ export default function App() {
   const activeDispatchVehicle = activeDispatchBooking
     ? store.vehicles.find((v) => v.id === activeDispatchBooking.vehicle_id) || null
     : null;
+
+  const branchScopedVehicles = store.vehicles.filter((v) =>
+    isRecordVisibleToUserBranch(store.currentUser, v.branch_id)
+  );
+  const branchScopedDrivers = store.drivers.filter((d) =>
+    isRecordVisibleToUserBranch(store.currentUser, d.branch_id)
+  );
+  const branchScopedBookings = store.bookings.filter((b) =>
+    isRecordVisibleToUserBranch(store.currentUser, b.branch_id)
+  );
+  const branchScopedDispatch = store.dispatchAssignments.filter((a) =>
+    isRecordVisibleToUserBranch(store.currentUser, a.branch_id)
+  );
+
+  const isTenantAccountSuspended =
+    !store.isDemoMode &&
+    store.isAuthenticated &&
+    !isSuperAdminUser(store.currentUser) &&
+    ((store.currentCompany.status &&
+      ['Suspended', 'Closed', 'Inactive'].includes(store.currentCompany.status)) ||
+      (store.currentUser.status && ['Deactivated', 'Suspended'].includes(store.currentUser.status)));
 
   const renderView = () => {
     if (currentTab === 'login') {
@@ -352,6 +425,7 @@ export default function App() {
           companySettings={store.settings}
           onCompleteClientBooking={store.addBooking}
           onSubmitSupportTicket={store.addSupportTicket}
+          onSubmitQuoteRequest={store.submitQuoteRequest}
           onReturnToManager={(newId) => handleSelectTab(newId ? 'bookings' : 'overview')}
         />
       </div>
@@ -386,6 +460,25 @@ export default function App() {
 
       {/* 2. Main Workspace Layout (Full width across phone, tablet, and PC; side menu collapsible on desktop) */}
       <div className="flex-1 flex flex-col min-w-0">
+        {gmpQuotaExceeded && (
+          <div className="sticky top-0 z-50 bg-amber-50 dark:bg-amber-950/90 border-b border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 px-4 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                The shared Google Maps demo key reached its daily quota. Showing live coordinate grid fallback.
+              </span>
+            </div>
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline hover:opacity-80 shrink-0"
+            >
+              Configure your own API key
+            </a>
+          </div>
+        )}
+
         {/* Top Header with Breadcrumb, Quick Search, Theme Dropdown & Light/Dark */}
         <TopHeader
           currentTab={currentTab}
@@ -402,15 +495,18 @@ export default function App() {
           activeTierName={store.activeTier.name}
           currentUser={store.currentUser}
           currentCompany={store.currentCompany}
-          vehicles={store.vehicles}
-          drivers={store.drivers}
-          bookings={store.bookings}
+          companyMemberships={store.companyMemberships}
+          onSwitchCompany={store.switchUserCompany}
+          vehicles={branchScopedVehicles}
+          drivers={branchScopedDrivers}
+          bookings={branchScopedBookings}
           customers={store.customers}
           onSwitchRole={store.switchRole}
           isDemoMode={store.isDemoMode}
           isFirebaseConnected={store.isFirebaseConnected}
           onLoginWithGoogle={store.loginWithGoogle}
           onNavigateTab={handleSelectTab}
+          onGlobalSearchSelect={handleGlobalSearchSelect}
           onOpenSuperAdminModule={(mod) => {
             if (!isSuperAdminUser(store.currentUser)) {
               handleSelectTab('login');
@@ -558,7 +654,51 @@ export default function App() {
                 </div>
               </div>
             )}
-          {!PUBLIC_TABS.includes(currentTab) &&
+          {isTenantAccountSuspended ? (
+            <div className="max-w-xl mx-auto my-12 p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-red-200 dark:border-red-500/40 kf-card text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200/70 dark:border-red-500/30 flex items-center justify-center mx-auto text-red-600 dark:text-red-400">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {store.currentUser.status && ['Deactivated', 'Suspended'].includes(store.currentUser.status)
+                    ? translateText('Staff Account Paused', store.language)
+                    : translateText('Company Workspace Suspended', store.language)}
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+                  {store.currentUser.suspension_reason ||
+                    store.currentCompany.suspension_reason ||
+                    translateText('Operational access to this workspace is currently restricted. Contact your administrator or ModokaLinka billing support.', store.language)}
+                </p>
+              </div>
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                {store.companyMemberships.filter((m) => m.status === 'Active' && m.company_id !== store.currentCompany.id).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const other = store.companyMemberships.find(
+                        (m) => m.status === 'Active' && m.company_id !== store.currentCompany.id
+                      );
+                      if (other) store.switchUserCompany(other.company_id);
+                    }}
+                    className="px-4 py-2.5 rounded-xl font-semibold text-sm accent-bg"
+                  >
+                    {translateText('Switch to Another Company', store.language)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.logout();
+                    handleSelectTab('landing');
+                  }}
+                  className="px-5 py-2.5 rounded-xl font-semibold text-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  {translateText('Sign Out', store.language)}
+                </button>
+              </div>
+            </div>
+          ) : !PUBLIC_TABS.includes(currentTab) &&
           currentTab !== 'super-admin' &&
           !canAccessTab(store.currentUser.role, currentTab) ? (
             <div className="max-w-xl mx-auto my-12 p-7 rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card text-center space-y-4">
@@ -591,27 +731,30 @@ export default function App() {
             <>
               {currentTab === 'overview' && (
                 <OverviewView
-                  vehicles={store.vehicles}
-                  drivers={store.drivers}
-                  bookings={store.bookings}
+                  vehicles={branchScopedVehicles}
+                  drivers={branchScopedDrivers}
+                  bookings={branchScopedBookings}
+                  payments={store.payments}
                   logs={store.logs}
                   currentTheme={store.currentTheme}
                   currentUser={store.currentUser}
                   currentCompany={store.currentCompany}
                   ownerPrivacyMode={store.settings.owner_privacy_mode}
+                  privacyMode={store.settings.privacy_mode}
                   onOpenNewBooking={() => handleOpenBooking()}
                   onOpenStorefront={() => setIsStorefrontOpen(true)}
                   onSelectBookingForDispatch={handleSelectDispatch}
                   onAcknowledgeCheckin={store.acknowledgeDriverCheckin}
                   onNavigateTab={handleSelectTab}
+                  onQuickAction={handleQuickAction}
                 />
               )}
 
           {currentTab === 'calendar' && (
             <CalendarTimelineView
-              vehicles={store.vehicles}
-              drivers={store.drivers}
-              bookings={store.bookings}
+              vehicles={branchScopedVehicles}
+              drivers={branchScopedDrivers}
+              bookings={branchScopedBookings}
               maintenance={store.maintenance}
               currentTheme={store.currentTheme}
               onOpenBookingForVehicle={(vehId, dt) => handleOpenBooking(vehId, dt)}
@@ -624,14 +767,16 @@ export default function App() {
 
           {currentTab === 'vehicles' && (
             <VehiclesView
-              vehicles={store.vehicles}
-              bookings={store.bookings}
-              drivers={store.drivers}
+              vehicles={branchScopedVehicles}
+              bookings={branchScopedBookings}
+              drivers={branchScopedDrivers}
               expenses={store.expenses}
               maintenance={store.maintenance}
               currentTheme={store.currentTheme}
               companyId={store.currentCompany.id}
               isDemoMode={store.isDemoMode}
+              maxVehicles={store.activeTier.max_vehicles}
+              tierName={store.activeTier.name}
               onAddVehicle={store.addVehicle}
               onUpdateStatus={store.updateVehicleStatus}
               onUpdateRate={store.updateVehicleRate}
@@ -639,27 +784,35 @@ export default function App() {
               onOpenBookingForVehicle={(vehId) => handleOpenBooking(vehId)}
               onUpdateVehicle={store.updateVehicle}
               onDeleteVehicle={store.deleteVehicle}
+              onArchiveVehicle={store.archiveVehicle}
+              onRestoreVehicle={store.restoreVehicle}
+              initialSearchHint={
+                searchDeepLink?.tab === 'vehicles' ? searchDeepLink : null
+              }
             />
           )}
 
           {currentTab === 'maintenance' && (
             <MaintenanceView
               maintenance={store.maintenance}
-              vehicles={store.vehicles}
+              vehicles={branchScopedVehicles}
               currentTheme={store.currentTheme}
               onAddMaintenance={store.addMaintenanceRecord}
               onUpdateMaintenance={store.updateMaintenanceRecord}
               onCompleteMaintenance={store.completeMaintenanceRecord}
               onDeleteMaintenance={store.deleteMaintenanceRecord}
               onNavigateToTab={handleSelectTab}
+              openCreateNonce={
+                quickCreateTrigger?.tab === 'maintenance' ? quickCreateTrigger.nonce : undefined
+              }
             />
           )}
 
           {currentTab === 'drivers' && (
             <DriversView
-              drivers={store.drivers}
-              vehicles={store.vehicles}
-              bookings={store.bookings}
+              drivers={branchScopedDrivers}
+              vehicles={branchScopedVehicles}
+              bookings={branchScopedBookings}
               currentUser={store.currentUser}
               currentTheme={store.currentTheme}
               onAddDriver={store.addDriver}
@@ -670,14 +823,18 @@ export default function App() {
               onAcknowledgeCheckin={store.acknowledgeDriverCheckin}
               onCompleteTrip={store.completeDriverTrip}
               onDispatchSMS={store.dispatchDriverSMS}
+              initialSearchHint={
+                searchDeepLink?.tab === 'drivers' ? searchDeepLink : null
+              }
             />
           )}
 
           {currentTab === 'bookings' && (
             <BookingsView
-              bookings={store.bookings}
-              vehicles={store.vehicles}
-              drivers={store.drivers}
+              bookings={branchScopedBookings}
+              vehicles={branchScopedVehicles}
+              drivers={branchScopedDrivers}
+              currentCompany={store.currentCompany}
               currentTheme={store.currentTheme}
               onOpenNewBooking={() => handleOpenBooking()}
               onSelectBookingForDispatch={handleSelectDispatch}
@@ -686,19 +843,30 @@ export default function App() {
               onUpdateFlightStatus={store.updateFlightStatus}
               onUpdateBooking={store.updateBooking}
               onDeleteBooking={store.deleteBooking}
+              onRescheduleBooking={store.rescheduleBooking}
               onAssignDriver={store.assignDriverToBooking}
               onLookupFlightStatus={store.lookupFlightStatus}
+              onOpenDispatchCenter={() => handleSelectTab('dispatch')}
+              initialSearchHint={
+                searchDeepLink?.tab === 'bookings' ? searchDeepLink : null
+              }
             />
           )}
 
           {currentTab === 'dispatch' && (
             <DispatchView
-              bookings={store.bookings}
-              drivers={store.drivers}
-              vehicles={store.vehicles}
+              bookings={branchScopedBookings}
+              drivers={branchScopedDrivers}
+              vehicles={branchScopedVehicles}
+              branches={store.branches}
+              maintenance={store.maintenance}
+              dispatchAssignments={branchScopedDispatch}
+              dispatchEvents={store.dispatchEvents}
+              settings={store.settings}
               currentTheme={store.currentTheme}
               currentUser={store.currentUser}
               currentCompany={store.currentCompany}
+              quotaExceeded={gmpQuotaExceeded}
               onDispatchSMS={(bkId, lang) => store.dispatchDriverSMS(bkId, lang)}
               onAdvanceCheckin={store.acknowledgeDriverCheckin}
               onUpdateFlightStatus={store.updateFlightStatus}
@@ -707,6 +875,44 @@ export default function App() {
               onUpdateBookingStatus={store.updateBookingStatus}
               onSendRealSms={store.sendRealSmsMessage}
               onLookupFlightStatus={store.lookupFlightStatus}
+              onCreateDispatchAssignment={store.createOrUpdateDispatchAssignment}
+              onAdvanceDispatchStatus={store.advanceDispatchStatus}
+              onOpenDriverPortal={() => handleSelectTab('driver-portal')}
+            />
+          )}
+
+          {currentTab === 'driver-portal' && (
+            <DriverPortalView
+              drivers={store.drivers}
+              vehicles={store.vehicles}
+              bookings={store.bookings}
+              dispatchAssignments={store.dispatchAssignments}
+              driverNotifications={store.driverNotifications}
+              currentUser={store.currentUser}
+              currentCompany={store.currentCompany}
+              settings={store.settings}
+              onToggleDriverShift={store.toggleDriverShift}
+              onToggleLocationSharing={store.toggleDriverLocationSharing}
+              onRespondToAssignment={store.respondToDispatchAssignment}
+              onAdvanceDispatchStatus={store.advanceDispatchStatus}
+              onReportDelayOrIncident={store.reportTripDelayOrIncident}
+              onMarkNotificationRead={store.markDriverNotificationRead}
+            />
+          )}
+
+          {currentTab === 'notifications' && (
+            <EmailNotificationsView
+              currentCompany={store.currentCompany}
+              settings={store.settings}
+              emailLogs={store.emailLogs}
+              rules={store.companyNotificationRules}
+              templates={store.companyEmailTemplates}
+              onSaveTemplate={store.saveCompanyEmailTemplate}
+              onUpdateRule={store.updateCompanyNotificationRule}
+              onSendEmailOrTest={store.sendCompanyEmailOrTest}
+              onRetryEmail={store.retryFailedEmailDelivery}
+              onUpdateOptOut={store.updateEmailOptOutPreference}
+              onUpdateCompanySettings={store.updateCompanySettings}
             />
           )}
 
@@ -749,6 +955,9 @@ export default function App() {
               onOpenNewBookingForCustomer={(name, phone, email) => {
                 handleOpenBooking();
               }}
+              initialSearchHint={
+                searchDeepLink?.tab === 'customers' ? searchDeepLink : null
+              }
             />
           )}
 
@@ -762,11 +971,17 @@ export default function App() {
               currentUser={store.currentUser}
               onAddPayment={store.addPaymentRecord}
               onUpdatePaymentStatus={store.updatePaymentStatus}
+              onUpdatePaymentDetails={store.updatePaymentDetails}
+              onReconcileBookingPayment={store.reconcileBookingPayment}
               onGenerateEBM={store.generateEBMReceipt}
               onInitiateMoMo={store.initiateMtnMoMoRequest}
               onCheckMoMoStatus={store.checkMtnMoMoStatus}
               onInitiateFlutterwaveMoMo={store.initiateFlutterwaveMoMo}
+              onCheckFlutterwaveMoMoStatus={store.checkFlutterwaveMoMoStatus}
               onSubmitRealEbm={store.submitRealEbmReceipt}
+              openCreateNonce={
+                quickCreateTrigger?.tab === 'payments' ? quickCreateTrigger.nonce : undefined
+              }
             />
           )}
 
@@ -781,6 +996,9 @@ export default function App() {
               onAddExpense={store.addExpenseRecord}
               onUpdateExpenseStatus={store.updateExpenseStatus}
               onDeleteExpense={store.deleteExpenseRecord}
+              openCreateNonce={
+                quickCreateTrigger?.tab === 'expenses' ? quickCreateTrigger.nonce : undefined
+              }
             />
           )}
 
@@ -832,16 +1050,20 @@ export default function App() {
               settings={store.settings}
               users={store.users}
               staffInvites={store.staffInvites}
+              branches={store.branches}
               currentUser={store.currentUser}
               tiers={store.tiers}
               currentTheme={store.currentTheme}
               vehicles={store.vehicles}
               onOpenStorefront={() => handleSelectTab('storefront')}
+              onOpenEmailEngine={() => handleSelectTab('notifications')}
               onUpdateCompanyProfile={store.updateCompanyProfile}
               onUpdateCompanySettings={store.updateCompanySettings}
+              onAddOrUpdateBranch={store.addOrUpdateBranch}
               onInviteStaffMember={store.inviteStaffMember}
               onRevokeStaffInvite={store.revokeStaffInvite}
               onUpdateStaffRole={store.updateStaffRole}
+              onUpdateStaffBranch={store.updateStaffBranch}
               onUpdateStaffStatus={store.updateStaffStatus}
               onDeleteStaffMember={store.deleteStaffMember}
               onSelectTier={store.setTier}
@@ -945,7 +1167,7 @@ export default function App() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 text-sm py-4 px-6">
+        <footer className="border-t border-slate-200/80 dark:border-slate-700/75 bg-white dark:bg-[#151e30] text-slate-500 dark:text-slate-400 text-sm pt-4 pb-24 md:pb-4 px-6">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <ModokaLinkaLogo variant="icon" size="sm" />
@@ -967,6 +1189,17 @@ export default function App() {
           </div>
         </footer>
       </div>
+
+      <MobileAppBottomNav
+        currentTab={currentTab}
+        onSelectTab={handleSelectTab}
+        onOpenNewBooking={() => setIsNewBookingOpen(true)}
+        onOpenStorefront={() => setIsStorefrontOpen(true)}
+        currentTheme={store.currentTheme}
+        themeMode={store.theme}
+        currentUser={store.currentUser}
+        currentCompany={store.currentCompany}
+      />
 
       {/* Collision-Guarded New Booking Modal */}
       <NewBookingModal
@@ -1028,6 +1261,7 @@ export default function App() {
         booking={agreementBooking}
         vehicle={agreementVehicle}
         currentCompany={store.currentCompany}
+        settings={store.settings}
         currentUser={store.currentUser}
         currentTheme={store.currentTheme}
       />

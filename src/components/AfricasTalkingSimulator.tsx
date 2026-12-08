@@ -4,6 +4,7 @@ import { generateDriverSMS, generateFlightDelaySMS } from '../utils/collision';
 import { useI18n } from '../utils/i18n';
 import { Send, Phone, CheckCircle2 } from 'lucide-react';
 import { ColorTheme } from '../theme';
+import { generateUniqueId } from '../utils/id';
 
 interface AfricasTalkingSimulatorProps {
   bookings: Booking[];
@@ -109,7 +110,7 @@ export const AfricasTalkingSimulator: React.FC<AfricasTalkingSimulatorProps> = (
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sessionId: `sim-${Date.now().toString().slice(-6)}`,
+          sessionId: generateUniqueId('sim'),
           phoneNumber: currentDriver?.phone || '+250788123456',
           serviceCode: '*134#',
           text: stepText,
