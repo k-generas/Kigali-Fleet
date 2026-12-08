@@ -19,6 +19,14 @@ if (typeof window !== 'undefined') {
     }
     origConsoleError(...args);
   };
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+        // Service worker registration optional in restricted/private browsing contexts
+      });
+    });
+  }
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
