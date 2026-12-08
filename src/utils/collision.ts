@@ -8,6 +8,76 @@ export function datesOverlap(startA: string, endA: string, startB: string, endB:
   return startA <= endB && endA >= startB;
 }
 
+export function parseTimeToMinutes(timeStr?: string): number | null {
+  if (!timeStr) return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const mins = Number(match[2]);
+  if (!Number.isInteger(hours) || !Number.isInteger(mins) || hours < 0 || hours > 23 || mins < 0 || mins > 59) {
+    return null;
+  }
+  return hours * 60 + mins;
+}
+
+export function estimateBookingDurationMinutes(
+  serviceType?: Booking['service_type'],
+  destination?: string
+): number {
+  if (serviceType === 'Self-Drive Rental') return 24 * 60;
+  if (serviceType === 'Safari Expedition') return 8 * 60;
+  if (serviceType === 'Corporate Contract') return 4 * 60;
+  if (serviceType === 'Airport Pickup' || serviceType === 'Chauffeur Transfer') return 120;
+  const destLower = (destination || '').toLowerCase();
+  if (destLower.includes('park') || destLower.includes('safari') || destLower.includes('nyungwe')) {
+    return 8 * 60;
+  }
+  return 120;
+}
+
+export function formatMinutesAsClock(totalMins: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMins)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export interface SchedulingWindow {
+  startDate: string;
+  endDate: string;
+  pickupTime?: string;
+  serviceType?: Booking['service_type'];
+  destination?: string;
+}
+
+export function schedulingWindowsOverlap(
+  a: SchedulingWindow,
+  b: SchedulingWindow,
+  turnaroundBufferHours = 1
+): boolean {
+  if (!datesOverlap(a.startDate, a.endDate, b.startDate, b.endDate)) return false;
+
+  const isSameSingleDay =
+    a.startDate === a.endDate &&
+    b.startDate === b.endDate &&
+    a.startDate === b.startDate;
+
+  const aMins = parseTimeToMinutes(a.pickupTime);
+  const bMins = parseTimeToMinutes(b.pickupTime);
+
+  const neitherSelfDrive =
+    a.serviceType !== 'Self-Drive Rental' && b.serviceType !== 'Self-Drive Rental';
+
+  if (isSameSingleDay && aMins !== null && bMins !== null && neitherSelfDrive) {
+    const bufferMins = Math.max(0, Math.round(turnaroundBufferHours * 60));
+    const aEnd = aMins + estimateBookingDurationMinutes(a.serviceType, a.destination) + bufferMins;
+    const bEnd = bMins + estimateBookingDurationMinutes(b.serviceType, b.destination) + bufferMins;
+    return aMins < bEnd && bMins < aEnd;
+  }
+
+  return true;
+}
+
 /**
  * Checks a vehicle lock's slot map for an active overlapping reservation.
  * Returns the conflicting slot booking ID or null when the requested window is free.
@@ -70,9 +140,16 @@ export interface CollisionResult {
   conflictReason?: string;
 }
 
+export interface CollisionCheckOptions {
+  pickupTime?: string;
+  serviceType?: Booking['service_type'];
+  destination?: string;
+  turnaroundBufferHours?: number;
+}
+
 /**
- * Checks if a vehicle has any conflicting bookings or maintenance down-time in the given date range.
- * Collision-Guarded Booking Architecture: Verifies physical inventory, active bookings, and garage servicing.
+ * Checks if a vehicle has any conflicting bookings or maintenance down-time in the given date/time range.
+ * Collision-Guarded Booking Architecture: Verifies physical inventory, active bookings, turnaround buffers, and garage servicing.
  */
 export function checkBookingCollision(
   vehicleId: string,
@@ -80,7 +157,8 @@ export function checkBookingCollision(
   endDate: string,
   existingBookings: Booking[],
   excludeBookingId?: string,
-  maintenanceRecords?: MaintenanceRecord[]
+  maintenanceRecords?: MaintenanceRecord[],
+  options?: CollisionCheckOptions
 ): CollisionResult {
   if (!vehicleId || !startDate || !endDate) {
     return { hasCollision: false };
@@ -112,20 +190,42 @@ export function checkBookingCollision(
     }
   }
 
-  // 2. Check against active vehicle bookings
+  const turnaroundHours = options?.turnaroundBufferHours ?? 1;
+
+  // 2. Check against active vehicle bookings (with same-day time + turnaround check when applicable)
   const conflicting = existingBookings.find((b) => {
     if (excludeBookingId && b.id === excludeBookingId) return false;
     if (b.vehicle_id !== vehicleId) return false;
     if (b.status === 'Cancelled' || b.status === 'Completed') return false;
 
-    return datesOverlap(startDate, endDate, b.start_date, b.end_date);
+    return schedulingWindowsOverlap(
+      {
+        startDate,
+        endDate,
+        pickupTime: options?.pickupTime,
+        serviceType: options?.serviceType,
+        destination: options?.destination,
+      },
+      {
+        startDate: b.start_date,
+        endDate: b.end_date,
+        pickupTime: b.pickup_time,
+        serviceType: b.service_type,
+        destination: b.destination,
+      },
+      turnaroundHours
+    );
   });
 
   if (conflicting) {
+    const timeNote =
+      conflicting.start_date === conflicting.end_date && conflicting.pickup_time
+        ? ` (${conflicting.pickup_time} + ${turnaroundHours}h turnaround)`
+        : '';
     return {
       hasCollision: true,
       conflictingBooking: conflicting,
-      conflictReason: `Vehicle is already booked by ${conflicting.client_name} from ${conflicting.start_date} to ${conflicting.end_date}.`,
+      conflictReason: `Vehicle is already booked by ${conflicting.client_name} from ${conflicting.start_date} to ${conflicting.end_date}${timeNote}.`,
     };
   }
 
@@ -133,33 +233,58 @@ export function checkBookingCollision(
 }
 
 /**
- * Checks if a driver has any conflicting bookings in the given date range.
- * Driver Coordination: Prevents assigning the same driver to two simultaneous trips.
+ * Checks if a driver has any conflicting bookings in the given date/time range.
+ * Driver Coordination: Prevents assigning the same driver to simultaneous or overlapping turnaround trips.
  */
 export function checkDriverCollision(
   driverId: string,
   startDate: string,
   endDate: string,
   existingBookings: Booking[],
-  excludeBookingId?: string
+  excludeBookingId?: string,
+  options?: CollisionCheckOptions
 ): { hasCollision: boolean; conflictingBooking?: Booking; conflictReason?: string } {
-  if (!driverId || !startDate || !endDate) {
+  if (!driverId || driverId === 'unassigned' || !startDate || !endDate) {
     return { hasCollision: false };
   }
+
+  const turnaroundHours = options?.turnaroundBufferHours ?? 1;
 
   const conflicting = existingBookings.find((b) => {
     if (excludeBookingId && b.id === excludeBookingId) return false;
     if (b.driver_id !== driverId) return false;
     if (b.status === 'Cancelled' || b.status === 'Completed') return false;
 
-    return datesOverlap(startDate, endDate, b.start_date, b.end_date);
+    return schedulingWindowsOverlap(
+      {
+        startDate,
+        endDate,
+        pickupTime: options?.pickupTime,
+        serviceType: options?.serviceType,
+        destination: options?.destination,
+      },
+      {
+        startDate: b.start_date,
+        endDate: b.end_date,
+        pickupTime: b.pickup_time,
+        serviceType: b.service_type,
+        destination: b.destination,
+      },
+      turnaroundHours
+    );
   });
 
   if (conflicting) {
+    const timeNote =
+      conflicting.start_date === conflicting.end_date && conflicting.pickup_time
+        ? ` at ${conflicting.pickup_time} (requires ${turnaroundHours}h turnaround)`
+        : '';
     return {
       hasCollision: true,
       conflictingBooking: conflicting,
-      conflictReason: `Driver is already scheduled with ${conflicting.client_name} from ${conflicting.start_date} to ${conflicting.end_date}.`,
+      conflictReason: `Driver is already scheduled with ${conflicting.client_name} on ${conflicting.start_date}${
+        conflicting.end_date !== conflicting.start_date ? ` – ${conflicting.end_date}` : ''
+      }${timeNote}.`,
     };
   }
 
@@ -177,7 +302,7 @@ export interface CategoryAvailability {
 
 /**
  * Queries physical inventory for a specific category across date range.
- * Returns only physical vehicles with zero collisions and not in maintenance.
+ * Returns only physical vehicles with zero collisions, not archived, and not in maintenance.
  */
 export function getAvailableVehiclesForClass(
   category: VehicleCategory,
@@ -185,15 +310,86 @@ export function getAvailableVehiclesForClass(
   endDate: string,
   vehicles: Vehicle[],
   existingBookings: Booking[],
-  maintenanceRecords?: MaintenanceRecord[]
+  maintenanceRecords?: MaintenanceRecord[],
+  options?: CollisionCheckOptions
 ): Vehicle[] {
   return vehicles.filter((v) => {
     if (v.category !== category) return false;
-    if (v.status === 'Maintenance') return false;
+    if (v.status === 'Maintenance' || v.status === 'Archived' || v.is_archived) return false;
 
     // Check collision against all existing active bookings and active maintenance
-    const collision = checkBookingCollision(v.id, startDate, endDate, existingBookings, undefined, maintenanceRecords);
+    const collision = checkBookingCollision(
+      v.id,
+      startDate,
+      endDate,
+      existingBookings,
+      undefined,
+      maintenanceRecords,
+      options
+    );
     return !collision.hasCollision;
+  });
+}
+
+/**
+ * Recommends alternative available operational vehicles when the selected unit has a collision or fails readiness.
+ */
+export function findAlternativeAvailableVehicles(params: {
+  startDate: string;
+  endDate: string;
+  pickupTime?: string;
+  serviceType?: Booking['service_type'];
+  destination?: string;
+  turnaroundBufferHours?: number;
+  preferredCategory?: VehicleCategory;
+  passengerCount?: number;
+  excludeVehicleId?: string;
+  vehicles: Vehicle[];
+  existingBookings: Booking[];
+  maintenanceRecords?: MaintenanceRecord[];
+}): Vehicle[] {
+  const {
+    startDate,
+    endDate,
+    pickupTime,
+    serviceType,
+    destination,
+    turnaroundBufferHours,
+    preferredCategory,
+    passengerCount = 1,
+    excludeVehicleId,
+    vehicles,
+    existingBookings,
+    maintenanceRecords,
+  } = params;
+
+  const candidates = vehicles.filter((v) => {
+    if (excludeVehicleId && v.id === excludeVehicleId) return false;
+    if (v.status === 'Maintenance' || v.status === 'Archived' || v.is_archived) return false;
+    if ((v.seating_capacity || 4) < passengerCount) return false;
+    if (v.insurance_expiry && v.insurance_expiry < endDate) return false;
+    if (v.controle_technique_expiry && v.controle_technique_expiry < endDate) return false;
+
+    const collision = checkBookingCollision(
+      v.id,
+      startDate,
+      endDate,
+      existingBookings,
+      undefined,
+      maintenanceRecords,
+      { pickupTime, serviceType, destination, turnaroundBufferHours }
+    );
+    return !collision.hasCollision;
+  });
+
+  return candidates.sort((a, b) => {
+    const aSameCat = preferredCategory && a.category === preferredCategory ? 1 : 0;
+    const bSameCat = preferredCategory && b.category === preferredCategory ? 1 : 0;
+    if (aSameCat !== bSameCat) return bSameCat - aSameCat;
+    const aAvail = a.status === 'Available' ? 1 : 0;
+    const bAvail = b.status === 'Available' ? 1 : 0;
+    if (aAvail !== bAvail) return bAvail - aAvail;
+    return (a.daily_rate_rwf || 0) - (b.daily_rate_rwf || 0);
   });
 }
 

@@ -81,7 +81,8 @@ export type ServiceType =
   | 'Contrôle Technique Prep'
   | 'Transmission & Gearbox'
   | 'AC & Electrical System'
-  | 'General Inspection';
+  | 'General Inspection'
+  | 'Emergency Repair';
 
 export interface MaintenanceRecord {
   id: string;
@@ -317,7 +318,7 @@ export interface DriverInAppNotification {
 }
 
 export type InspectionType = 'pickup' | 'return';
-export type VehicleCleanliness = 'Clean' | 'Moderate' | 'Dirty';
+export type VehicleCleanliness = 'Clean' | 'Moderate' | 'Dirty' | 'Needs Cleaning' | 'Damaged';
 
 export interface VehicleHandoverInspection {
   id: string;

@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Vehicle, Driver, Booking, MaintenanceRecord } from '../types';
-import { checkBookingCollision, calculateDays, formatRwf, datesOverlap } from '../utils/collision';
+import { Vehicle, Driver, Booking, MaintenanceRecord, DispatchServiceType } from '../types';
+import {
+  checkBookingCollision,
+  calculateDays,
+  formatRwf,
+  datesOverlap,
+  findAlternativeAvailableVehicles,
+} from '../utils/collision';
 import { formatHumanDate } from '../utils/dates';
 import { ShieldAlert, ShieldCheck, AlertCircle, Wrench } from 'lucide-react';
 import { ColorTheme } from '../theme';
@@ -54,6 +60,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const [driverId, setDriverId] = useState('');
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
+  const [pickupTime, setPickupTime] = useState('09:00');
+  const [serviceType, setServiceType] = useState<DispatchServiceType>('Airport Pickup');
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('+250 78');
@@ -118,8 +126,30 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     endDate,
     existingBookings,
     undefined,
-    maintenance
+    maintenance,
+    {
+      pickupTime,
+      serviceType,
+      destination,
+      turnaroundBufferHours: 1,
+    }
   );
+
+  const alternativeVehicles = collisionResult.hasCollision
+    ? findAlternativeAvailableVehicles({
+        startDate,
+        endDate,
+        pickupTime,
+        serviceType,
+        destination,
+        turnaroundBufferHours: 1,
+        preferredCategory: selectedVehicle?.category,
+        excludeVehicleId: vehicleId,
+        vehicles: activeVehicles,
+        existingBookings,
+        maintenanceRecords: maintenance,
+      }).slice(0, 3)
+    : [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,12 +170,14 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     try {
       const result = await onSubmitBooking({
         client_name: clientName.trim(),
-        client_email: clientEmail.trim() || `${clientName.trim().toLowerCase().replace(/\s+/g, '.')}@client.com`,
+        client_email: clientEmail.trim(),
         client_phone: clientPhone.trim(),
         vehicle_id: vehicleId,
         driver_id: driverId || 'unassigned',
         start_date: startDate,
         end_date: endDate,
+        pickup_time: pickupTime,
+        service_type: serviceType,
         total_rwf: totalRwf,
         flight_number: flightNumber || undefined,
         flight_status: flightNumber ? 'Scheduled' : undefined,
@@ -249,10 +281,30 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
           {collisionResult.hasCollision ? (
             <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 flex items-start gap-2.5">
               <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
+              <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="font-semibold">Car already booked</div>
                 <p className="text-xs">{collisionResult.conflictReason}</p>
-                <p className="text-xs opacity-90">Pick another car or change the dates below.</p>
+                {alternativeVehicles.length > 0 ? (
+                  <div className="pt-1 space-y-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                      Available alternatives (click to switch):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {alternativeVehicles.map((alt) => (
+                        <button
+                          key={alt.id}
+                          type="button"
+                          onClick={() => setVehicleId(alt.id)}
+                          className="px-2.5 py-1 rounded-md bg-white dark:bg-[#151e30] border border-rose-200 dark:border-rose-500/40 text-xs font-medium text-slate-900 dark:text-white hover:border-emerald-500 cursor-pointer"
+                        >
+                          {alt.model_name} ({alt.plate_number}) · {formatRwf(alt.daily_rate_rwf)}/d
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs opacity-90">No alternative cars free for these dates — try different dates or time.</p>
+                )}
               </div>
             </div>
           ) : (
@@ -260,7 +312,7 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>
                 <strong className="font-semibold">Car is free:</strong> {selectedVehicle?.model_name} is open{' '}
-                {formatHumanDate(startDate)} to {formatHumanDate(endDate)}.
+                {formatHumanDate(startDate)} to {formatHumanDate(endDate)} ({pickupTime}).
               </span>
             </div>
           )}
@@ -272,8 +324,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
             </div>
           )}
 
-          {/* Dates & Car */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Dates, Time & Service */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                 {tr('Pickup Date')}
@@ -298,6 +350,35 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                 onChange={(e) => setEndDate(e.target.value)}
                 className={`${inputCls} font-mono`}
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Pickup Time
+              </label>
+              <input
+                type="time"
+                value={pickupTime}
+                onChange={(e) => setPickupTime(e.target.value)}
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Service Type
+              </label>
+              <select
+                value={serviceType}
+                onChange={(e) => setServiceType(e.target.value as DispatchServiceType)}
+                className={inputCls}
+              >
+                <option value="Airport Pickup">Airport Pickup</option>
+                <option value="Chauffeur Transfer">Chauffeur Transfer</option>
+                <option value="Self-Drive Rental">Self-Drive Rental</option>
+                <option value="Safari Expedition">Safari Expedition</option>
+                <option value="Corporate Contract">Corporate Contract</option>
+              </select>
             </div>
           </div>
 

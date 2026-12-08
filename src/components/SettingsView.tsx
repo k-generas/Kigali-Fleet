@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, ExternalLink, CheckCircle2, Mail, Clock, Lock, Building2, Plus } from 'lucide-react';
+import { Trash2, ExternalLink, CheckCircle2, Mail, Clock, Lock, Building2, Plus, Download } from 'lucide-react';
 import { ModalShell } from './ModalShell';
 import {
   Branch,
+  Booking,
   Company,
   CompanySettings,
+  Customer,
   DispatchServiceType,
+  Driver,
+  ExpenseRecord,
   LocationTrackingPolicy,
+  MaintenanceRecord,
+  PaymentRecord,
   User,
   UserRole,
   SubscriptionTier,
@@ -17,6 +23,8 @@ import {
 import { ColorTheme } from '../theme';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
 import { useI18n } from '../utils/i18n';
+import { getTodayIso } from '../utils/dates';
+import { buildCompanyCsvExport } from '../utils/fleetImportExport';
 import {
   canManagePrivacyMode,
   COMPANY_STAFF_ROLES,
@@ -44,6 +52,12 @@ interface SettingsViewProps {
   onDeleteStaffMember: (userId: string) => void;
   onSelectTier?: (tierId: 'starter' | 'growth' | 'enterprise') => void;
   vehicles?: Vehicle[];
+  bookings?: Booking[];
+  drivers?: Driver[];
+  customers?: Customer[];
+  payments?: PaymentRecord[];
+  expenses?: ExpenseRecord[];
+  maintenance?: MaintenanceRecord[];
   onOpenStorefront?: () => void;
   onOpenEmailEngine?: () => void;
 }
@@ -57,6 +71,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   currentUser,
   tiers,
   vehicles = [],
+  bookings = [],
+  drivers = [],
+  customers = [],
+  payments = [],
+  expenses = [],
+  maintenance = [],
   onOpenStorefront,
   onOpenEmailEngine,
   onUpdateCompanyProfile,
@@ -434,6 +454,132 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {tr('Save changes')}
                 </button>
               </div>
+
+              {['owner', 'general_manager', 'manager', 'accountant', 'superadmin'].includes(currentUser.role) && (
+                <div className="px-6 py-5 border-t border-slate-200 dark:border-slate-700/75 space-y-3">
+                  <div>
+                    <h6 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {tr('Company Data Export & Backup')}
+                    </h6>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {tr('Download your entire tenant archive (JSON) or individual CSV tables for external accounting.')}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const payload = {
+                          exported_at: new Date().toISOString(),
+                          company: currentCompany,
+                          vehicles,
+                          drivers,
+                          bookings,
+                          customers,
+                          payments,
+                          expenses,
+                          maintenance,
+                        };
+                        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${(currentCompany.slug || currentCompany.id || 'modokalinka')}-backup-${getTodayIso()}.json`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg accent-bg text-xs font-semibold cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Full JSON Backup
+                    </button>
+
+                    {(
+                      [
+                        {
+                          label: `Vehicles CSV (${vehicles.length})`,
+                          filename: 'vehicles',
+                          rows: vehicles as unknown as Record<string, unknown>[],
+                          cols: [
+                            { key: 'plate_number', header: 'Plate' },
+                            { key: 'model_name', header: 'Model' },
+                            { key: 'category', header: 'Category' },
+                            { key: 'daily_rate_rwf', header: 'Daily Rate (RWF)' },
+                            { key: 'status', header: 'Status' },
+                            { key: 'location', header: 'Branch' },
+                          ],
+                        },
+                        {
+                          label: `Bookings CSV (${bookings.length})`,
+                          filename: 'bookings',
+                          rows: bookings as unknown as Record<string, unknown>[],
+                          cols: [
+                            { key: 'id', header: 'Booking ID' },
+                            { key: 'client_name', header: 'Customer' },
+                            { key: 'client_phone', header: 'Phone' },
+                            { key: 'start_date', header: 'Start Date' },
+                            { key: 'end_date', header: 'End Date' },
+                            { key: 'total_rwf', header: 'Total (RWF)' },
+                            { key: 'status', header: 'Status' },
+                            { key: 'dispatch_status', header: 'Dispatch' },
+                            { key: 'payment_status', header: 'Payment' },
+                          ],
+                        },
+                        {
+                          label: `Payments CSV (${payments.length})`,
+                          filename: 'payments',
+                          rows: payments as unknown as Record<string, unknown>[],
+                          cols: [
+                            { key: 'id', header: 'Payment ID' },
+                            { key: 'booking_id', header: 'Booking ID' },
+                            { key: 'customer_name', header: 'Customer' },
+                            { key: 'payment_method', header: 'Method' },
+                            { key: 'amount_rwf', header: 'Amount (RWF)' },
+                            { key: 'expected_amount_rwf', header: 'Expected (RWF)' },
+                            { key: 'status', header: 'Status' },
+                            { key: 'date', header: 'Date' },
+                          ],
+                        },
+                        {
+                          label: `Expenses CSV (${expenses.length})`,
+                          filename: 'expenses',
+                          rows: expenses as unknown as Record<string, unknown>[],
+                          cols: [
+                            { key: 'id', header: 'Expense ID' },
+                            { key: 'title', header: 'Title' },
+                            { key: 'category', header: 'Category' },
+                            { key: 'vehicle_plate', header: 'Plate' },
+                            { key: 'amount_rwf', header: 'Amount (RWF)' },
+                            { key: 'status', header: 'Status' },
+                            { key: 'date', header: 'Date' },
+                          ],
+                        },
+                      ] as const
+                    ).map((exp) => (
+                      <button
+                        key={exp.filename}
+                        type="button"
+                        onClick={() => {
+                          const csv = buildCompanyCsvExport(exp.rows, [...exp.cols]);
+                          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${(currentCompany.slug || 'company')}-${exp.filename}-${getTodayIso()}.csv`;
+                          document.body.appendChild(a);
+                          a.click();
+                          document.body.removeChild(a);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {exp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </form>
           )}
 

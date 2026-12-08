@@ -29,6 +29,7 @@ import {
   CheckCircle2,
   CalendarClock,
   Camera,
+  Upload,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import {
@@ -38,6 +39,7 @@ import {
   normalizeVehicleGallery,
   getVehicleCustomerSummary,
 } from '../utils/vehicleImages';
+import { parseVehicleCsvImport, CsvImportParseResult } from '../utils/fleetImportExport';
 import { VehiclePhotoGallery } from './VehiclePhotoGallery';
 import { VehiclePhotoManager } from './VehiclePhotoManager';
 import { ModalShell } from './ModalShell';
@@ -124,6 +126,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
+  const [csvRawText, setCsvRawText] = useState(
+    'plate_number,model_name,category,daily_rate_rwf,seating_capacity,location,insurance_expiry,controle_technique_expiry\nRAG 112 C,Toyota RAV4 Hybrid,RAV4,95000,5,Kigali HQ - Remera,2027-03-30,2027-02-28'
+  );
+  const [csvImportNotice, setCsvImportNotice] = useState<string | null>(null);
   const [selectedVehicleDetailsState, setSelectedVehicleDetails] = useState<Vehicle | null>(null);
   const [detailsTab, setDetailsTab] = useState<'overview' | 'bookings' | 'maintenance' | 'expenses'>('overview');
   const selectedVehicleDetails = useMemo(
@@ -516,6 +523,17 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              setCsvImportNotice(null);
+              setIsCsvModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Upload className="w-4 h-4" />
+            <span>{tr('Import CSV')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setAddVehicleError(null);
               setIsAddModalOpen(true);
             }}
@@ -526,6 +544,19 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </button>
         </div>
       </div>
+
+      {csvImportNotice && (
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 px-4 py-2.5 rounded-xl text-sm flex items-center justify-between gap-3">
+          <span>{csvImportNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCsvImportNotice(null)}
+            className="text-xs font-medium hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 2. 4-Card Modern KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -2302,6 +2333,124 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
         </ModalShell>
       )}
+
+      {/* Bulk CSV Import Modal */}
+      {isCsvModalOpen && (() => {
+        const remainingSlots =
+          typeof maxVehicles === 'number' && maxVehicles < 999
+            ? Math.max(0, maxVehicles - metrics.totalCount)
+            : Infinity;
+        const preview: CsvImportParseResult = parseVehicleCsvImport(csvRawText, {
+          existingPlates: activeFleet.map((v) => v.plate_number),
+          companyId: companyId || 'comp-kigali-exec',
+          remainingPlanSlots: remainingSlots,
+        });
+
+        const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') setCsvRawText(reader.result);
+          };
+          reader.readAsText(file);
+        };
+
+        const handleConfirmCsvImport = () => {
+          let imported = 0;
+          const runtimeFailures: string[] = [];
+          for (const row of preview.validRows) {
+            const res = onAddVehicle(row);
+            if (res && res.success === false) {
+              runtimeFailures.push(`${row.plate_number}: ${res.error}`);
+            } else {
+              imported += 1;
+            }
+          }
+          setIsCsvModalOpen(false);
+          setCsvImportNotice(
+            `Imported ${imported} vehicle${imported === 1 ? '' : 's'} cleanly${
+              preview.errors.length + runtimeFailures.length > 0
+                ? ` (${preview.errors.length + runtimeFailures.length} skipped)`
+                : ''
+            }.`
+          );
+        };
+
+        return (
+          <ModalShell
+            isOpen={isCsvModalOpen}
+            onClose={() => setIsCsvModalOpen(false)}
+            maxWidthClass="max-w-2xl"
+            title={tr('Bulk Import Fleet via CSV')}
+            subtitle={tr('Upload or paste CSV rows to onboard multiple vehicles quickly')}
+            bodyClassName="p-5 sm:p-6 space-y-4 text-sm"
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {preview.validRows.length} ready · {preview.errors.length} skipped
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCsvModalOpen(false)}
+                    className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium"
+                  >
+                    {tr('Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={preview.validRows.length === 0}
+                    onClick={handleConfirmCsvImport}
+                    className="px-5 py-2 rounded-lg font-medium accent-bg hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Import {preview.validRows.length} Cars
+                  </button>
+                </div>
+              </div>
+            }
+          >
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Upload `.csv` file or paste CSV lines below
+              </label>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCsvFileUpload}
+                className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-[#151e30] file:text-xs file:font-semibold file:text-slate-700 dark:file:text-slate-200"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                CSV Content (`plate_number,model_name,category,daily_rate_rwf,seating_capacity,location,insurance_expiry,controle_technique_expiry`)
+              </label>
+              <textarea
+                rows={5}
+                value={csvRawText}
+                onChange={(e) => setCsvRawText(e.target.value)}
+                className={`${inputCls} font-mono text-xs`}
+              />
+            </div>
+
+            {preview.errors.length > 0 && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-1">
+                <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  Skipped rows ({preview.errors.length}):
+                </div>
+                <ul className="text-xs text-amber-700 dark:text-amber-200 space-y-0.5 max-h-28 overflow-y-auto">
+                  {preview.errors.map((err, i) => (
+                    <li key={i}>
+                      Row {err.rowNumber} ({err.plate}): {err.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </ModalShell>
+        );
+      })()}
     </div>
   );
 };

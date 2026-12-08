@@ -1887,24 +1887,76 @@ export function useFleetStore() {
   const addBooking = async (
     newBooking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>
   ): Promise<{ success: boolean; error?: string; booking?: Booking }> => {
-    // 1. Local Collision Guard check (against cached bookings & active maintenance)
+    const companyId = newBooking.company_id || state.currentCompany.id;
+    const turnaroundBufferHours = state.settings.turnaround_buffer_hours ?? 1;
+
+    const recordAttemptLog = (reasonText: string) => {
+      const attemptLog: ActivityLog = {
+        id: generateUniqueId('log'),
+        company_id: companyId,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        action: 'Booking Conflict Prevented',
+        details: `${newBooking.client_name} (${newBooking.start_date}–${newBooking.end_date}) blocked: ${reasonText}`,
+        category: 'booking',
+      };
+      if (isLiveSyncEnabled()) {
+        setDoc(doc(db, 'activity_logs', attemptLog.id), cleanForFirestore(attemptLog)).catch(() => {});
+      }
+      setState((prev) => ({
+        ...prev,
+        logs: [attemptLog, ...prev.logs].slice(0, 50),
+      }));
+    };
+
+    // 1. Physical vehicle & statutory document validity guard
+    const targetVehCheck = state.vehicles.find((v) => v.id === newBooking.vehicle_id);
+    if (targetVehCheck) {
+      if (targetVehCheck.status === 'Archived' || targetVehCheck.is_archived) {
+        const msg = `${targetVehCheck.model_name} (${targetVehCheck.plate_number}) is archived and cannot be booked.`;
+        recordAttemptLog(msg);
+        return { success: false, error: msg };
+      }
+      if (targetVehCheck.insurance_expiry && targetVehCheck.insurance_expiry < (newBooking.end_date || newBooking.start_date)) {
+        const msg = `${targetVehCheck.plate_number} insurance expires ${targetVehCheck.insurance_expiry} before trip ends.`;
+        recordAttemptLog(msg);
+        return { success: false, error: msg };
+      }
+      if (
+        targetVehCheck.controle_technique_expiry &&
+        targetVehCheck.controle_technique_expiry < (newBooking.end_date || newBooking.start_date)
+      ) {
+        const msg = `${targetVehCheck.plate_number} Contrôle Technique expires ${targetVehCheck.controle_technique_expiry} before trip ends.`;
+        recordAttemptLog(msg);
+        return { success: false, error: msg };
+      }
+    }
+
+    // 2. Local Collision Guard check (against cached bookings, turnaround buffer & active maintenance)
     const collision = checkBookingCollision(
       newBooking.vehicle_id,
       newBooking.start_date,
       newBooking.end_date,
       state.bookings,
       undefined,
-      state.maintenance
+      state.maintenance,
+      {
+        pickupTime: newBooking.pickup_time,
+        serviceType: newBooking.service_type,
+        destination: newBooking.destination,
+        turnaroundBufferHours,
+      }
     );
 
     if (collision.hasCollision) {
+      const reasonMsg =
+        collision.conflictReason || 'Collision detected: Vehicle is already booked during these dates.';
+      recordAttemptLog(reasonMsg);
       return {
         success: false,
-        error: collision.conflictReason || 'Collision detected: Vehicle is already booked during these dates.',
+        error: reasonMsg,
       };
     }
 
-    const companyId = newBooking.company_id || state.currentCompany.id;
     const normalizedDriverId =
       newBooking.driver_id && newBooking.driver_id.trim().length > 0
         ? newBooking.driver_id.trim()
@@ -1967,9 +2019,11 @@ export function useFleetStore() {
       } catch (err: any) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes('BOOKING_CONFLICT:')) {
+          const cleanConflict = msg.replace(/^.*BOOKING_CONFLICT:\s*/, '');
+          recordAttemptLog(cleanConflict);
           return {
             success: false,
-            error: msg.replace(/^.*BOOKING_CONFLICT:\s*/, ''),
+            error: cleanConflict,
           };
         }
         console.warn('Firestore atomic booking notice:', err);
@@ -2328,7 +2382,8 @@ export function useFleetStore() {
     nextStartDate: string,
     nextEndDate: string,
     reason?: string,
-    overrideTotalRwf?: number
+    overrideTotalRwf?: number,
+    nextPickupTime?: string
   ): Promise<{ success: boolean; error?: string }> => {
     const existing = state.bookings.find((b) => b.id === bookingId);
     if (!existing) {
@@ -2338,13 +2393,22 @@ export function useFleetStore() {
       return { success: false, error: 'Return date must be on or after pickup date.' };
     }
 
+    const turnaroundBufferHours = state.settings.turnaround_buffer_hours ?? 1;
+    const effectivePickupTime = nextPickupTime !== undefined ? nextPickupTime : existing.pickup_time;
+
     const collision = checkBookingCollision(
       nextVehicleId,
       nextStartDate,
       nextEndDate,
       state.bookings,
       bookingId,
-      state.maintenance
+      state.maintenance,
+      {
+        pickupTime: effectivePickupTime,
+        serviceType: existing.service_type,
+        destination: existing.destination,
+        turnaroundBufferHours,
+      }
     );
     if (collision.hasCollision) {
       return {
@@ -2359,7 +2423,13 @@ export function useFleetStore() {
         nextStartDate,
         nextEndDate,
         state.bookings,
-        bookingId
+        bookingId,
+        {
+          pickupTime: effectivePickupTime,
+          serviceType: existing.service_type,
+          destination: existing.destination,
+          turnaroundBufferHours,
+        }
       );
       if (driverCollision.hasCollision) {
         return {
@@ -2372,22 +2442,27 @@ export function useFleetStore() {
     const targetVeh = state.vehicles.find((v) => v.id === nextVehicleId);
     const days = Math.max(1, calculateDays(nextStartDate, nextEndDate));
     const recalculatedTotal =
-      overrideTotalRwf !== undefined && overrideTotalRwf > 0
+      overrideTotalRwf !== undefined && overrideTotalRwf >= 0
         ? overrideTotalRwf
         : targetVeh
         ? days * targetVeh.daily_rate_rwf
         : existing.total_rwf;
 
-    const rescheduleNote = reason?.trim()
-      ? `${existing.notes ? `${existing.notes} | ` : ''}Rescheduled: ${reason.trim()}`
-      : existing.notes;
+    const prevVeh = state.vehicles.find((v) => v.id === existing.vehicle_id);
+    const snapshot = `Prev: ${existing.start_date}..${existing.end_date}${
+      existing.pickup_time ? ` @${existing.pickup_time}` : ''
+    }${prevVeh ? ` (${prevVeh.plate_number})` : ''}, ${(existing.total_rwf || 0).toLocaleString()} RWF`;
+    const combinedNote = reason?.trim()
+      ? `${existing.notes ? `${existing.notes} | ` : ''}Rescheduled (${snapshot}): ${reason.trim()}`
+      : `${existing.notes ? `${existing.notes} | ` : ''}Rescheduled (${snapshot})`;
 
     const updates: Partial<Booking> = {
       vehicle_id: nextVehicleId,
       start_date: nextStartDate,
       end_date: nextEndDate,
       total_rwf: recalculatedTotal,
-      ...(rescheduleNote ? { notes: rescheduleNote } : {}),
+      ...(effectivePickupTime ? { pickup_time: effectivePickupTime } : {}),
+      notes: combinedNote.slice(0, 495),
     };
 
     const companyId = existing.company_id || state.currentCompany.id;
@@ -2584,22 +2659,46 @@ export function useFleetStore() {
     }
   };
 
-  const deleteBooking = (id: string) => {
+  const deleteBooking = (id: string): { success: boolean; error?: string } => {
     const existingBooking = state.bookings.find((b) => b.id === id);
+    if (!existingBooking) return { success: false, error: 'Booking not found.' };
+
+    const hasCollectedPayment = state.payments.some(
+      (p) =>
+        p.booking_id === id &&
+        (p.status === 'Paid' || p.status === 'Partially Paid') &&
+        (p.amount_rwf || 0) > 0
+    );
+    if (existingBooking.status === 'In Progress' || existingBooking.status === 'Completed' || hasCollectedPayment) {
+      return {
+        success: false,
+        error:
+          'Active, completed, or paid bookings cannot be permanently deleted. Cancel the booking instead to preserve financial audit records.',
+      };
+    }
+
+    const companyId = existingBooking.company_id || state.currentCompany.id;
+    const delLog: ActivityLog = {
+      id: generateUniqueId('log'),
+      company_id: companyId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      action: 'Booking Deleted',
+      details: `Removed unpaid booking #${existingBooking.id} (${existingBooking.client_name}).`,
+      category: 'booking',
+    };
 
     if (isLiveSyncEnabled()) {
       try {
         deleteDoc(doc(db, 'bookings', id)).catch((err) =>
           handleFirestoreError(err, OperationType.DELETE, `bookings/${id}`)
         );
-        if (existingBooking) {
-          void syncVehicleBookingLockSlot({
-            vehicleId: existingBooking.vehicle_id,
-            bookingId: id,
-            action: 'release',
-            companyId: existingBooking.company_id || state.currentCompany.id,
-          }).catch((err) => console.warn('Lock slot release notice:', err));
-        }
+        setDoc(doc(db, 'activity_logs', delLog.id), cleanForFirestore(delLog)).catch(() => {});
+        void syncVehicleBookingLockSlot({
+          vehicleId: existingBooking.vehicle_id,
+          bookingId: id,
+          action: 'release',
+          companyId,
+        }).catch((err) => console.warn('Lock slot release notice:', err));
       } catch (err) {
         console.warn('Firestore deleteBooking notice:', err);
       }
@@ -2608,7 +2707,9 @@ export function useFleetStore() {
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.filter((b) => b.id !== id),
+      logs: [delLog, ...prev.logs].slice(0, 50),
     }));
+    return { success: true };
   };
 
   const dispatchDriverSMS = (bookingId: string, language: 'RW' | 'EN' = 'RW') => {
@@ -3678,10 +3779,42 @@ export function useFleetStore() {
     }));
   };
 
+  const findDuplicatePaymentRef = (
+    refValue?: string,
+    companyId?: string,
+    excludePaymentId?: string
+  ): PaymentRecord | undefined => {
+    const normalized = (refValue || '').trim().toLowerCase();
+    if (!normalized || normalized.length < 4) return undefined;
+    const scopedCompany = companyId || state.currentCompany.id;
+    return state.payments.find(
+      (p) =>
+        p.id !== excludePaymentId &&
+        p.company_id === scopedCompany &&
+        p.status !== 'Refunded' &&
+        ((p.momo_tx_id && p.momo_tx_id.trim().toLowerCase() === normalized) ||
+          (p.provider_ref && p.provider_ref.trim().toLowerCase() === normalized))
+    );
+  };
+
   const addPaymentRecord = (payment: Omit<PaymentRecord, 'id' | 'created_at'>) => {
     const companyId = payment.company_id || state.currentCompany.id;
+    const duplicateRef =
+      findDuplicatePaymentRef(payment.momo_tx_id, companyId) ||
+      findDuplicatePaymentRef(payment.provider_ref, companyId);
+    if (duplicateRef) {
+      throw new Error(
+        `Duplicate transaction reference "${payment.momo_tx_id || payment.provider_ref}" already used on payment #${duplicateRef.id}.`
+      );
+    }
+
+    const sanitizedAmount = Math.max(0, Number(payment.amount_rwf || 0));
+    const sanitizedExpected = Math.max(sanitizedAmount, Number(payment.expected_amount_rwf || 0));
+
     const newPayment: PaymentRecord = {
       ...payment,
+      amount_rwf: sanitizedAmount,
+      expected_amount_rwf: sanitizedExpected,
       company_id: companyId,
       id: generateUniqueId('pay'),
       created_at: new Date().toISOString().split('T')[0],
@@ -3739,17 +3872,34 @@ export function useFleetStore() {
       refund_reason?: string;
       approved_by?: string;
       deposit_status?: 'Held' | 'Released' | 'Forfeited';
+      momo_tx_id?: string;
+      notes?: string;
     }
-  ) => {
+  ): { success: boolean; error?: string } => {
     const target = state.payments.find((p) => p.id === id);
-    if (!target) return;
+    if (!target) return { success: false, error: 'Payment record not found.' };
+    if (target.status === 'Refunded') {
+      return { success: false, error: 'Refunded payment records are locked and cannot be modified.' };
+    }
     const companyId = target.company_id || state.currentCompany.id;
+
+    if (extra?.momo_tx_id) {
+      const dup = findDuplicatePaymentRef(extra.momo_tx_id, companyId, id);
+      if (dup) {
+        return {
+          success: false,
+          error: `Duplicate transaction reference "${extra.momo_tx_id}" is already reconciled on #${dup.id}.`,
+        };
+      }
+    }
+
     const updates: Partial<PaymentRecord> = { status };
     if (amountPaid !== undefined) {
-      updates.amount_rwf = amountPaid;
+      updates.amount_rwf = Math.max(0, Number(amountPaid));
     }
     if (extra?.refund_amount_rwf !== undefined) {
-      updates.refund_amount_rwf = extra.refund_amount_rwf;
+      const cappedRefund = Math.min(target.amount_rwf || 0, Math.max(0, Number(extra.refund_amount_rwf)));
+      updates.refund_amount_rwf = cappedRefund;
     }
     if (extra?.refund_reason !== undefined) {
       updates.refund_reason = extra.refund_reason;
@@ -3759,6 +3909,12 @@ export function useFleetStore() {
     }
     if (extra?.deposit_status !== undefined) {
       updates.deposit_status = extra.deposit_status;
+    }
+    if (extra?.momo_tx_id !== undefined && extra.momo_tx_id.trim()) {
+      updates.momo_tx_id = extra.momo_tx_id.trim();
+    }
+    if (extra?.notes !== undefined) {
+      updates.notes = extra.notes;
     }
     if (status === 'Paid' && !target.ebm_receipt_number) {
       updates.ebm_receipt_number = `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`;
@@ -3770,7 +3926,9 @@ export function useFleetStore() {
       company_id: companyId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       action: status === 'Refunded' ? 'Payment Refunded' : 'Payment Reconciled',
-      details: `Payment #${id} (${target.customer_name}) marked as ${status} (${(updatedPayment.amount_rwf || 0).toLocaleString()} RWF)${extra?.refund_reason ? ` — Reason: ${extra.refund_reason}` : ''}.`,
+      details: `Payment #${id} (${target.customer_name}) marked as ${status} (${(updatedPayment.amount_rwf || 0).toLocaleString()} RWF)${
+        extra?.refund_amount_rwf !== undefined ? ` • Refunded ${(updates.refund_amount_rwf || 0).toLocaleString()} RWF` : ''
+      }${extra?.refund_reason ? ` — Reason: ${extra.refund_reason}` : ''}.`,
       category: 'booking',
     };
 
@@ -3828,6 +3986,32 @@ export function useFleetStore() {
 
       emitPaymentConfirmationNotification(updatedPayment);
     }
+
+    return { success: true };
+  };
+
+  const recordBalanceInstallment = (
+    paymentId: string,
+    installmentRwf: number,
+    referenceCode?: string
+  ): { success: boolean; error?: string } => {
+    const target = state.payments.find((p) => p.id === paymentId);
+    if (!target) return { success: false, error: 'Payment record not found.' };
+    if (target.status === 'Refunded') return { success: false, error: 'Cannot collect on a refunded record.' };
+    if (installmentRwf <= 0) return { success: false, error: 'Enter a positive payment amount.' };
+
+    const nextCollected = (target.amount_rwf || 0) + installmentRwf;
+    const expected = target.expected_amount_rwf || nextCollected;
+    const nextStatus: PaymentRecordStatus = nextCollected >= expected ? 'Paid' : 'Partially Paid';
+    const noteAppend = `Installment +${installmentRwf.toLocaleString()} RWF on ${getTodayIso()}${
+      referenceCode?.trim() ? ` (Ref: ${referenceCode.trim()})` : ''
+    }`;
+    const mergedNotes = target.notes ? `${target.notes} | ${noteAppend}` : noteAppend;
+
+    return updatePaymentStatus(paymentId, nextStatus, nextCollected, {
+      momo_tx_id: referenceCode?.trim() || undefined,
+      notes: mergedNotes.slice(0, 495),
+    });
   };
 
   const updatePaymentDetails = (
@@ -4097,8 +4281,36 @@ export function useFleetStore() {
 
     const vehicleUpdates: Partial<Vehicle> = {
       current_odometer_km: inspection.odometer_km,
-      status: isPickup ? 'Booked' : 'Available',
+      status: isPickup
+        ? 'Booked'
+        : inspection.cleanliness === 'Damaged'
+        ? 'Maintenance'
+        : 'Available',
     };
+
+    let autoCleanTask: OperationalTask | undefined;
+    if (!isPickup && (inspection.cleanliness === 'Needs Cleaning' || inspection.cleanliness === 'Damaged')) {
+      autoCleanTask = {
+        id: generateUniqueId('TSK'),
+        company_id: companyId,
+        title:
+          inspection.cleanliness === 'Damaged'
+            ? `Inspect Return Damage on ${inspection.vehicle_plate}`
+            : `Wash & Prep ${inspection.vehicle_plate} before next handover`,
+        description:
+          inspection.cleanliness === 'Damaged'
+            ? `Vehicle returned damaged by ${inspection.client_name}; complete workshop check before next booking.`
+            : `Vehicle returned requiring cleaning by ${inspection.client_name}; clean & prep before customer release.`,
+        assigned_to_name: inspection.cleanliness === 'Damaged' ? 'Workshop' : 'Branch Prep',
+        assigned_to_role: inspection.cleanliness === 'Damaged' ? 'mechanic' : 'fleet_manager',
+        due_date: getTodayIso(),
+        priority: inspection.cleanliness === 'Damaged' ? 'Urgent' : 'High',
+        status: 'Open',
+        related_vehicle_id: inspection.vehicle_id,
+        related_booking_id: inspection.booking_id,
+        created_at: getTodayIso(),
+      };
+    }
 
     let newPenaltyPayment: PaymentRecord | undefined;
     const existingBooking = state.bookings.find((b) => b.id === inspection.booking_id);
@@ -4142,6 +4354,9 @@ export function useFleetStore() {
         if (newPenaltyPayment) {
           setDoc(doc(db, 'payments', newPenaltyPayment.id), cleanForFirestore(newPenaltyPayment)).catch(() => {});
         }
+        if (autoCleanTask) {
+          setDoc(doc(db, 'tasks', autoCleanTask.id), cleanForFirestore(autoCleanTask)).catch(() => {});
+        }
         setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
       } catch (err) {
         console.warn('Firestore addHandover notice:', err);
@@ -4158,6 +4373,7 @@ export function useFleetStore() {
         b.id === inspection.booking_id ? { ...b, ...bookingUpdates } : b
       ),
       payments: newPenaltyPayment ? [newPenaltyPayment, ...prev.payments] : prev.payments,
+      tasks: autoCleanTask ? [autoCleanTask, ...prev.tasks] : prev.tasks,
       logs: [newLog, ...prev.logs],
     }));
 
@@ -4255,6 +4471,55 @@ export function useFleetStore() {
       expenses: prev.expenses.map((e) => (e.id === id ? updated : e)),
       logs: [newLog, ...prev.logs],
     }));
+  };
+
+  const adjustExpenseRecord = (
+    id: string,
+    updates: { amount_rwf: number; receipt_ref?: string; reason: string }
+  ): { success: boolean; error?: string } => {
+    const target = state.expenses.find((e) => e.id === id);
+    if (!target) return { success: false, error: 'Expense record not found.' };
+    if (target.status === 'Paid' || target.status === 'Rejected') {
+      return {
+        success: false,
+        error: `Cannot edit ${target.status} expense directly. Log a separate adjustment entry to preserve accounting history.`,
+      };
+    }
+    if (!updates.reason.trim()) {
+      return { success: false, error: 'Adjustment reason is required for audit trail.' };
+    }
+
+    const prevAmt = target.amount_rwf || 0;
+    const nextAmt = Math.max(0, Math.round(updates.amount_rwf));
+    const auditTag = `[Edited from ${prevAmt.toLocaleString()} to ${nextAmt.toLocaleString()} RWF by ${state.currentUser.name}: ${updates.reason.trim()}]`;
+    const nextDesc = target.description ? `${target.description} | ${auditTag}` : auditTag;
+    const patch: Partial<ExpenseRecord> = {
+      amount_rwf: nextAmt,
+      description: nextDesc.slice(0, 495),
+      ...(updates.receipt_ref !== undefined ? { receipt_ref: updates.receipt_ref.trim() || undefined } : {}),
+    };
+
+    const companyId = target.company_id || state.currentCompany.id;
+    const newLog: ActivityLog = {
+      id: generateUniqueId('log'),
+      company_id: companyId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      action: 'Expense Adjusted',
+      details: `Expense #${id} (${target.title}) updated from ${prevAmt.toLocaleString()} to ${nextAmt.toLocaleString()} RWF — ${updates.reason.trim()}`,
+      category: 'expense',
+    };
+
+    if (isLiveSyncEnabled()) {
+      updateDoc(doc(db, 'expenses', id), cleanForFirestore(patch)).catch(() => {});
+      setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+    }
+
+    setState((prev) => ({
+      ...prev,
+      expenses: prev.expenses.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      logs: [newLog, ...prev.logs].slice(0, 50),
+    }));
+    return { success: true };
   };
 
   const deleteExpenseRecord = (id: string) => {
@@ -6850,6 +7115,7 @@ export function useFleetStore() {
     vehicleId: string;
     driverId: string;
     channels?: NotificationChannel[];
+    overrideReason?: string;
   }): { success: boolean; error?: string; assignment?: DispatchAssignment } => {
     const booking = state.bookings.find((b) => b.id === params.bookingId);
     const vehicle = state.vehicles.find((v) => v.id === params.vehicleId);
@@ -6858,6 +7124,21 @@ export function useFleetStore() {
     if (!booking || !vehicle || !driver) {
       return { success: false, error: 'Select a valid booking, vehicle, and driver.' };
     }
+    if (booking.status === 'Cancelled' || booking.status === 'Completed') {
+      return { success: false, error: `Cannot assign dispatch to a ${booking.status} booking.` };
+    }
+
+    const turnaroundBufferHours = state.settings.turnaround_buffer_hours ?? 1;
+    const canAuthorizeOverride = [
+      'superadmin',
+      'owner',
+      'general_manager',
+      'operations_manager',
+      'branch_manager',
+      'manager',
+    ].includes(state.currentUser.role);
+    const overrideNote = params.overrideReason?.trim();
+    const useOverride = Boolean(overrideNote && overrideNote.length >= 5 && canAuthorizeOverride);
 
     const vehCheck = evaluateVehicleEligibility({
       vehicle,
@@ -6866,8 +7147,9 @@ export function useFleetStore() {
       assignments: state.dispatchAssignments,
       maintenanceRecords: state.maintenance,
       branches: state.branches,
+      turnaroundBufferHours,
     });
-    if (!vehCheck.eligible) {
+    if (!vehCheck.eligible && !useOverride) {
       return { success: false, error: `Vehicle blocked: ${vehCheck.blockingReasons.join('; ')}` };
     }
 
@@ -6878,9 +7160,16 @@ export function useFleetStore() {
       allBookings: state.bookings,
       assignments: state.dispatchAssignments,
       branches: state.branches,
+      turnaroundBufferHours,
     });
-    if (!drvCheck.eligible) {
+    if (!drvCheck.eligible && !useOverride) {
       return { success: false, error: `Driver blocked: ${drvCheck.blockingReasons.join('; ')}` };
+    }
+    if (overrideNote && overrideNote.length >= 5 && !canAuthorizeOverride) {
+      return {
+        success: false,
+        error: 'Only managers or owners can authorize a dispatch conflict override.',
+      };
     }
 
     const now = new Date().toISOString();
@@ -6889,6 +7178,7 @@ export function useFleetStore() {
       (a) => a.booking_id === booking.id && !['Completed', 'Cancelled', 'Rejected'].includes(a.status)
     );
     const assignmentId = existing?.id || generateUniqueId('asg');
+    const overrideBlocks = [...vehCheck.blockingReasons, ...drvCheck.blockingReasons];
     const assignment: DispatchAssignment = {
       ...(existing || {}),
       id: assignmentId,
@@ -6902,7 +7192,11 @@ export function useFleetStore() {
       assigned_by: state.currentUser.name,
       assigned_at: now,
       driver_can_view_customer_phone: state.settings.driver_can_view_customer_phone !== false,
-      eligibility_summary: [...vehCheck.passedChecks.slice(0, 2), ...drvCheck.passedChecks.slice(0, 2)].join(' • '),
+      eligibility_summary: useOverride
+        ? `OVERRIDE (${state.currentUser.name}): ${overrideNote}${
+            overrideBlocks.length ? ` [Bypassed: ${overrideBlocks.join('; ')}]` : ''
+          }`.slice(0, 490)
+        : [...vehCheck.passedChecks.slice(0, 2), ...drvCheck.passedChecks.slice(0, 2)].join(' • '),
       updated_at: now,
     };
 
@@ -6917,7 +7211,9 @@ export function useFleetStore() {
       toStatus: 'Awaiting acceptance',
       actorName: state.currentUser.name,
       actorRole: state.currentUser.role,
-      reason: `Assigned ${vehicle.plate_number} & ${driver.name}`,
+      reason: useOverride
+        ? `Manager Override (${overrideNote}) — Assigned ${vehicle.plate_number} & ${driver.name}`
+        : `Assigned ${vehicle.plate_number} & ${driver.name}`,
     });
 
     if (isLiveSyncEnabled()) {
@@ -7002,6 +7298,13 @@ export function useFleetStore() {
     if (!assignment) return { success: false, error: 'Assignment not found.' };
 
     const booking = state.bookings.find((b) => b.id === assignment.booking_id);
+    if (booking && (booking.status === 'Cancelled' || booking.status === 'Completed')) {
+      return { success: false, error: `Booking #${booking.id} is already ${booking.status}.` };
+    }
+    if (['Cancelled', 'Completed', 'Rejected', 'Failed'].includes(assignment.status)) {
+      return { success: false, error: `Assignment is already ${assignment.status}.` };
+    }
+
     const driver = state.drivers.find((d) => d.id === assignment.driver_id);
     const vehicle = state.vehicles.find((v) => v.id === assignment.vehicle_id);
     const now = new Date().toISOString();
@@ -7546,8 +7849,81 @@ export function useFleetStore() {
         }
       : null;
 
+    const canCreateMaintenance = [
+      'superadmin',
+      'owner',
+      'general_manager',
+      'operations_manager',
+      'branch_manager',
+      'manager',
+      'fleet_manager',
+      'mechanic',
+    ].includes(state.currentUser.role);
+
+    const breakdownTask: OperationalTask | null = isBreakdown
+      ? {
+          id: generateUniqueId('TSK'),
+          company_id: assignment.company_id,
+          title: `Breakdown Recovery: ${vehicle?.plate_number || assignment.vehicle_id} (Booking #${assignment.booking_id})`,
+          description: params.incidentReport || 'Roadside mechanical breakdown — assign replacement vehicle and inspect unit.',
+          assigned_to_name: 'Dispatch & Workshop',
+          assigned_to_role: 'dispatcher',
+          due_date: getTodayIso(),
+          priority: 'Urgent',
+          status: 'Open',
+          related_vehicle_id: assignment.vehicle_id,
+          related_booking_id: assignment.booking_id,
+          created_at: getTodayIso(),
+        }
+      : null;
+
+    const autoMaintenance: MaintenanceRecord | null =
+      isBreakdown && vehicle && canCreateMaintenance
+        ? {
+            id: generateUniqueId('MNT'),
+            company_id: assignment.company_id,
+            vehicle_id: vehicle.id,
+            vehicle_plate: vehicle.plate_number,
+            vehicle_model: vehicle.model_name,
+            service_type: 'Emergency Repair',
+            garage_name: 'Kigali Fleet Workshop (Breakdown Recovery)',
+            garage_location: vehicle.location || 'Kigali Roadside / Workshop',
+            start_date: getTodayIso(),
+            expected_completion_date: getTodayIso(),
+            odometer_at_service_km: vehicle.current_odometer_km || 0,
+            next_service_due_km: (vehicle.current_odometer_km || 0) + 5000,
+            cost_rwf: 0,
+            status: 'In Garage',
+            description: `Driver breakdown report on trip #${assignment.booking_id}: ${params.incidentReport || 'Roadside mechanical failure'}`,
+            created_at: getTodayIso(),
+          }
+        : null;
+
     if (breakdownLog && isLiveSyncEnabled()) {
       setDoc(doc(db, 'activity_logs', breakdownLog.id), cleanForFirestore(breakdownLog)).catch(() => {});
+      if (breakdownTask) {
+        setDoc(doc(db, 'tasks', breakdownTask.id), cleanForFirestore(breakdownTask)).catch(() => {});
+      }
+      if (autoMaintenance) {
+        setDoc(doc(db, 'maintenance', autoMaintenance.id), cleanForFirestore(autoMaintenance)).catch(() => {});
+      }
+    }
+
+    if (isBreakdown && state.currentCompany.email) {
+      void emitOperationalEvent({
+        eventKey: 'fleet.maintenance_reminder',
+        recipientName: 'Operations & Dispatch',
+        recipientEmail: state.currentCompany.email,
+        bookingId: assignment.booking_id,
+        assignmentId: assignment.id,
+        variables: {
+          vehicle_model: vehicle?.model_name || 'Fleet Vehicle',
+          plate_number: vehicle?.plate_number || assignment.vehicle_id,
+          booking_id: assignment.booking_id,
+          driver_name: driver?.name || 'Driver',
+          reason: params.incidentReport || 'Roadside mechanical breakdown — replacement needed immediately',
+        },
+      });
     }
 
     setState((prev) => ({
@@ -7560,6 +7936,8 @@ export function useFleetStore() {
             v.id === assignment.vehicle_id ? { ...v, status: 'Maintenance' as VehicleStatus } : v
           )
         : prev.vehicles,
+      tasks: breakdownTask ? [breakdownTask, ...prev.tasks] : prev.tasks,
+      maintenance: autoMaintenance ? [autoMaintenance, ...prev.maintenance] : prev.maintenance,
       logs: breakdownLog ? [breakdownLog, ...prev.logs] : prev.logs,
     }));
   };
@@ -7938,6 +8316,7 @@ export function useFleetStore() {
     payments: scopeByTenant(state.payments),
     addPaymentRecord,
     updatePaymentStatus,
+    recordBalanceInstallment,
     updatePaymentDetails,
     reconcileBookingPayment,
     generateEBMReceipt,
@@ -7952,6 +8331,7 @@ export function useFleetStore() {
     expenses: scopeByTenant(state.expenses),
     addExpenseRecord,
     updateExpenseStatus,
+    adjustExpenseRecord,
     deleteExpenseRecord,
     tasks: scopeByTenant(state.tasks),
     addOperationalTask,

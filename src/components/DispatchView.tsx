@@ -22,6 +22,7 @@ import {
   ACTIVE_DISPATCH_STATUSES,
   CANONICAL_DISPATCH_STATUSES,
   DISPATCH_STATUS_TRANSITIONS,
+  computeAssignmentAckSla,
   evaluateDriverEligibility,
   evaluateVehicleEligibility,
   inferBookingServiceType,
@@ -81,6 +82,7 @@ interface DispatchViewProps {
     vehicleId: string;
     driverId: string;
     channels?: NotificationChannel[];
+    overrideReason?: string;
   }) => { success: boolean; error?: string; assignment?: DispatchAssignment };
   onAdvanceDispatchStatus?: (params: {
     assignmentId: string;
@@ -117,6 +119,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
   dispatchAssignments = [],
   dispatchEvents = [],
   quotaExceeded = false,
+  settings,
   currentUser,
   currentCompany,
   onDispatchSMS,
@@ -146,6 +149,8 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [selectedDriverId, setSelectedDriverId] = useState<string>('');
   const [notifyChannels, setNotifyChannels] = useState<NotificationChannel[]>(['In-App', 'Email', 'SMS']);
+  const [overrideEnabled, setOverrideEnabled] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
   const [controlFeedback, setControlFeedback] = useState<{ type: 'ok' | 'err'; message: string } | null>(null);
 
   // Preserved operational modals (Bon de Mission, SMS, *134# USSD, Flight Radar)
@@ -294,6 +299,16 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
     });
   }, [drivers, filterBranchId, filterDriverAvail]);
 
+  const turnaroundBufferHours = settings?.turnaround_buffer_hours ?? 1;
+  const canOverrideDispatch = [
+    'superadmin',
+    'owner',
+    'general_manager',
+    'operations_manager',
+    'branch_manager',
+    'manager',
+  ].includes(currentUser?.role || '');
+
   // Multi-factor eligibility evaluations for Area 4 (Assignment Panel)
   const vehicleEvaluations = useMemo(() => {
     if (!selectedBooking) return [];
@@ -306,10 +321,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
           assignments: dispatchAssignments,
           maintenanceRecords: maintenance,
           branches,
+          turnaroundBufferHours,
         })
       )
       .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
-  }, [selectedBooking, vehicles, bookings, dispatchAssignments, maintenance, branches]);
+  }, [selectedBooking, vehicles, bookings, dispatchAssignments, maintenance, branches, turnaroundBufferHours]);
 
   const activeVehicleForDriverCheck = useMemo(
     () => vehicles.find((v) => v.id === selectedVehicleId) || vehicles.find((v) => v.id === selectedBooking?.vehicle_id),
@@ -327,10 +343,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
           allBookings: bookings,
           assignments: dispatchAssignments,
           branches,
+          turnaroundBufferHours,
         })
       )
       .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
-  }, [selectedBooking, drivers, activeVehicleForDriverCheck, bookings, dispatchAssignments, branches]);
+  }, [selectedBooking, drivers, activeVehicleForDriverCheck, bookings, dispatchAssignments, branches, turnaroundBufferHours]);
 
   // Auto-preselect highest-scoring eligible vehicle and driver when booking changes
   useEffect(() => {
@@ -342,6 +359,8 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
     const topDrv = driverEvaluations.find((e) => e.eligible);
     if (topDrv) setSelectedDriverId(topDrv.driver.id);
     else setSelectedDriverId('');
+    setOverrideEnabled(false);
+    setOverrideReason('');
   }, [selectedBooking?.id]);
 
   // Area 5: Active Trips
@@ -363,14 +382,21 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
       showToast('err', 'Pick a booking, an eligible vehicle, and an eligible driver.');
       return;
     }
+    if (overrideEnabled && overrideReason.trim().length < 5) {
+      showToast('err', 'Enter a documented override reason (min 5 characters).');
+      return;
+    }
     if (onCreateDispatchAssignment) {
       const res = onCreateDispatchAssignment({
         bookingId: selectedBooking.id,
         vehicleId: selectedVehicleId,
         driverId: selectedDriverId,
         channels: notifyChannels,
+        ...(overrideEnabled && canOverrideDispatch ? { overrideReason: overrideReason.trim() } : {}),
       });
       if (res.success) {
+        setOverrideEnabled(false);
+        setOverrideReason('');
         showToast(
           'ok',
           `Dispatched #${selectedBooking.id} — driver notified (${notifyChannels.join(', ')}) awaiting acceptance.`
@@ -766,7 +792,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                 >
                   <option value="">-- Select Vehicle --</option>
                   {vehicleEvaluations.map((ev) => (
-                    <option key={ev.vehicle.id} value={ev.vehicle.id} disabled={!ev.eligible}>
+                    <option
+                      key={ev.vehicle.id}
+                      value={ev.vehicle.id}
+                      disabled={!ev.eligible && (!overrideEnabled || ev.vehicle.status === 'Maintenance' || ev.vehicle.status === 'Archived')}
+                    >
                       {ev.vehicle.model_name} ({ev.vehicle.plate_number}) · {ev.vehicle.seating_capacity} seats
                       {ev.distanceKm !== null ? ` · ${ev.distanceKm}km` : ''}
                       {ev.eligible
@@ -816,7 +846,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                 >
                   <option value="">-- Select Driver --</option>
                   {driverEvaluations.map((ev) => (
-                    <option key={ev.driver.id} value={ev.driver.id} disabled={!ev.eligible}>
+                    <option key={ev.driver.id} value={ev.driver.id} disabled={!ev.eligible && !overrideEnabled}>
                       {ev.driver.name} ({ev.driver.shift_status || ev.driver.status}) · ★{ev.driver.rating}
                       {ev.eligible ? ' [ELIGIBLE]' : ` [Blocked: ${ev.blockingReasons[0]}]`}
                     </option>
@@ -841,6 +871,29 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                   );
                 })()}
               </div>
+
+              {canOverrideDispatch && (
+                <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 space-y-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={overrideEnabled}
+                      onChange={(e) => setOverrideEnabled(e.target.checked)}
+                      className="accent-amber-600"
+                    />
+                    <span>Authorized Manager Override (conflict audit required)</span>
+                  </label>
+                  {overrideEnabled && (
+                    <input
+                      type="text"
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="Document reason (e.g., VIP backup chauffeur approved by Ops)"
+                      className={inputCls}
+                    />
+                  )}
+                </div>
+              )}
 
               {/* Channels */}
               <div className="space-y-1.5">
@@ -874,7 +927,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
 
               <button
                 type="button"
-                disabled={!selectedVehicleId || !selectedDriverId}
+                disabled={!selectedVehicleId || !selectedDriverId || (overrideEnabled && overrideReason.trim().length < 5)}
                 onClick={handleAssignSubmit}
                 className="w-full py-2.5 rounded-xl accent-bg font-bold text-sm hover:opacity-95 disabled:opacity-40 cursor-pointer transition-opacity"
               >
@@ -981,6 +1034,7 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                 const nextStatus = transitions.find((s) =>
                   ['Accepted', 'En route', 'Arrived', 'Passenger onboard', 'In progress', 'Completed'].includes(s)
                 );
+                const ackSla = computeAssignmentAckSla(asg);
 
                 return (
                   <div
@@ -999,6 +1053,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                         >
                           {asg.status}
                         </span>
+                        {ackSla.isOverdue && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                            Ack Overdue ({ackSla.minutesWaiting}m) — Reassign
+                          </span>
+                        )}
                         {bk?.flight_number && (
                           <button
                             type="button"
@@ -1030,6 +1089,11 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                           </span>
                         ) : null}
                       </div>
+                      {asg.incident_report && (
+                        <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 px-2.5 py-1 rounded-md">
+                          Incident: {asg.incident_report}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1048,6 +1112,26 @@ export const DispatchView: React.FC<DispatchViewProps> = ({
                           className="px-3 py-1.5 rounded-lg text-xs font-bold accent-bg hover:opacity-95 cursor-pointer"
                         >
                           Mark {nextStatus}
+                        </button>
+                      )}
+
+                      {transitions.includes('Failed') && onAdvanceDispatchStatus && (ackSla.isOverdue || asg.incident_report) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = onAdvanceDispatchStatus({
+                              assignmentId: asg.id,
+                              nextStatus: 'Failed',
+                              note: asg.incident_report || 'Escalated for reassignment by dispatch',
+                            });
+                            if (res.success && bk) {
+                              setSelectedBookingId(bk.id);
+                              showToast('err', `Assignment marked Failed. Select replacement vehicle/driver for #${bk.id}.`);
+                            }
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+                        >
+                          Reassign / Fail
                         </button>
                       )}
 

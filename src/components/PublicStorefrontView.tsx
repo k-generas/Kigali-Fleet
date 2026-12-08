@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Vehicle, Driver, Booking, Company, CompanySettings, SupportTicket, QuoteRequest } from '../types';
-import { calculateDays, checkBookingCollision } from '../utils/collision';
+import { calculateDays, checkBookingCollision, findAlternativeAvailableVehicles } from '../utils/collision';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
 import {
   Calendar,
@@ -212,6 +212,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [bookingReferenceId, setBookingReferenceId] = useState<string>('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [alternativeVehicles, setAlternativeVehicles] = useState<Vehicle[]>([]);
 
   const [trackRefInput, setTrackRefInput] = useState('');
   const [trackPhoneInput, setTrackPhoneInput] = useState('');
@@ -394,18 +395,37 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     }
     setIsSubmittingBooking(true);
     setSubmissionError(null);
+    setAlternativeVehicles([]);
 
     const collision = checkBookingCollision(selectedVehicle.id, startDate, endDate, bookings);
     if (collision.hasCollision) {
       setIsSubmittingBooking(false);
+      setAlternativeVehicles(
+        findAlternativeAvailableVehicles({
+          startDate,
+          endDate,
+          serviceType:
+            serviceType === 'airport'
+              ? 'Airport Pickup'
+              : serviceType === 'safari'
+              ? 'Safari Expedition'
+              : serviceType === 'chauffeur'
+              ? 'Chauffeur Transfer'
+              : 'Self-Drive Rental',
+          preferredCategory: selectedVehicle.category,
+          passengerCount,
+          excludeVehicleId: selectedVehicle.id,
+          vehicles: visibleVehicles,
+          existingBookings: bookings,
+        }).slice(0, 3)
+      );
       setSubmissionError(
         collision.conflictReason ||
-          'This car is already booked for those dates. Please pick another car or date.'
+          'This car is already booked for those dates. Choose a suggested car below or pick another date.'
       );
       return;
     }
 
-    const availableDriver = drivers.find((d) => d.status === 'Available') || drivers[0];
     const refCode = `KGF-2026-${Math.floor(10000 + Math.random() * 90000)}`;
 
     const effectiveDestination =
@@ -418,13 +438,14 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     try {
       const res = await onCompleteClientBooking({
         company_id: selectedVehicle.company_id || currentCompany?.id,
+        booking_ref: refCode,
         client_name: isCorporateBooking && organization.trim()
           ? `${clientName.trim()} (${organization.trim()})`
           : clientName.trim(),
         client_email: clientEmail.trim(),
         client_phone: clientPhone.trim(),
         vehicle_id: selectedVehicle.id,
-        driver_id: availableDriver?.id ? availableDriver.id : 'unassigned',
+        driver_id: 'unassigned',
         start_date: startDate,
         end_date: endDate,
         total_rwf: grandTotalRwf,
@@ -457,11 +478,58 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
       });
 
       if (res.success && res.booking) {
+        try {
+          const rawCached = window.localStorage.getItem('modokalinka_guest_bookings_v1');
+          const parsedCached: Booking[] = rawCached ? JSON.parse(rawCached) : [];
+          const nextCached = [res.booking, ...parsedCached.filter((x) => x.id !== res.booking?.id)].slice(0, 20);
+          window.localStorage.setItem('modokalinka_guest_bookings_v1', JSON.stringify(nextCached));
+        } catch {
+          // Ignore storage quota errors
+        }
+        void fetch('/api/storefront/track-booking/index', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: res.booking.id,
+            booking_ref: res.booking.booking_ref || refCode,
+            companyId: res.booking.company_id || currentCompany?.id,
+            client_name: res.booking.client_name,
+            client_phone: res.booking.client_phone,
+            start_date: res.booking.start_date,
+            end_date: res.booking.end_date,
+            destination: res.booking.destination,
+            status: res.booking.status,
+            dispatch_status: res.booking.dispatch_status,
+            payment_status: res.booking.payment_status,
+            payment_method: res.booking.payment_method,
+            total_rwf: res.booking.total_rwf,
+          }),
+        }).catch(() => {});
+
         setConfirmedBooking(res.booking);
         setBookingReferenceId(res.booking.id || refCode);
         setCurrentView('confirmation');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
+        setAlternativeVehicles(
+          findAlternativeAvailableVehicles({
+            startDate,
+            endDate,
+            serviceType:
+              serviceType === 'airport'
+                ? 'Airport Pickup'
+                : serviceType === 'safari'
+                ? 'Safari Expedition'
+                : serviceType === 'chauffeur'
+                ? 'Chauffeur Transfer'
+                : 'Self-Drive Rental',
+            preferredCategory: selectedVehicle.category,
+            passengerCount,
+            excludeVehicleId: selectedVehicle.id,
+            vehicles: visibleVehicles,
+            existingBookings: bookings,
+          }).slice(0, 3)
+        );
         setSubmissionError(res.error || 'Could not finish booking. Please pick different dates and try again.');
       }
     } catch (err) {
@@ -477,7 +545,16 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     const ref = refInput.trim().toLowerCase();
     const phone = phoneInput.trim().replace(/\s+/g, '');
     if (!ref) return undefined;
-    return bookings.find((b) => {
+
+    let cachedList: Booking[] = [];
+    try {
+      const raw = window.localStorage.getItem('modokalinka_guest_bookings_v1');
+      cachedList = raw ? (JSON.parse(raw) as Booking[]) : [];
+    } catch {
+      cachedList = [];
+    }
+    const combined = [...bookings, ...cachedList];
+    return combined.find((b) => {
       const matchId =
         b.id.toLowerCase().includes(ref) ||
         ref.includes(b.id.toLowerCase()) ||
@@ -496,6 +573,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     const found = lookupBookingByRefAndPhone(trackRefInput, trackPhoneInput);
     if (found) {
       setTrackedBooking(found);
+      return;
+    }
+
+    if (!trackPhoneInput.trim() || trackPhoneInput.replace(/\D+/g, '').length < 6) {
+      setTrackError('Please enter both your booking reference code and phone number.');
       return;
     }
 
@@ -3129,8 +3211,31 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </label>
 
                 {submissionError && (
-                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-400">
-                    {submissionError}
+                  <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-400 space-y-2.5">
+                    <div>{submissionError}</div>
+                    {alternativeVehicles.length > 0 && (
+                      <div className="pt-2 border-t border-rose-200/70 dark:border-rose-500/20">
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                          Available alternative vehicles for {formatHumanDateRange(startDate, endDate)}:
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {alternativeVehicles.map((alt) => (
+                            <button
+                              key={alt.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedVehicle(alt);
+                                setSubmissionError(null);
+                                setAlternativeVehicles([]);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#151e30] border border-emerald-300 dark:border-emerald-500/40 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 cursor-pointer"
+                            >
+                              Switch to {alt.model_name} ({formatMoney(alt.daily_rate_rwf)}/day)
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

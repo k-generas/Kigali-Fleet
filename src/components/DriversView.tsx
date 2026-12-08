@@ -477,7 +477,23 @@ export const DriversView: React.FC<DriversViewProps> = ({
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <select
                               value={driver.status}
-                              onChange={(e) => onUpdateStatus(driver.id, e.target.value as DriverStatus)}
+                              onChange={(e) => {
+                                const nextSt = e.target.value as DriverStatus;
+                                if (nextSt === 'Off Duty' || nextSt === 'Rest Day' || nextSt === 'On Leave') {
+                                  const upcoming = bookings.filter(
+                                    (b) =>
+                                      b.driver_id === driver.id &&
+                                      (b.status === 'Confirmed' || b.status === 'In Progress')
+                                  );
+                                  if (upcoming.length > 0) {
+                                    setAssignmentNotice({
+                                      type: 'error',
+                                      message: `${driver.name} marked ${nextSt} but still has ${upcoming.length} active/upcoming booking(s) (${upcoming.map((b) => `#${b.id}`).join(', ')}). Reassign in Dispatch Center.`,
+                                    });
+                                  }
+                                }
+                                onUpdateStatus(driver.id, nextSt);
+                              }}
                               aria-label={`Status for ${driver.name}`}
                               className={`px-2.5 py-1 text-xs font-medium rounded-md border outline-none cursor-pointer ${getDriverStatusStyle(
                                 driver.status

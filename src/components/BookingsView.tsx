@@ -43,7 +43,8 @@ interface BookingsViewProps {
     nextStartDate: string,
     nextEndDate: string,
     reason?: string,
-    overrideTotalRwf?: number
+    overrideTotalRwf?: number,
+    nextPickupTime?: string
   ) => Promise<{ success: boolean; error?: string }> | { success: boolean; error?: string };
   onAssignDriver?: (bookingId: string, driverId: string) => { success: boolean; error?: string };
   onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
@@ -92,6 +93,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const [rescheduleVehicleId, setRescheduleVehicleId] = useState('');
   const [rescheduleStartDate, setRescheduleStartDate] = useState('');
   const [rescheduleEndDate, setRescheduleEndDate] = useState('');
+  const [reschedulePickupTime, setReschedulePickupTime] = useState('09:00');
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [isRescheduling, setIsRescheduling] = useState(false);
@@ -101,6 +103,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setRescheduleVehicleId(b.vehicle_id);
     setRescheduleStartDate(b.start_date);
     setRescheduleEndDate(b.end_date);
+    setReschedulePickupTime(b.pickup_time || '09:00');
     setRescheduleReason('');
     setRescheduleError(null);
   };
@@ -126,12 +129,20 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
   const rescheduleCollision = useMemo(() => {
     if (!reschedulingBooking) return { hasCollision: false, conflictReason: undefined };
+    const schedOpts = {
+      pickupTime: reschedulePickupTime,
+      serviceType: reschedulingBooking.service_type,
+      destination: reschedulingBooking.destination,
+      turnaroundBufferHours: 1,
+    };
     const vehConflict = checkBookingCollision(
       rescheduleVehicleId,
       rescheduleStartDate,
       rescheduleEndDate,
       bookings,
-      reschedulingBooking.id
+      reschedulingBooking.id,
+      undefined,
+      schedOpts
     );
     if (vehConflict.hasCollision) return vehConflict;
     if (reschedulingBooking.driver_id && reschedulingBooking.driver_id !== 'unassigned') {
@@ -140,7 +151,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         rescheduleStartDate,
         rescheduleEndDate,
         bookings,
-        reschedulingBooking.id
+        reschedulingBooking.id,
+        schedOpts
       );
       if (drvConflict.hasCollision) {
         return {
@@ -150,7 +162,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       }
     }
     return { hasCollision: false, conflictReason: undefined };
-  }, [reschedulingBooking, rescheduleVehicleId, rescheduleStartDate, rescheduleEndDate, bookings]);
+  }, [reschedulingBooking, rescheduleVehicleId, rescheduleStartDate, rescheduleEndDate, reschedulePickupTime, bookings]);
 
   const rescheduleVehicle = vehicles.find((v) => v.id === rescheduleVehicleId);
   const rescheduleDays =
@@ -160,6 +172,9 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const rescheduleTotalRwf = rescheduleVehicle
     ? rescheduleDays * rescheduleVehicle.daily_rate_rwf
     : reschedulingBooking?.total_rwf || 0;
+  const reschedulePriceDeltaRwf = reschedulingBooking
+    ? rescheduleTotalRwf - (reschedulingBooking.total_rwf || 0)
+    : 0;
 
   const handleRescheduleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -181,7 +196,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         rescheduleStartDate,
         rescheduleEndDate,
         rescheduleReason.trim() || undefined,
-        rescheduleTotalRwf
+        rescheduleTotalRwf,
+        reschedulePickupTime || undefined
       );
       if (result.success) {
         if (selectedBookingDetails?.id === reschedulingBooking.id) {
@@ -192,6 +208,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                   vehicle_id: rescheduleVehicleId,
                   start_date: rescheduleStartDate,
                   end_date: rescheduleEndDate,
+                  pickup_time: reschedulePickupTime || prev.pickup_time,
                   total_rwf: rescheduleTotalRwf,
                 }
               : null
@@ -969,6 +986,18 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                   {formatMoney(rescheduleTotalRwf)}
                 </span>{' '}
                 ({rescheduleDays} {rescheduleDays === 1 ? 'day' : 'days'})
+                {reschedulePriceDeltaRwf !== 0 && (
+                  <span
+                    className={`ml-1.5 font-mono font-semibold ${
+                      reschedulePriceDeltaRwf > 0
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    ({reschedulePriceDeltaRwf > 0 ? '+' : ''}
+                    {formatMoney(reschedulePriceDeltaRwf)})
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1031,7 +1060,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                 New pickup date
@@ -1053,6 +1082,17 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 required
                 value={rescheduleEndDate}
                 onChange={(e) => setRescheduleEndDate(e.target.value)}
+                className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 dark:text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Pickup time
+              </label>
+              <input
+                type="time"
+                value={reschedulePickupTime}
+                onChange={(e) => setReschedulePickupTime(e.target.value)}
                 className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 dark:text-white outline-none"
               />
             </div>

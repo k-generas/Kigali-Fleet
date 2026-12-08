@@ -13,6 +13,7 @@ import { Plus, Search, TrendingUp, TrendingDown, DollarSign, Clock } from 'lucid
 import { ModalShell } from './ModalShell';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDate, getTodayIso } from '../utils/dates';
+import { getNetCollectedAmount } from '../utils/reportsAnalytics';
 import { canApproveExpenses } from '../utils/rbac';
 
 interface ExpensesViewProps {
@@ -24,6 +25,10 @@ interface ExpensesViewProps {
   currentTheme?: ColorTheme;
   onAddExpense: (expense: Omit<ExpenseRecord, 'id' | 'created_at'>) => ExpenseRecord;
   onUpdateExpenseStatus: (id: string, status: ExpenseStatus, approved_by?: string) => void;
+  onAdjustExpense?: (
+    id: string,
+    updates: { amount_rwf: number; receipt_ref?: string; reason: string }
+  ) => { success: boolean; error?: string };
   onDeleteExpense: (id: string) => void;
   openCreateNonce?: number;
 }
@@ -53,6 +58,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   currentUser,
   onAddExpense,
   onUpdateExpenseStatus,
+  onAdjustExpense,
   onDeleteExpense,
   openCreateNonce,
 }) => {
@@ -62,6 +68,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewExpenseOpen, setIsNewExpenseOpen] = useState(false);
+
+  const [adjustTarget, setAdjustTarget] = useState<ExpenseRecord | null>(null);
+  const [adjustAmount, setAdjustAmount] = useState<number>(0);
+  const [adjustReceiptRef, setAdjustReceiptRef] = useState('');
+  const [adjustReason, setAdjustReason] = useState('');
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+  const [expenseNotice, setExpenseNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (openCreateNonce && openCreateNonce > 0) {
@@ -82,9 +95,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const canApprove = canApproveExpenses(currentUser?.role || 'owner');
 
   const totalRevenueRwf = useMemo(() => {
-    return payments
-      .filter((p) => p.status === 'Paid')
-      .reduce((sum, p) => sum + p.amount_rwf, 0);
+    return payments.reduce((sum, p) => sum + getNetCollectedAmount(p), 0);
   }, [payments]);
 
   const totalExpensesRwf = useMemo(() => {
@@ -124,8 +135,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       const vehicleBookingIds = new Set(vehicleBookings.map((b) => b.id));
 
       const vehicleRevenue = payments
-        .filter((p) => vehicleBookingIds.has(p.booking_id) && p.status === 'Paid')
-        .reduce((sum, p) => sum + p.amount_rwf, 0);
+        .filter((p) => vehicleBookingIds.has(p.booking_id))
+        .reduce((sum, p) => sum + getNetCollectedAmount(p), 0);
 
       const vehicleExpenses = expenses
         .filter((e) => e.vehicle_id === veh.id && e.status !== 'Rejected')
@@ -193,6 +204,19 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <span>{tr('Add Cost')}</span>
         </button>
       </div>
+
+      {expenseNotice && (
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 px-4 py-2.5 rounded-xl text-sm flex items-center justify-between gap-3">
+          <span>{expenseNotice}</span>
+          <button
+            type="button"
+            onClick={() => setExpenseNotice(null)}
+            className="text-xs font-medium hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -415,6 +439,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
+                            {canApprove && (exp.status === 'Pending' || exp.status === 'Approved') && onAdjustExpense && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdjustTarget(exp);
+                                  setAdjustAmount(exp.amount_rwf || 0);
+                                  setAdjustReceiptRef(exp.receipt_ref || '');
+                                  setAdjustReason('');
+                                  setAdjustError(null);
+                                }}
+                                className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              >
+                                Adjust
+                              </button>
+                            )}
+
                             {canApprove && exp.status === 'Pending' && (
                               <>
                                 <button
@@ -444,13 +484,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                               </button>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => onDeleteExpense(exp.id)}
-                              className="px-2.5 py-1 rounded-md text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                            >
-                              Delete
-                            </button>
+                            {(exp.status === 'Paid' || exp.status === 'Rejected') ? (
+                              <span
+                                title="Settled/rejected accounting records are locked. Record a new adjustment entry if needed."
+                                className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                              >
+                                Locked
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteExpense(exp.id)}
+                                className="px-2.5 py-1 rounded-md text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -673,6 +722,94 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           />
         </div>
       </ModalShell>
+
+      {/* Modal: Audited Expense Adjustment */}
+      {adjustTarget && onAdjustExpense && (
+        <ModalShell
+          isOpen={!!adjustTarget}
+          onClose={() => setAdjustTarget(null)}
+          maxWidthClass="max-w-md"
+          title="Adjust Expense Record"
+          subtitle={`${adjustTarget.title} · Audit-logged change`}
+          bodyClassName="p-5 sm:p-6 space-y-3.5 text-sm"
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAdjustTarget(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdjustError(null);
+                  const res = onAdjustExpense(adjustTarget.id, {
+                    amount_rwf: Number(adjustAmount || 0),
+                    receipt_ref: adjustReceiptRef,
+                    reason: adjustReason,
+                  });
+                  if (!res.success) {
+                    setAdjustError(res.error || 'Could not adjust expense.');
+                    return;
+                  }
+                  setExpenseNotice(
+                    `Adjusted "${adjustTarget.title}" to ${formatMoney(adjustAmount)} with audit trail.`
+                  );
+                  setAdjustTarget(null);
+                  setTimeout(() => setExpenseNotice(null), 5000);
+                }}
+                className="accent-bg px-4 py-2 rounded-lg font-medium shadow-xs cursor-pointer"
+              >
+                Save adjustment
+              </button>
+            </div>
+          }
+        >
+          {adjustError && (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-medium">
+              {adjustError}
+            </div>
+          )}
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 text-xs font-medium mb-1">
+              Corrected Amount (RWF) *
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={adjustAmount}
+              onChange={(e) => setAdjustAmount(Number(e.target.value))}
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono font-semibold outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 text-xs font-medium mb-1">
+              Receipt Reference
+            </label>
+            <input
+              type="text"
+              value={adjustReceiptRef}
+              onChange={(e) => setAdjustReceiptRef(e.target.value)}
+              placeholder="e.g. TOT-88412"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 text-xs font-medium mb-1">
+              Audit Reason for Adjustment *
+            </label>
+            <textarea
+              rows={2}
+              value={adjustReason}
+              onChange={(e) => setAdjustReason(e.target.value)}
+              placeholder="e.g. Garage VAT invoice corrected after receipt check"
+              className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg px-3 py-2 outline-none resize-none"
+            />
+          </div>
+        </ModalShell>
+      )}
     </div>
   );
 };

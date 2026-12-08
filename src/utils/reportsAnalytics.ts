@@ -758,8 +758,27 @@ function getMonthRangeKeys(startDate: string, endDate: string): string[] {
   return keys;
 }
 
+export function getNetCollectedAmount(p: PaymentRecord): number {
+  const paid = Math.max(0, p.amount_rwf || 0);
+  if (p.status === 'Refunded') {
+    if (
+      typeof p.refund_amount_rwf === 'number' &&
+      p.refund_amount_rwf >= 0 &&
+      p.refund_amount_rwf < paid
+    ) {
+      return Math.max(0, paid - p.refund_amount_rwf);
+    }
+    return 0;
+  }
+  if (p.status === 'Paid' || p.status === 'Partially Paid') {
+    const partialRefund = Math.max(0, p.refund_amount_rwf || 0);
+    return Math.max(0, paid - partialRefund);
+  }
+  return 0;
+}
+
 function isCollectedPayment(p: PaymentRecord): boolean {
-  return p.status === 'Paid' || p.status === 'Partially Paid';
+  return getNetCollectedAmount(p) > 0;
 }
 
 interface ScopedData {
@@ -920,7 +939,7 @@ function evaluateWindow(
 
   const billedRevenueRwf = nonCancelledBookings.reduce((sum, b) => sum + (b.total_rwf || 0), 0);
   const collectedRevenueRwf = windowPayments.reduce(
-    (sum, p) => (isCollectedPayment(p) ? sum + (p.amount_rwf || 0) : sum),
+    (sum, p) => sum + getNetCollectedAmount(p),
     0
   );
   const recognizedRevenueRwf = revenueBasis === 'billed' ? billedRevenueRwf : collectedRevenueRwf;
@@ -1293,12 +1312,29 @@ export function computeBusinessAnalytics(
   for (const p of currentWin.paymentsInWindow) {
     if (p.status === 'Refunded') {
       refundedCount += 1;
-      refundedAmountRwf += p.amount_rwf || 0;
+      const refundVal =
+        typeof p.refund_amount_rwf === 'number' && p.refund_amount_rwf >= 0
+          ? Math.min(p.amount_rwf || 0, p.refund_amount_rwf)
+          : p.amount_rwf || 0;
+      refundedAmountRwf += refundVal;
       refundedRecords.push(p);
+      const retained = getNetCollectedAmount(p);
+      if (retained > 0) {
+        paidByBookingMap.set(p.booking_id, (paidByBookingMap.get(p.booking_id) || 0) + retained);
+      }
       continue;
     }
 
-    paidByBookingMap.set(p.booking_id, (paidByBookingMap.get(p.booking_id) || 0) + (p.amount_rwf || 0));
+    if ((p.refund_amount_rwf || 0) > 0) {
+      refundedCount += 1;
+      refundedAmountRwf += Math.min(p.amount_rwf || 0, p.refund_amount_rwf || 0);
+      refundedRecords.push(p);
+    }
+
+    paidByBookingMap.set(
+      p.booking_id,
+      (paidByBookingMap.get(p.booking_id) || 0) + getNetCollectedAmount(p)
+    );
 
     const expected = p.expected_amount_rwf || 0;
     const paid = p.amount_rwf || 0;
@@ -1769,11 +1805,12 @@ export function computeBusinessAnalytics(
   // Payment Channels (Collected Cash)
   const channelAcc = new Map<string, { count: number; amount: number }>();
   for (const p of currentWin.paymentsInWindow) {
-    if (!isCollectedPayment(p)) continue;
+    const netAmt = getNetCollectedAmount(p);
+    if (netAmt <= 0) continue;
     const ch = p.payment_method || 'Other';
     const cur = channelAcc.get(ch) || { count: 0, amount: 0 };
     cur.count += 1;
-    cur.amount += p.amount_rwf || 0;
+    cur.amount += netAmt;
     channelAcc.set(ch, cur);
   }
   const paymentChannels: PaymentChannelRow[] = Array.from(channelAcc.entries())

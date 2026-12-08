@@ -61,6 +61,7 @@ interface DriverPortalViewProps {
     delayReason?: string;
     incidentReport?: string;
     tripNotes?: string;
+    vehicleBreakdown?: boolean;
   }) => void;
   onMarkNotificationRead: (notificationId: string) => void;
 }
@@ -649,6 +650,26 @@ export const DriverPortalView: React.FC<DriverPortalViewProps> = ({
                       />
                     </div>
 
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={/breakdown|mechanical|immobile|towing/i.test(incidentText)}
+                        onChange={(e) => {
+                          if (e.target.checked && !/breakdown|mechanical/i.test(incidentText)) {
+                            setIncidentText((prev) =>
+                              prev.trim()
+                                ? `Mechanical breakdown: ${prev.trim()}`
+                                : 'Mechanical breakdown — replacement vehicle needed immediately'
+                            );
+                          }
+                        }}
+                        className="accent-rose-600"
+                      />
+                      <span className="font-semibold">
+                        Vehicle mechanical breakdown (ground vehicle & alert dispatch)
+                      </span>
+                    </label>
+
                     <div>
                       <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
                         Trip Notes
@@ -673,15 +694,22 @@ export const DriverPortalView: React.FC<DriverPortalViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          const isBreakdown = /breakdown|mechanical|immobile|towing/i.test(incidentText);
                           onReportDelayOrIncident({
                             assignmentId: asg.id,
                             delayMinutes: delayMinutes || undefined,
                             delayReason: delayReason.trim() || undefined,
                             incidentReport: incidentText.trim() || undefined,
                             tripNotes: tripNoteText.trim() || undefined,
+                            vehicleBreakdown: isBreakdown,
                           });
                           setIncidentOpenId(null);
-                          showFeedback('ok', 'Update recorded to Dispatch timeline.');
+                          showFeedback(
+                            isBreakdown ? 'err' : 'ok',
+                            isBreakdown
+                              ? 'Breakdown logged — vehicle grounded and dispatch alerted for replacement.'
+                              : 'Update recorded to Dispatch timeline.'
+                          );
                         }}
                         className="px-3.5 py-1.5 rounded-lg accent-bg font-semibold cursor-pointer"
                       >

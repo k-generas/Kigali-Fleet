@@ -6,23 +6,33 @@ import {
   User,
   InspectionType,
   VehicleCleanliness,
+  MaintenanceRecord,
 } from '../types';
 import { ColorTheme } from '../theme';
-import { calculateDays } from '../utils/collision';
+import { calculateDays, findAlternativeAvailableVehicles } from '../utils/collision';
 import { formatHumanDateRange, formatHumanDateTime } from '../utils/dates';
 import { useI18n } from '../utils/i18n';
-import { Plus, Search, ClipboardCheck, ArrowUpRight, ArrowDownLeft, ShieldCheck } from 'lucide-react';
+import { Plus, Search, ClipboardCheck, ArrowUpRight, ArrowDownLeft, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';
 import { ModalShell } from './ModalShell';
 
 interface HandoversViewProps {
   handovers: VehicleHandoverInspection[];
   bookings: Booking[];
   vehicles: Vehicle[];
+  maintenance?: MaintenanceRecord[];
   currentUser?: User;
   currentTheme?: ColorTheme;
   onAddHandover: (
     inspection: Omit<VehicleHandoverInspection, 'id' | 'created_at'>
   ) => VehicleHandoverInspection;
+  onReplaceBookingVehicle?: (
+    bookingId: string,
+    nextVehicleId: string,
+    nextStartDate: string,
+    nextEndDate: string,
+    reason?: string,
+    overrideTotalRwf?: number
+  ) => Promise<{ success: boolean; error?: string }> | { success: boolean; error?: string };
   onOpenAgreement: (booking: Booking, vehicle: Vehicle) => void;
 }
 
@@ -33,14 +43,17 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
   handovers,
   bookings,
   vehicles,
+  maintenance = [],
   currentUser,
   onAddHandover,
+  onReplaceBookingVehicle,
   onOpenAgreement,
 }) => {
   const { formatMoney, tr } = useI18n();
   const [filterType, setFilterType] = useState<'all' | 'pickup' | 'return'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewInspectionOpen, setIsNewInspectionOpen] = useState(false);
+  const [swapFeedback, setSwapFeedback] = useState<string | null>(null);
 
   const [selectedBookingId, setSelectedBookingId] = useState<string>(bookings[0]?.id || '');
   const [inspectionType, setInspectionType] = useState<InspectionType>('pickup');
@@ -115,9 +128,103 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
     };
   }, [inspectionType, odometerKm, fuelLevel, activeFormVehicle, activeFormBooking]);
 
+  const pickupReadinessBlockers = useMemo(() => {
+    if (inspectionType !== 'pickup' || !activeFormBooking || !activeFormVehicle) return [];
+    const reasons: string[] = [];
+
+    if (activeFormVehicle.status === 'Maintenance' || activeFormVehicle.status === 'Archived' || activeFormVehicle.is_archived) {
+      reasons.push(`Vehicle status is "${activeFormVehicle.status}" — cannot release to customer.`);
+    }
+    const openMaint = maintenance.find(
+      (m) => m.vehicle_id === activeFormVehicle.id && m.status !== 'Completed'
+    );
+    if (openMaint) {
+      reasons.push(`Open garage order: ${openMaint.service_type} (${openMaint.status}) at ${openMaint.garage_name}.`);
+    }
+
+    // Check unreturned prior booking holding this same physical vehicle
+    const priorUnreturned = bookings.find(
+      (b) =>
+        b.id !== activeFormBooking.id &&
+        b.vehicle_id === activeFormVehicle.id &&
+        b.status === 'In Progress' &&
+        !b.handover_return_id
+    );
+    if (priorUnreturned) {
+      reasons.push(
+        `Previous trip #${priorUnreturned.id} (${priorUnreturned.client_name}) has not completed its return check-in yet.`
+      );
+    }
+
+    // Check last inspection cleanliness if vehicle returned Dirty/Needs Cleaning/Damaged
+    const latestVehicleCheck = handovers
+      .filter((h) => h.vehicle_id === activeFormVehicle.id)
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+    if (
+      latestVehicleCheck &&
+      latestVehicleCheck.inspection_type === 'return' &&
+      (latestVehicleCheck.cleanliness === 'Dirty' ||
+        latestVehicleCheck.cleanliness === 'Needs Cleaning' ||
+        latestVehicleCheck.cleanliness === 'Damaged')
+    ) {
+      reasons.push(
+        `Last return check marked "${latestVehicleCheck.cleanliness}" — car is not cleaned/prepped for handover.`
+      );
+    }
+
+    if (cleanliness === 'Dirty' || cleanliness === 'Needs Cleaning' || cleanliness === 'Damaged') {
+      reasons.push(`Selected condition "${cleanliness}" is not ready for customer release.`);
+    }
+    if (!checklist.documents_in_glovebox) {
+      reasons.push('Insurance & Contrôle Technique papers must be confirmed in glovebox before release.');
+    }
+
+    return reasons;
+  }, [inspectionType, activeFormBooking, activeFormVehicle, maintenance, bookings, handovers, cleanliness, checklist]);
+
+  const replacementCandidates = useMemo(() => {
+    if (!activeFormBooking || pickupReadinessBlockers.length === 0) return [];
+    return findAlternativeAvailableVehicles({
+      startDate: activeFormBooking.start_date,
+      endDate: activeFormBooking.end_date,
+      pickupTime: activeFormBooking.pickup_time,
+      serviceType: activeFormBooking.service_type,
+      destination: activeFormBooking.destination,
+      preferredCategory: activeFormVehicle?.category,
+      excludeVehicleId: activeFormVehicle?.id,
+      vehicles,
+      existingBookings: bookings,
+      maintenanceRecords: maintenance,
+    }).slice(0, 3);
+  }, [activeFormBooking, activeFormVehicle, pickupReadinessBlockers.length, vehicles, bookings, maintenance]);
+
+  const handleSwapReplacementVehicle = async (altVeh: Vehicle) => {
+    if (!activeFormBooking || !onReplaceBookingVehicle) return;
+    const days = Math.max(1, calculateDays(activeFormBooking.start_date, activeFormBooking.end_date));
+    const newTotal = days * altVeh.daily_rate_rwf;
+    const diff = newTotal - (activeFormBooking.total_rwf || 0);
+    const reason = `Handover replacement from ${activeFormVehicle?.plate_number || activeFormVehicle?.id} to ${altVeh.plate_number} (Delta: ${diff >= 0 ? '+' : ''}${diff.toLocaleString()} RWF)`;
+    const res = await onReplaceBookingVehicle(
+      activeFormBooking.id,
+      altVeh.id,
+      activeFormBooking.start_date,
+      activeFormBooking.end_date,
+      reason,
+      newTotal
+    );
+    if (res.success) {
+      setOdometerKm(altVeh.current_odometer_km);
+      setSwapFeedback(`Swapped #${activeFormBooking.id} to ${altVeh.model_name} (${altVeh.plate_number}). Customer notification triggered.`);
+      setTimeout(() => setSwapFeedback(null), 5000);
+    } else {
+      setSwapFeedback(res.error || 'Could not swap replacement vehicle.');
+    }
+  };
+
   const handleSubmitNewInspection = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeFormBooking || !activeFormVehicle) return;
+    if (inspectionType === 'pickup' && pickupReadinessBlockers.length > 0) return;
 
     onAddHandover({
       booking_id: activeFormBooking.id,
@@ -396,6 +503,26 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
                   </div>
                 </div>
 
+                {(() => {
+                  if (insp.inspection_type !== 'return') return null;
+                  const matchedPickup = handovers.find(
+                    (p) => p.booking_id === insp.booking_id && p.inspection_type === 'pickup'
+                  );
+                  if (!matchedPickup) return null;
+                  const kmDriven = Math.max(0, insp.odometer_km - matchedPickup.odometer_km);
+                  const fuelDiff = insp.fuel_level_eighths - matchedPickup.fuel_level_eighths;
+                  return (
+                    <div className="p-2.5 rounded-lg bg-slate-100/80 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 text-[11px] flex flex-wrap items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        Trip delta vs checkout: <strong className="font-mono">+{kmDriven.toLocaleString()} km</strong>
+                      </span>
+                      <span className={fuelDiff < 0 ? 'text-rose-600 dark:text-rose-400 font-semibold font-mono' : 'font-mono'}>
+                        Fuel {fuelDiff >= 0 ? `+${fuelDiff}` : fuelDiff}/8
+                      </span>
+                    </div>
+                  );
+                })()}
+
                 <div className="text-xs text-slate-600 dark:text-slate-300">
                   <span className="text-slate-400 dark:text-slate-500">{tr('Notes')}: </span>
                   {insp.damage_notes || tr('No scratches or issues noted.')}
@@ -458,7 +585,12 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
             </button>
             <button
               type="submit"
-              className="accent-bg px-5 py-2 rounded-lg font-medium hover:opacity-95 cursor-pointer"
+              disabled={inspectionType === 'pickup' && pickupReadinessBlockers.length > 0}
+              className={`px-5 py-2 rounded-lg font-medium ${
+                inspectionType === 'pickup' && pickupReadinessBlockers.length > 0
+                  ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                  : 'accent-bg hover:opacity-95 cursor-pointer'
+              }`}
             >
               {tr('Save car check')}
             </button>
@@ -513,6 +645,46 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
           </select>
         </div>
 
+        {swapFeedback && (
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-medium">
+            {swapFeedback}
+          </div>
+        )}
+
+        {inspectionType === 'pickup' && pickupReadinessBlockers.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 space-y-2 text-xs">
+            <div className="font-bold flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Vehicle not ready for pickup handover</span>
+            </div>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {pickupReadinessBlockers.map((reason, idx) => (
+                <li key={idx}>{reason}</li>
+              ))}
+            </ul>
+            {onReplaceBookingVehicle && replacementCandidates.length > 0 && (
+              <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-500/30 space-y-1.5">
+                <div className="font-semibold flex items-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Assign available replacement car:</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {replacementCandidates.map((alt) => (
+                    <button
+                      key={alt.id}
+                      type="button"
+                      onClick={() => void handleSwapReplacementVehicle(alt)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#151e30] border border-rose-200 dark:border-rose-500/40 text-slate-900 dark:text-white font-semibold hover:border-emerald-500 cursor-pointer"
+                    >
+                      Swap to {alt.model_name} ({alt.plate_number}) · {formatMoney(alt.daily_rate_rwf)}/d
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
@@ -536,13 +708,13 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
               {tr('How clean is it?')}
             </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['Clean', 'Moderate', 'Dirty'] as VehicleCleanliness[]).map((c) => (
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['Clean', 'Moderate', 'Needs Cleaning', 'Damaged'] as VehicleCleanliness[]).map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setCleanliness(c)}
-                  className={`py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`py-2 px-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
                     cleanliness === c
                       ? 'accent-bg border-transparent'
                       : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'

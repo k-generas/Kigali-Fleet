@@ -147,11 +147,22 @@ export default function App() {
     query: string;
     nonce: number;
   } | null>(null);
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+  );
 
   useEffect(() => {
     const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    const onOnline = () => setIsBrowserOnline(true);
+    const onOffline = () => setIsBrowserOnline(false);
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
 
   const toggleDesktopSidebar = useCallback(() => {
@@ -527,6 +538,16 @@ export default function App() {
             isDesktopSidebarHidden ? 'max-w-full' : 'max-w-[1440px]'
           }`}
         >
+          {(!isBrowserOnline || (!store.isDemoMode && store.isAuthenticated && !store.isFirebaseConnected)) && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-600/50 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-100 flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {!isBrowserOnline
+                  ? translateText('You are currently offline. Operational changes are saved locally and will sync automatically when connectivity returns.', store.language)
+                  : translateText('Cloud database sync is temporarily unavailable. Working from cached local state until connection is restored.', store.language)}
+              </span>
+            </div>
+          )}
           {store.isDemoMode && (
             <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
@@ -921,9 +942,11 @@ export default function App() {
               handovers={store.handovers}
               bookings={store.bookings}
               vehicles={store.vehicles}
+              maintenance={store.maintenance}
               currentUser={store.currentUser}
               currentTheme={store.currentTheme}
               onAddHandover={store.addHandoverInspection}
+              onReplaceBookingVehicle={store.rescheduleBooking}
               onOpenAgreement={handleOpenRentalAgreement}
             />
           )}
@@ -971,6 +994,7 @@ export default function App() {
               currentUser={store.currentUser}
               onAddPayment={store.addPaymentRecord}
               onUpdatePaymentStatus={store.updatePaymentStatus}
+              onRecordBalanceInstallment={store.recordBalanceInstallment}
               onUpdatePaymentDetails={store.updatePaymentDetails}
               onReconcileBookingPayment={store.reconcileBookingPayment}
               onGenerateEBM={store.generateEBMReceipt}
@@ -995,6 +1019,7 @@ export default function App() {
               currentTheme={store.currentTheme}
               onAddExpense={store.addExpenseRecord}
               onUpdateExpenseStatus={store.updateExpenseStatus}
+              onAdjustExpense={store.adjustExpenseRecord}
               onDeleteExpense={store.deleteExpenseRecord}
               openCreateNonce={
                 quickCreateTrigger?.tab === 'expenses' ? quickCreateTrigger.nonce : undefined
@@ -1055,6 +1080,12 @@ export default function App() {
               tiers={store.tiers}
               currentTheme={store.currentTheme}
               vehicles={store.vehicles}
+              bookings={store.bookings}
+              drivers={store.drivers}
+              customers={store.customers}
+              payments={store.payments}
+              expenses={store.expenses}
+              maintenance={store.maintenance}
               onOpenStorefront={() => handleSelectTab('storefront')}
               onOpenEmailEngine={() => handleSelectTab('notifications')}
               onUpdateCompanyProfile={store.updateCompanyProfile}

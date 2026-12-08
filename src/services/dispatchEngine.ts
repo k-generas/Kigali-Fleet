@@ -16,8 +16,8 @@ import {
 import {
   checkBookingCollision,
   checkDriverCollision,
-  datesOverlap,
   findConflictingLockSlot,
+  schedulingWindowsOverlap,
 } from '../utils/collision';
 import { generateUniqueId } from '../utils/id';
 
@@ -204,6 +204,7 @@ export function evaluateVehicleEligibility(params: {
   maintenanceRecords?: MaintenanceRecord[];
   vehicleLocks?: VehicleLock[];
   branches?: Branch[];
+  turnaroundBufferHours?: number;
 }): VehicleEligibilityResult {
   const {
     vehicle,
@@ -213,6 +214,7 @@ export function evaluateVehicleEligibility(params: {
     maintenanceRecords = [],
     vehicleLocks = [],
     branches = [],
+    turnaroundBufferHours = 1,
   } = params;
 
   const blockingReasons: string[] = [];
@@ -224,13 +226,15 @@ export function evaluateVehicleEligibility(params: {
   const bookingBranchId = booking.branch_id;
   const vehicleBranch = branches.find((b) => b.id === vehicle.branch_id);
 
-  // 1. Operational & Maintenance Lock Check
+  // 1. Operational, Archive & Maintenance Lock Check
   const activeMaintenance = maintenanceRecords.filter(
     (m) =>
       m.vehicle_id === vehicle.id &&
       (m.status === 'In Garage' || m.status === 'Awaiting Parts')
   );
-  if (vehicle.status === 'Maintenance' || activeMaintenance.length > 0) {
+  if (vehicle.status === 'Archived' || vehicle.is_archived) {
+    blockingReasons.push('Vehicle is archived and retired from active fleet');
+  } else if (vehicle.status === 'Maintenance' || activeMaintenance.length > 0) {
     blockingReasons.push(
       activeMaintenance[0]
         ? `Grounded in maintenance (${activeMaintenance[0].service_type} at ${activeMaintenance[0].garage_name})`
@@ -240,28 +244,85 @@ export function evaluateVehicleEligibility(params: {
     passedChecks.push('Operational (no active maintenance lock)');
   }
 
+  // 1b. Statutory Document Expiry Check (Insurance & Contrôle Technique)
+  const tripEnd = booking.end_date || booking.start_date;
+  if (vehicle.insurance_expiry && vehicle.insurance_expiry < tripEnd) {
+    blockingReasons.push(`Vehicle insurance expires on ${vehicle.insurance_expiry} (before trip ends ${tripEnd})`);
+  }
+  if (vehicle.controle_technique_expiry && vehicle.controle_technique_expiry < tripEnd) {
+    blockingReasons.push(`Contrôle Technique expires on ${vehicle.controle_technique_expiry} (before trip ends ${tripEnd})`);
+  }
+
   // 2. Time-Range Booking & Lock Collision Check (critical: blocks busy nearby vehicles!)
   const vehicleLock = vehicleLocks.find((l) => l.vehicle_id === vehicle.id);
-  const lockConflictId = findConflictingLockSlot(
+  const rawLockConflictId = findConflictingLockSlot(
     booking.start_date,
     booking.end_date,
     vehicleLock?.slots,
     booking.id
   );
+  const lockBookingRecord = rawLockConflictId
+    ? allBookings.find((b) => b.id === rawLockConflictId)
+    : undefined;
+  const lockConflictId =
+    rawLockConflictId &&
+    (!lockBookingRecord ||
+      schedulingWindowsOverlap(
+        {
+          startDate: booking.start_date,
+          endDate: booking.end_date,
+          pickupTime: booking.pickup_time,
+          serviceType: booking.service_type,
+          destination: booking.destination,
+        },
+        {
+          startDate: lockBookingRecord.start_date,
+          endDate: lockBookingRecord.end_date,
+          pickupTime: lockBookingRecord.pickup_time,
+          serviceType: lockBookingRecord.service_type,
+          destination: lockBookingRecord.destination,
+        },
+        turnaroundBufferHours
+      ))
+      ? rawLockConflictId
+      : null;
+
   const collision = checkBookingCollision(
     vehicle.id,
     booking.start_date,
     booking.end_date,
     allBookings,
     booking.id,
-    maintenanceRecords
+    maintenanceRecords,
+    {
+      pickupTime: booking.pickup_time,
+      serviceType: booking.service_type,
+      destination: booking.destination,
+      turnaroundBufferHours,
+    }
   );
   const activeAssignmentOverlap = assignments.find((a) => {
     if (a.vehicle_id !== vehicle.id || a.booking_id === booking.id) return false;
     if (!ACTIVE_DISPATCH_STATUSES.includes(a.status)) return false;
     const otherBooking = allBookings.find((b) => b.id === a.booking_id);
     if (!otherBooking) return true;
-    return datesOverlap(booking.start_date, booking.end_date, otherBooking.start_date, otherBooking.end_date);
+    return schedulingWindowsOverlap(
+      {
+        startDate: booking.start_date,
+        endDate: booking.end_date,
+        pickupTime: booking.pickup_time,
+        serviceType: booking.service_type,
+        destination: booking.destination,
+      },
+      {
+        startDate: otherBooking.start_date,
+        endDate: otherBooking.end_date,
+        pickupTime: otherBooking.pickup_time,
+        serviceType: otherBooking.service_type,
+        destination: otherBooking.destination,
+      },
+      turnaroundBufferHours
+    );
   });
 
   const hasBookingCollision =
@@ -363,6 +424,7 @@ export function evaluateDriverEligibility(params: {
   allBookings: Booking[];
   assignments?: DispatchAssignment[];
   branches?: Branch[];
+  turnaroundBufferHours?: number;
 }): DriverEligibilityResult {
   const {
     driver,
@@ -371,6 +433,7 @@ export function evaluateDriverEligibility(params: {
     allBookings,
     assignments = [],
     branches = [],
+    turnaroundBufferHours = 1,
   } = params;
 
   const blockingReasons: string[] = [];
@@ -387,20 +450,42 @@ export function evaluateDriverEligibility(params: {
     passedChecks.push(`On duty (${driver.shift_status || driver.status})`);
   }
 
-  // 2. Existing Booking & Active Dispatch Assignment Collision
+  // 2. Existing Booking & Active Dispatch Assignment Collision (time + turnaround buffer)
   const driverCollision = checkDriverCollision(
     driver.id,
     booking.start_date,
     booking.end_date,
     allBookings,
-    booking.id
+    booking.id,
+    {
+      pickupTime: booking.pickup_time,
+      serviceType: booking.service_type,
+      destination: booking.destination,
+      turnaroundBufferHours,
+    }
   );
   const activeAssignmentOverlap = assignments.find((a) => {
     if (a.driver_id !== driver.id || a.booking_id === booking.id) return false;
     if (!ACTIVE_DISPATCH_STATUSES.includes(a.status)) return false;
     const otherBooking = allBookings.find((b) => b.id === a.booking_id);
     if (!otherBooking) return true;
-    return datesOverlap(booking.start_date, booking.end_date, otherBooking.start_date, otherBooking.end_date);
+    return schedulingWindowsOverlap(
+      {
+        startDate: booking.start_date,
+        endDate: booking.end_date,
+        pickupTime: booking.pickup_time,
+        serviceType: booking.service_type,
+        destination: booking.destination,
+      },
+      {
+        startDate: otherBooking.start_date,
+        endDate: otherBooking.end_date,
+        pickupTime: otherBooking.pickup_time,
+        serviceType: otherBooking.service_type,
+        destination: otherBooking.destination,
+      },
+      turnaroundBufferHours
+    );
   });
   if (driverCollision.hasCollision || activeAssignmentOverlap) {
     blockingReasons.push(
@@ -408,7 +493,7 @@ export function evaluateDriverEligibility(params: {
         `Driver already has active assignment (${activeAssignmentOverlap?.booking_id})`
     );
   } else {
-    passedChecks.push('Free during requested trip dates');
+    passedChecks.push('Free during requested trip dates & turnaround window');
   }
 
   // 3. License Expiry
@@ -500,5 +585,24 @@ export function buildDispatchEventRecord(params: {
     reason: params.reason,
     metadata: params.metadata,
     created_at: now,
+  };
+}
+
+export function computeAssignmentAckSla(
+  assignment: DispatchAssignment,
+  nowMs: number = Date.now(),
+  slaMinutes: number = 15
+): { isOverdue: boolean; minutesWaiting: number } {
+  if (assignment.status !== 'Awaiting acceptance' && assignment.status !== 'Assigned') {
+    return { isOverdue: false, minutesWaiting: 0 };
+  }
+  const assignedMs = new Date(assignment.assigned_at || assignment.updated_at).getTime();
+  if (!Number.isFinite(assignedMs)) {
+    return { isOverdue: false, minutesWaiting: 0 };
+  }
+  const minutesWaiting = Math.max(0, Math.round((nowMs - assignedMs) / 60000));
+  return {
+    isOverdue: minutesWaiting >= slaMinutes,
+    minutesWaiting,
   };
 }

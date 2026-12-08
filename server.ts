@@ -983,11 +983,103 @@ async function createApp() {
     }
   );
 
+  interface StorefrontTrackingRecord {
+    id: string;
+    booking_ref?: string;
+    company_id: string;
+    client_name: string;
+    phone_digits: string;
+    start_date: string;
+    end_date: string;
+    destination: string;
+    status: string;
+    dispatch_status: string;
+    payment_status: string;
+    payment_method: string;
+    total_rwf: number;
+    updated_at: string;
+  }
+
+  const storefrontTrackingIndex = new Map<string, StorefrontTrackingRecord>();
+  const ALLOWED_TRACK_STATUSES = new Set([
+    'Confirmed',
+    'Pending Dispatch',
+    'In Progress',
+    'Completed',
+    'Cancelled',
+  ]);
+
+  function normalizePhoneDigits(raw: string): string {
+    return String(raw || '').replace(/\D+/g, '');
+  }
+
+  function maskPhoneForGuest(digits: string): string {
+    if (digits.length <= 4) return '***';
+    return `***${digits.slice(-4)}`;
+  }
+
+  // Register sanitized storefront receipt for guest status tracking (no PII beyond first/display name & last 4 digits)
+  app.post('/api/storefront/track-booking/index', (req, res) => {
+    if (!checkRateLimit(req, res, 'storefront-track-index', 20, 60_000)) return;
+    const rawId = stripCrlf(String(req.body?.id || '')).trim();
+    const rawBookingRef = stripCrlf(String(req.body?.booking_ref || '')).trim();
+    const companyId = stripCrlf(String(req.body?.companyId || req.body?.company_id || '')).trim();
+    const phoneDigits = normalizePhoneDigits(String(req.body?.client_phone || ''));
+    const clientName = stripCrlf(String(req.body?.client_name || 'Guest')).trim().slice(0, 100) || 'Guest';
+    const startDate = stripCrlf(String(req.body?.start_date || '')).trim().slice(0, 20);
+    const endDate = stripCrlf(String(req.body?.end_date || '')).trim().slice(0, 20);
+    const destination = stripCrlf(String(req.body?.destination || '')).trim().slice(0, 140);
+    const status = stripCrlf(String(req.body?.status || 'Confirmed')).trim();
+    const dispatchStatus = stripCrlf(String(req.body?.dispatch_status || 'Unassigned')).trim().slice(0, 40);
+    const paymentStatus = stripCrlf(String(req.body?.payment_status || 'Pending Payment')).trim().slice(0, 40);
+    const paymentMethod = stripCrlf(String(req.body?.payment_method || 'MTN Mobile Money')).trim().slice(0, 40);
+    const totalRwf = Math.max(0, Number(req.body?.total_rwf || 0));
+
+    if (!rawId || !/^[A-Za-z0-9_-]{3,80}$/.test(rawId) || phoneDigits.length < 6) {
+      res.status(400).json({ ok: false, error: 'Valid booking id and phone number are required.' });
+      return;
+    }
+
+    const existing = storefrontTrackingIndex.get(rawId.toLowerCase());
+    if (existing && existing.phone_digits !== phoneDigits) {
+      res.status(409).json({ ok: false, error: 'Booking reference already registered.' });
+      return;
+    }
+
+    if (storefrontTrackingIndex.size >= 5000) {
+      const oldestKey = storefrontTrackingIndex.keys().next().value;
+      if (oldestKey) storefrontTrackingIndex.delete(oldestKey);
+    }
+
+    const record: StorefrontTrackingRecord = {
+      id: rawId,
+      booking_ref: rawBookingRef && /^[A-Za-z0-9_-]{3,80}$/.test(rawBookingRef) ? rawBookingRef : undefined,
+      company_id: companyId,
+      client_name: clientName,
+      phone_digits: phoneDigits,
+      start_date: startDate,
+      end_date: endDate,
+      destination,
+      status: ALLOWED_TRACK_STATUSES.has(status) ? status : 'Confirmed',
+      dispatch_status: dispatchStatus,
+      payment_status: paymentStatus,
+      payment_method: paymentMethod,
+      total_rwf: Number.isFinite(totalRwf) ? totalRwf : 0,
+      updated_at: new Date().toISOString(),
+    };
+    storefrontTrackingIndex.set(rawId.toLowerCase(), record);
+    if (record.booking_ref) {
+      storefrontTrackingIndex.set(record.booking_ref.toLowerCase(), record);
+    }
+    res.json({ ok: true });
+  });
+
   // Storefront Safe Booking Status Lookup (Scoped + Rate-Limited)
   app.get('/api/storefront/track-booking', async (req, res) => {
     if (!checkRateLimit(req, res, 'storefront-track', 30, 60_000)) return;
     const rawRef = stripCrlf(String(req.query.ref || '')).trim();
     const rawPhone = stripCrlf(String(req.query.phone || '')).replace(/\s+/g, '');
+    const rawPhoneDigits = normalizePhoneDigits(rawPhone);
     const companyId = stripCrlf(String(req.query.companyId || '')).trim();
 
     if (!rawRef || !/^[A-Za-z0-9_-]{3,80}$/.test(rawRef)) {
@@ -997,46 +1089,85 @@ async function createApp() {
 
     const authHeader = req.headers.authorization || '';
     const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    if (!bearer || !firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId) {
+
+    if (bearer && firebaseConfig.projectId && firebaseConfig.firestoreDatabaseId) {
+      try {
+        const docData = await fetchFirestoreDocAsCaller('bookings', rawRef, bearer);
+        if (docData) {
+          if (companyId && docData.company_id && docData.company_id !== companyId) {
+            res.status(404).json({ ok: false, error: 'Booking not found.' });
+            return;
+          }
+          const docPhone = String(docData.client_phone || '').replace(/\s+/g, '');
+          if (rawPhone && !docPhone.includes(rawPhone)) {
+            res.status(404).json({ ok: false, error: 'Booking not found.' });
+            return;
+          }
+          res.json({
+            ok: true,
+            booking: {
+              id: rawRef,
+              booking_ref: docData.booking_ref || rawRef,
+              client_name: docData.client_name || 'Guest',
+              client_phone: docData.client_phone || '',
+              start_date: docData.start_date || '',
+              end_date: docData.end_date || '',
+              destination: docData.destination || '',
+              status: docData.status || 'Confirmed',
+              dispatch_status: docData.dispatch_status || 'Unassigned',
+              payment_status: docData.payment_status || 'Pending Payment',
+              payment_method: docData.payment_method || 'MTN Mobile Money',
+              total_rwf: Number(docData.total_rwf || 0),
+            },
+          });
+          return;
+        }
+      } catch {
+        // Fall through to phone-verified storefront cache
+      }
+    }
+
+    // Unauthenticated guest lookup strictly requires at least 6 phone digits for verification
+    if (rawPhoneDigits.length < 6) {
       res.status(404).json({ ok: false, error: 'Booking not found.' });
       return;
     }
 
-    try {
-      const docData = await fetchFirestoreDocAsCaller('bookings', rawRef, bearer);
-      if (!docData) {
-        res.status(404).json({ ok: false, error: 'Booking not found.' });
-        return;
-      }
-      if (companyId && docData.company_id && docData.company_id !== companyId) {
-        res.status(404).json({ ok: false, error: 'Booking not found.' });
-        return;
-      }
-      const docPhone = String(docData.client_phone || '').replace(/\s+/g, '');
-      if (rawPhone && !docPhone.includes(rawPhone)) {
-        res.status(404).json({ ok: false, error: 'Booking not found.' });
-        return;
-      }
-      res.json({
-        ok: true,
-        booking: {
-          id: rawRef,
-          booking_ref: docData.booking_ref || rawRef,
-          client_name: docData.client_name || 'Guest',
-          client_phone: docData.client_phone || '',
-          start_date: docData.start_date || '',
-          end_date: docData.end_date || '',
-          destination: docData.destination || '',
-          status: docData.status || 'Confirmed',
-          dispatch_status: docData.dispatch_status || 'Unassigned',
-          payment_status: docData.payment_status || 'Pending Payment',
-          payment_method: docData.payment_method || 'MTN Mobile Money',
-          total_rwf: Number(docData.total_rwf || 0),
-        },
-      });
-    } catch {
+    const cached = storefrontTrackingIndex.get(rawRef.toLowerCase());
+    if (!cached) {
       res.status(404).json({ ok: false, error: 'Booking not found.' });
+      return;
     }
+    if (companyId && cached.company_id && cached.company_id !== companyId) {
+      res.status(404).json({ ok: false, error: 'Booking not found.' });
+      return;
+    }
+    const phoneMatch =
+      cached.phone_digits === rawPhoneDigits ||
+      cached.phone_digits.endsWith(rawPhoneDigits.slice(-8)) ||
+      rawPhoneDigits.endsWith(cached.phone_digits.slice(-8));
+    if (!phoneMatch) {
+      res.status(404).json({ ok: false, error: 'Booking not found.' });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      booking: {
+        id: cached.id,
+        booking_ref: cached.booking_ref || cached.id,
+        client_name: cached.client_name,
+        client_phone: maskPhoneForGuest(cached.phone_digits),
+        start_date: cached.start_date,
+        end_date: cached.end_date,
+        destination: cached.destination,
+        status: cached.status,
+        dispatch_status: cached.dispatch_status,
+        payment_status: cached.payment_status,
+        payment_method: cached.payment_method,
+        total_rwf: cached.total_rwf,
+      },
+    });
   });
 
   // AviationStack Flight Arrival Status (KGL)
