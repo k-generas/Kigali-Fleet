@@ -34,7 +34,6 @@ import {
   LayoutGrid,
   List,
   RotateCcw,
-  Luggage,
   HelpCircle,
   Upload,
   ShieldAlert,
@@ -138,7 +137,6 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [catalogViewMode, setCatalogViewMode] = useState<'grid' | 'list'>('grid');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isSearchEditOpen, setIsSearchEditOpen] = useState(false);
-  const [isTripSearchModalOpen, setIsTripSearchModalOpen] = useState(false);
   const [quickDetailVehicleState, setQuickDetailVehicle] = useState<Vehicle | null>(null);
   const quickDetailVehicle = useMemo(
     () =>
@@ -778,89 +776,99 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     'bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/75 rounded-xl';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-white dark:bg-[#111927] text-[#111B21] dark:text-slate-100 flex flex-col transition-colors">
-      {/* Clean Airbnb-Inspired Top Header */}
-      <header className="bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 w-full">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 flex flex-col transition-colors">
+      {/* Main Navigation Header (Platform Design) */}
+      <header className="bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75 sticky top-0 z-40 px-4 sm:px-6 py-3 w-full print:hidden">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           <button
             type="button"
             onClick={() => navigateStorefrontView('home')}
             className="flex items-center gap-2.5 text-left text-[#111B21] dark:text-white min-w-0 shrink cursor-pointer"
           >
             <ModokaLinkaLogo variant="icon" size="md" />
-            <span className="text-base sm:text-lg font-extrabold font-display tracking-tight truncate max-w-[165px] sm:max-w-[240px]">
+            <span className="text-lg font-black font-display tracking-tight truncate max-w-[170px] sm:max-w-[260px]">
               {companyDisplayName}
             </span>
           </button>
 
-          {/* Desktop Center Interactive Search Pill */}
-          <button
-            type="button"
-            onClick={() => setIsTripSearchModalOpen(true)}
-            className="hidden lg:flex items-center gap-3 pl-5 pr-2 py-1.5 rounded-full bg-white dark:bg-[#1a2438] border border-slate-200/90 dark:border-slate-700 shadow-[0_2px_10px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.1)] transition-shadow text-sm cursor-pointer"
+          <nav
+            aria-label="Storefront navigation"
+            className="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 min-w-0 shrink"
           >
-            <span className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-              {serviceLabel(serviceType)}
-            </span>
-            <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
-            <span className="text-slate-600 dark:text-slate-300 whitespace-nowrap">
-              {formatHumanDateRange(startDate, endDate)}
-            </span>
-            <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
-            <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {days} {tr('days')}
-            </span>
-            <span className="w-8 h-8 rounded-full accent-bg flex items-center justify-center shrink-0">
-              <Search className="w-4 h-4" />
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('home')}
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                currentView === 'home'
+                  ? 'accent-tint accent-text font-semibold'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tr('Home')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('vehicles')}
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                currentView === 'vehicles'
+                  ? 'accent-tint accent-text font-semibold'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tr('Cars & Prices')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('home', 'airport')}
+              className="px-3 py-1.5 rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {tr('Airport Pickup')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('home', 'safari')}
+              className="px-3 py-1.5 rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {tr('Safari Trips')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('track')}
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                currentView === 'track'
+                  ? 'accent-tint accent-text font-semibold'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tr('Check Booking')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStorefrontView('contact')}
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                currentView === 'contact'
+                  ? 'accent-tint accent-text font-semibold'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tr('Help')}
+            </button>
+          </nav>
 
           <div className="flex items-center gap-2 shrink-0 z-10">
-            <nav
-              aria-label="Storefront navigation"
-              className="hidden xl:flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 mr-1"
-            >
-              <button
-                type="button"
-                onClick={() => navigateStorefrontView('vehicles')}
-                className={`px-3 py-1.5 rounded-full transition-colors whitespace-nowrap cursor-pointer ${
-                  currentView === 'vehicles'
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tr('All Cars')}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateStorefrontView('track')}
-                className={`px-3 py-1.5 rounded-full transition-colors whitespace-nowrap cursor-pointer ${
-                  currentView === 'track'
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tr('Check Booking')}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateStorefrontView('contact')}
-                className={`px-3 py-1.5 rounded-full transition-colors whitespace-nowrap cursor-pointer ${
-                  currentView === 'contact'
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tr('Help')}
-              </button>
-            </nav>
-
             <LanguageIconMenu />
 
             <button
               type="button"
-              onClick={() => navigateStorefrontView('vehicles')}
-              className="hidden sm:inline-flex px-4 py-2 rounded-full text-sm font-semibold accent-bg hover:opacity-95 whitespace-nowrap transition-opacity shrink-0 cursor-pointer"
+              onClick={() => {
+                if (currentView === 'home') {
+                  const el = document.getElementById('adaptive-search');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                  navigateStorefrontView('vehicles');
+                }
+              }}
+              className="px-3.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold accent-bg hover:opacity-95 whitespace-nowrap transition-opacity shrink-0 cursor-pointer"
             >
               {tr('Book a Car')}
             </button>
@@ -868,7 +876,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 lg:hidden transition-colors shrink-0 cursor-pointer"
+              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 lg:hidden transition-colors shrink-0 cursor-pointer"
               aria-label="Open menu"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -924,332 +932,448 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         )}
       </header>
 
-      {/* Interactive Trip & Dates Search Modal (Triggered by Airbnb Search Pill) */}
-      <ModalShell
-        isOpen={isTripSearchModalOpen}
-        onClose={() => setIsTripSearchModalOpen(false)}
-        maxWidthClass="max-w-3xl"
-        title={tr('Find your car in Rwanda')}
-        subtitle={heroTagline}
-        bodyClassName="p-5 sm:p-6 space-y-5 text-sm"
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {formatHumanDateRange(startDate, endDate, { includeYear: true })} ·{' '}
-              <strong className="text-slate-900 dark:text-white font-mono">
-                {days} {tr('days')}
-              </strong>{' '}
-              · {serviceLabel(serviceType)}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsTripSearchModalOpen(false)}
-                className="px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                {tr('Apply Dates')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsTripSearchModalOpen(false);
-                  setCurrentView('vehicles');
-                }}
-                className="px-5 py-2 rounded-full text-sm font-semibold accent-bg hover:opacity-95 cursor-pointer"
-              >
-                {tr('Show Open Cars')} ({visibleVehicles.length}) →
-              </button>
-            </div>
-          </div>
-        }
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl gap-1">
-          {(
-            [
-              { id: 'self-drive', label: tr('Self-Drive'), icon: Car },
-              { id: 'chauffeur', label: tr('With Driver'), icon: Users },
-              { id: 'airport', label: tr('Airport Pickup'), icon: Plane },
-              { id: 'safari', label: tr('Safari Trips'), icon: Compass },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = serviceType === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setServiceType(tab.id)}
-                className={`p-2.5 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 accent-text shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {serviceType === 'airport' ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Airport
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value="Kigali International Airport (KIA)"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Airline & Flight Number
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={flightAirline}
-                    onChange={(e) => setFlightAirline(e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="RwandAir">RwandAir</option>
-                    <option value="Ethiopian">Ethiopian</option>
-                    <option value="Qatar">Qatar Airways</option>
-                    <option value="KLM">KLM</option>
-                    <option value="Brussels">Brussels Airlines</option>
-                    <option value="Kenya Airways">Kenya Airways</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={flightNumber}
-                    onChange={(e) => setFlightNumber(e.target.value)}
-                    placeholder="WB 402"
-                    className={`${inputClass} font-mono font-semibold`}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Arrival Day
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value);
-                    setEndDate(e.target.value);
-                  }}
-                  className={`${inputClass} font-mono`}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Hotel or Drop-off Place
-                </label>
-                <input
-                  type="text"
-                  value={hotelDestination}
-                  onChange={(e) => setHotelDestination(e.target.value)}
-                  placeholder="e.g. Kigali Marriott Hotel"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  People & Bags
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={passengerCount}
-                    onChange={(e) => setPassengerCount(Number(e.target.value))}
-                    className={inputClass}
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                      <option key={n} value={n}>
-                        {n} People
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={luggageCount}
-                    onChange={(e) => setLuggageCount(Number(e.target.value))}
-                    className={inputClass}
-                  >
-                    {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-                      <option key={n} value={n}>
-                        {n} Bags
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : serviceType === 'safari' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Which Park?
-              </label>
-              <select
-                value={safariPark}
-                onChange={(e) => setSafariPark(e.target.value)}
-                className={inputClass}
-              >
-                <option value="Akagera National Park (Big 5 Safari)">
-                  Akagera National Park (Big 5 Safari)
-                </option>
-                <option value="Volcanoes National Park (Gorilla Trekking)">
-                  Volcanoes National Park (Gorillas)
-                </option>
-                <option value="Nyungwe National Park (Canopy Walk)">
-                  Nyungwe Forest Park (Canopy Walk)
-                </option>
-                <option value="Lake Kivu & Rubavu">Lake Kivu & Rubavu</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Start Day
-              </label>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Return Day
-              </label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Pick-up Place
-              </label>
-              <input
-                type="text"
-                value={pickupLocation}
-                onChange={(e) => setPickupLocation(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Return Place
-              </label>
-              <input
-                type="text"
-                value={returnLocation}
-                onChange={(e) => setReturnLocation(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Pick-up Day
-              </label>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Return Day
-              </label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className={`${inputClass} font-mono`}
-              />
-            </div>
-          </div>
-        )}
-      </ModalShell>
-
       <main className="flex-1">
-        {/* VIEW 1: HOMEPAGE (Airbnb-Inspired Clean Storefront) */}
+        {/* VIEW 1: HOMEPAGE */}
         {currentView === 'home' && (
-          <div className="space-y-8 pb-20">
-            {/* Mobile Centered Floating Search Pill (Matches clean Airbnb mobile entry) */}
-            <div className="lg:hidden px-4 pt-4">
-              <button
-                type="button"
-                onClick={() => setIsTripSearchModalOpen(true)}
-                className="w-full rounded-full bg-white dark:bg-[#1a2438] border border-slate-200/90 dark:border-slate-700 shadow-[0_6px_22px_rgba(0,0,0,0.08)] px-5 py-3 flex items-center justify-center gap-3 text-left cursor-pointer"
-              >
-                <Search className="w-4 h-4 text-slate-900 dark:text-white shrink-0" />
-                <div className="min-w-0 text-center">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
-                    {tr('Start your search')}
+          <div className="space-y-10 pb-20">
+            <section className="bg-gradient-to-b from-[#FFFFFF] via-[#F0F2F5] to-[#EFEAE2]/45 dark:from-[#151e30] dark:via-[#111927] dark:to-[#132229] border-b border-[#E9EDEF] dark:border-slate-700/75 py-12 sm:py-16 lg:py-20 px-4 sm:px-6">
+              <div className="max-w-5xl mx-auto text-center space-y-5">
+                <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+                  <span>
+                    {t({
+                      EN: 'Licensed Rwanda Car Rental',
+                      RW: 'Ikigo Cyemewe mu Rwanda',
+                      FR: 'Location agréée au Rwanda',
+                    })}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{tr('Airport Pickup')}</span>
+                </div>
+
+                <h1 className="kf-page-title text-4xl sm:text-5xl lg:text-[60px] text-[#111B21] dark:text-white max-w-4xl mx-auto leading-[1.03]">
+                  {t({
+                    EN: 'Rent the Right Car in ',
+                    RW: 'Kodesha Imodoka Ikubereye ',
+                    FR: 'Louez la voiture idéale ',
+                  })}
+                  <span className="text-[#059669] dark:text-emerald-400">
+                    {t({ EN: 'Rwanda.', RW: 'mu Rwanda.', FR: 'au Rwanda.' })}
+                  </span>
+                </h1>
+
+                <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
+                  {heroTagline}
+                </p>
+
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('adaptive-search');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="px-6 py-3 rounded-xl text-sm sm:text-base font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {t({
+                      EN: 'Find an Open Car',
+                      RW: 'Shaka Imodoka Iboneka',
+                      FR: 'Trouver une voiture libre',
+                    })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('vehicles')}
+                    className="px-6 py-3 rounded-xl text-sm sm:text-base font-bold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#111B21] dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {tr('Cars & Prices')} ({visibleVehicles.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('track')}
+                    className="px-4 py-3 rounded-xl text-sm sm:text-base font-bold text-[#059669] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {tr('Check Booking')} →
+                  </button>
+                </div>
+
+                {/* 3-step micro-guide for < 5-second clarity */}
+                <div className="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left max-w-3xl mx-auto">
+                  {[
+                    {
+                      step: '01',
+                      label: t({
+                        EN: 'Pick trip & dates below',
+                        RW: 'Hitamo urugendo n’amatariki',
+                        FR: 'Choisissez trajet et dates',
+                      }),
+                    },
+                    {
+                      step: '02',
+                      label: t({
+                        EN: 'Compare open cars & photos',
+                        RW: 'Reba imodoka ziboneka n’amafoto',
+                        FR: 'Comparez voitures et photos',
+                      }),
+                    },
+                    {
+                      step: '03',
+                      label: t({
+                        EN: 'Pay safely via MoMo or Card',
+                        RW: 'Ishyura na MoMo cyangwa Ikarita',
+                        FR: 'Payez par MoMo ou Carte',
+                      }),
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/75 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200"
+                    >
+                      <span className="font-mono font-semibold accent-text shrink-0">{item.step}</span>
+                      <span className="font-medium truncate">{item.label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-3 flex flex-wrap items-center justify-center gap-5 sm:gap-8 text-[13px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/75 max-w-4xl mx-auto">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>{tr('Zero Double Bookings')}</span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {serviceLabel(serviceType)} · {formatHumanDateRange(startDate, endDate)} · {days}d
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      {t({
+                        EN: 'Safety Checked Cars',
+                        RW: 'Imodoka Zisuzumwe',
+                        FR: 'Voitures contrôlées',
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      {t({
+                        EN: 'Official 18% Tax Receipt',
+                        RW: 'Inyemezabuguzi ya RRA (18%)',
+                        FR: 'Reçu fiscal officiel 18%',
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      {t({
+                        EN: '24/7 Road Help',
+                        RW: 'Ubufasha mu Muhanda 24/7',
+                        FR: 'Assistance 24h/7',
+                      })}
+                    </span>
                   </div>
                 </div>
-              </button>
-            </div>
+              </div>
+            </section>
 
-            {/* Single-Row Scrollable Category Strip with Clean Active Underline */}
-            <div className="border-b border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#111927]">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-6 sm:gap-8 overflow-x-auto pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {[
-                    { id: 'All', label: tr('All'), icon: Sparkles },
-                    { id: 'LandCruiser', label: 'Land Cruiser 4x4', icon: Compass },
-                    { id: 'RAV4', label: 'Toyota RAV4', icon: Car },
-                    { id: 'Safari Van', label: 'Safari Van', icon: Users },
-                    { id: 'Coaster', label: 'Coaster Bus', icon: Building },
-                    { id: 'Luxury Sedan', label: 'VIP Sedan', icon: ShieldCheck },
-                  ].map((tab) => {
+            {/* Adaptive Search Box */}
+            <section id="adaptive-search" className="max-w-5xl mx-auto px-4">
+              <div className={`${cardClass} p-5 sm:p-6 space-y-5`}>
+                <div className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg gap-1">
+                  {(
+                    [
+                      { id: 'self-drive', label: tr('Self-Drive'), icon: Car },
+                      { id: 'chauffeur', label: tr('With Driver'), icon: Users },
+                      { id: 'airport', label: tr('Airport Pickup'), icon: Plane },
+                      { id: 'safari', label: tr('Safari Trips'), icon: Compass },
+                    ] as const
+                  ).map((tab) => {
                     const Icon = tab.icon;
-                    const active = homeCategoryFilter === tab.id;
-                    const count =
-                      tab.id === 'All'
-                        ? visibleVehicles.length
-                        : visibleVehicles.filter((v) => v.category === tab.id).length;
-                    if (tab.id !== 'All' && count === 0) return null;
+                    const active = serviceType === tab.id;
                     return (
                       <button
                         key={tab.id}
                         type="button"
-                        onClick={() => setHomeCategoryFilter(tab.id)}
-                        className={`flex flex-col items-center gap-1.5 pb-3 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        onClick={() => setServiceType(tab.id)}
+                        className={`p-2.5 rounded-md text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
                           active
-                            ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white font-semibold'
-                            : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white font-semibold shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        <Icon className="w-5 h-5" />
-                        <span className="text-xs tracking-tight">{tab.label}</span>
+                        <Icon className="w-4 h-4 accent-text shrink-0" />
+                        <span>{tab.label}</span>
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Compact Currency Toggle on Desktop */}
-                <div className="hidden md:flex items-center gap-3 shrink-0 pb-1">
-                  <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/80">
+                {serviceType === 'airport' ? (
+                  <div className="space-y-4 text-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Airport
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value="Kigali International Airport (KIA)"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Airline & Flight Number
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            value={flightAirline}
+                            onChange={(e) => setFlightAirline(e.target.value)}
+                            className={inputClass}
+                          >
+                            <option value="RwandAir">RwandAir</option>
+                            <option value="Ethiopian">Ethiopian</option>
+                            <option value="Qatar">Qatar Airways</option>
+                            <option value="KLM">KLM</option>
+                            <option value="Brussels">Brussels Airlines</option>
+                            <option value="Kenya Airways">Kenya Airways</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={flightNumber}
+                            onChange={(e) => setFlightNumber(e.target.value)}
+                            placeholder="WB 402"
+                            className={`${inputClass} font-mono font-semibold`}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Arrival Day
+                        </label>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => {
+                            setStartDate(e.target.value);
+                            setEndDate(e.target.value);
+                          }}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Hotel or Drop-off Place
+                        </label>
+                        <input
+                          type="text"
+                          value={hotelDestination}
+                          onChange={(e) => setHotelDestination(e.target.value)}
+                          placeholder="e.g. Kigali Marriott Hotel"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          People & Bags
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            value={passengerCount}
+                            onChange={(e) => setPassengerCount(Number(e.target.value))}
+                            className={inputClass}
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                              <option key={n} value={n}>
+                                {n} People
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={luggageCount}
+                            onChange={(e) => setLuggageCount(Number(e.target.value))}
+                            className={inputClass}
+                          >
+                            {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                              <option key={n} value={n}>
+                                {n} Bags
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex items-center pt-5">
+                        <label className="flex items-center gap-2 cursor-pointer text-slate-800 dark:text-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={meetGreetSign}
+                            onChange={(e) => setMeetGreetSign(e.target.checked)}
+                            className="w-4 h-4 rounded"
+                          />
+                          <span>Driver holds your name sign at Gate 1</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                ) : serviceType === 'safari' ? (
+                  <div className="space-y-4 text-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Which Park?
+                        </label>
+                        <select
+                          value={safariPark}
+                          onChange={(e) => setSafariPark(e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="Akagera National Park (Big 5 Safari)">
+                            Akagera National Park (Big 5 Safari)
+                          </option>
+                          <option value="Volcanoes National Park (Gorilla Trekking)">
+                            Volcanoes National Park (Gorillas)
+                          </option>
+                          <option value="Nyungwe National Park (Canopy Walk)">
+                            Nyungwe Forest Park (Canopy Walk)
+                          </option>
+                          <option value="Lake Kivu & Rubavu">Lake Kivu & Rubavu</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Start Day
+                        </label>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          Return Day
+                        </label>
+                        <input
+                          type="date"
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-800 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={safariPopUpRoof}
+                          onChange={(e) => setSafariPopUpRoof(e.target.checked)}
+                          className="w-4 h-4 rounded"
+                        />
+                        <span>Open-up safari roof for photos</span>
+                      </label>
+                      <span className="font-mono font-semibold accent-text">{days} Days Trip</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm">
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Pick-up Place
+                      </label>
+                      <input
+                        type="text"
+                        value={pickupLocation}
+                        onChange={(e) => setPickupLocation(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Return Place
+                      </label>
+                      <input
+                        type="text"
+                        value={returnLocation}
+                        onChange={(e) => setReturnLocation(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Pick-up Day
+                      </label>
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Return Day
+                      </label>
+                      <input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                    <span>
+                      {formatHumanDateRange(startDate, endDate, { includeYear: true })} (
+                      <strong className="font-semibold text-slate-900 dark:text-white font-mono">
+                        {days} {tr('days')}
+                      </strong>
+                      )
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Trip: <strong className="font-semibold accent-text">{serviceLabel(serviceType)}</strong>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('vehicles')}
+                    className="px-5 py-2.5 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 transition-opacity cursor-pointer"
+                  >
+                    Show Open Cars ({visibleVehicles.length}) →
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Browse Available Cars & Real Photos (Platform Fonts + Airbnb-Style Clean Grid) */}
+            <section id="fleet-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+                <div>
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#F97316] dark:text-orange-400">
+                    {t({
+                      EN: 'Inspect Real Cars & Photos First',
+                      RW: 'Reba Imodoka n’Amafoto Mbere yo Gufata',
+                      FR: 'Explorez voitures et photos réelles avant de réserver',
+                    })}
+                  </span>
+                  <h2 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white leading-[1.06]">
+                    {t({
+                      EN: 'Browse Available Fleet & Cabin Photos',
+                      RW: 'Imodoka Ziboneka n’Amafoto y’Imbere',
+                      FR: 'Flotte disponible & photos intérieures',
+                    })}
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-3 self-start md:self-auto">
+                  <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80">
                     {(['RWF', 'USD'] as AppCurrency[]).map((curr) => {
                       const isActive = currency === curr;
                       return (
@@ -1257,7 +1381,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           key={curr}
                           type="button"
                           onClick={() => setCurrency(curr)}
-                          className={`px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                             isActive
                               ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
                               : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1268,62 +1392,59 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       );
                     })}
                   </div>
-                </div>
-              </div>
-            </div>
 
-            {/* Clean Photo-First Fleet Grid (Airbnb Card Rhythm) */}
-            <section id="fleet-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('vehicles')}
+                    className="text-sm font-semibold accent-text flex items-center gap-1 hover:underline cursor-pointer whitespace-nowrap"
+                  >
                     <span>
-                      {homeCategoryFilter === 'All'
-                        ? t({
-                            EN: 'Popular cars in Kigali',
-                            RW: 'Imodoka zikunzwe i Kigali',
-                            FR: 'Voitures populaires à Kigali',
-                          })
-                        : homeCategoryFilter}
+                      {tr('See all')} {visibleVehicles.length} {tr('cars')}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setCurrentView('vehicles')}
-                      aria-label={tr('See all cars')}
-                      className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    {formatHumanDateRange(startDate, endDate)} · {days} {tr('days')} · {serviceLabel(serviceType)}
-                  </p>
-                </div>
-
-                {/* Mobile compact currency toggle */}
-                <div className="flex md:hidden items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-full shrink-0">
-                  {(['RWF', 'USD'] as AppCurrency[]).map((curr) => {
-                    const isActive = currency === curr;
-                    return (
-                      <button
-                        key={curr}
-                        type="button"
-                        onClick={() => setCurrency(curr)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {curr === 'USD' ? '$' : 'RWF'}
-                      </button>
-                    );
-                  })}
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {/* Clean Borderless 2-Column Mobile / 3-4 Column Desktop Vehicle Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-6 sm:gap-y-8">
+              {/* Clean Single-Row Horizontal Category Strip (Platform Fonts + Icons) */}
+              <div className="border-b border-slate-200/80 dark:border-slate-700/75 flex items-center gap-5 sm:gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {[
+                  { id: 'All', label: tr('All Cars'), icon: Sparkles },
+                  { id: 'LandCruiser', label: 'Land Cruiser 4x4', icon: Compass },
+                  { id: 'RAV4', label: 'Toyota RAV4', icon: Car },
+                  { id: 'Safari Van', label: 'Safari Van', icon: Users },
+                  { id: 'Coaster', label: 'Coaster Bus', icon: Building },
+                  { id: 'Luxury Sedan', label: 'VIP Sedan', icon: ShieldCheck },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const active = homeCategoryFilter === tab.id;
+                  const count =
+                    tab.id === 'All'
+                      ? visibleVehicles.length
+                      : visibleVehicles.filter((v) => v.category === tab.id).length;
+                  if (tab.id !== 'All' && count === 0) return null;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setHomeCategoryFilter(tab.id)}
+                      className={`inline-flex items-center gap-2 pb-2.5 border-b-2 text-xs sm:text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'accent-border accent-text font-semibold'
+                          : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>
+                        {tab.label} ({count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Airbnb-Style Clean Photo-First Grid Using Platform Fonts */}
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
                 {(homeCategoryFilter === 'All'
                   ? visibleVehicles
                   : visibleVehicles.filter((v) => v.category === homeCategoryFilter)
@@ -1346,13 +1467,13 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           accentColor={activeThemeColor}
                           onImageClick={() => setQuickDetailVehicle(vehicle)}
                           topLeftSlot={
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-white shadow-xs">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#151e30]/90 text-[#111B21] dark:text-white shadow-xs">
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
                                   isAvailable ? 'bg-emerald-500' : 'bg-rose-500'
                                 }`}
                               />
-                              <span>{isAvailable ? tr('Available') : tr('Booked')}</span>
+                              <span>{isAvailable ? tr('Open') : tr('Booked')}</span>
                             </span>
                           }
                         />
@@ -1361,26 +1482,27 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <h3
                               onClick={() => setQuickDetailVehicle(vehicle)}
-                              className="text-[13px] sm:text-[15px] font-semibold text-slate-900 dark:text-white truncate cursor-pointer hover:underline"
+                              className="text-sm sm:text-base font-display font-bold text-[#111B21] dark:text-white truncate cursor-pointer hover:underline"
                             >
                               {vehicle.model_name}
                             </h3>
-                            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 shrink-0 tabular-nums">
-                              <span>{vehicle.seating_capacity}s</span>
+                            <span className="hidden sm:inline font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                              {vehicle.year || 2023}
                             </span>
                           </div>
 
                           <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 truncate">
-                            {tr(vehicle.transmission || 'Automatic')} · {tr(vehicle.fuel_type || 'Diesel')} · {vehicle.location || 'Kigali'}
+                            {vehicle.seating_capacity} {tr('Seats')} · {tr(vehicle.transmission || 'Automatic')} ·{' '}
+                            {tr(vehicle.fuel_type || 'Diesel')}
                           </p>
 
                           <div className="pt-1 flex items-center justify-between gap-2">
-                            <div className="text-xs sm:text-sm text-slate-900 dark:text-white tabular-nums truncate">
-                              <span className="font-semibold underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2">
+                            <div className="text-xs sm:text-sm text-[#111B21] dark:text-white font-mono tabular-nums truncate">
+                              <span className="font-semibold">
                                 {formatMoney(days > 1 ? tripTotalRwf : vehicle.daily_rate_rwf)}
                               </span>{' '}
-                              <span className="text-slate-500 dark:text-slate-400 font-normal">
-                                {days > 1 ? `for ${days}d` : '/ day'}
+                              <span className="font-sans text-slate-500 dark:text-slate-400 font-normal">
+                                {days > 1 ? `/ ${days} ${tr('days')}` : `/ ${tr('Per day:').replace(':', '').toLowerCase()}`}
                               </span>
                             </div>
 
@@ -1394,7 +1516,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                   : 'text-slate-400 cursor-not-allowed'
                               }`}
                             >
-                              {isAvailable ? tr('Book') : tr('Taken')}
+                              {isAvailable ? tr('Book') : tr('Booked')}
                             </button>
                           </div>
                         </div>
@@ -1402,181 +1524,196 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     );
                   })}
               </div>
-
-              {visibleVehicles.length > 8 && (
-                <div className="pt-2 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentView('vehicles')}
-                    className="px-6 py-2.5 rounded-full border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    {tr('See all')} {visibleVehicles.length} {tr('cars')} →
-                  </button>
-                </div>
-              )}
             </section>
 
-            {/* Interactive Ways to Travel */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {tr('Ways to travel in Rwanda')}
+            {/* 4 Ways to Travel */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
+              <div>
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+                  Ways to Travel
+                </span>
+                <h2 className="kf-page-title text-3xl sm:text-[42px] text-[#111B21] dark:text-white mt-1">
+                  What We <span className="text-[#059669] dark:text-emerald-400">Offer</span>
                 </h2>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-4 md:gap-4">
                 {[
                   {
-                    id: 'self-drive' as ServiceType,
                     icon: Car,
-                    title: tr('Drive Yourself'),
-                    body: 'Foreign & Rwandan licenses welcome. Flexible pickup across Kigali.',
+                    title: '01. Drive Yourself',
+                    body: 'Pick up a car and drive anywhere in Rwanda. Foreign licenses in English or French work for 90 days.',
                   },
                   {
-                    id: 'chauffeur' as ServiceType,
                     icon: Users,
-                    title: tr('With a Driver'),
-                    body: 'Experienced local drivers speaking English, French & Kinyarwanda.',
+                    title: '02. With a Driver',
+                    body: 'Friendly local drivers who speak English and Kinyarwanda and know every road across Rwanda.',
                   },
                   {
-                    id: 'airport' as ServiceType,
                     icon: Plane,
-                    title: tr('Airport Pickup'),
-                    body: 'Meet-and-greet at Kigali arrivals with free flight-delay wait.',
+                    title: '03. Airport Pickup',
+                    body: 'Your driver meets you right at Kigali Airport arrivals. Even if your plane is late, we wait at no extra cost.',
                   },
                   {
-                    id: 'safari' as ServiceType,
                     icon: Compass,
-                    title: tr('Safari & Parks'),
-                    body: 'Pop-up roof 4x4 Land Cruisers built for Akagera & Volcanoes.',
+                    title: '04. Safari & Parks',
+                    body: 'Strong 4x4 cars with open roofs for Akagera game drives and Volcanoes gorilla trips.',
                   },
                 ].map((svc) => {
                   const Icon = svc.icon;
-                  const active = serviceType === svc.id;
                   return (
-                    <button
-                      key={svc.id}
-                      type="button"
-                      onClick={() => {
-                        setServiceType(svc.id);
-                        setIsTripSearchModalOpen(true);
-                      }}
-                      className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
-                        active
-                          ? 'border-slate-900 dark:border-white bg-slate-50/70 dark:bg-[#1a2438]'
-                          : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#151e30] hover:border-slate-300 dark:hover:border-slate-700'
-                      }`}
+                    <div
+                      key={svc.title}
+                      className={`${cardClass} w-[74vw] max-w-[280px] shrink-0 snap-start md:w-auto md:max-w-none p-5 space-y-2.5`}
                     >
                       <Icon className="w-5 h-5 accent-text" />
-                      <div className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
-                        {svc.title}
-                      </div>
-                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {svc.body}
-                      </p>
-                    </button>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">{svc.title}</h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{svc.body}</p>
+                    </div>
                   );
                 })}
               </div>
             </section>
 
-            {/* Trust Guarantees, Reviews & Quick Booking Lookup */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-sm sm:text-base">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Zero Double-Bookings</span>
+            {/* Why Book Here + Testimonials + 4 Steps + Quick Check Booking */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+              <div className={`${cardClass} overflow-hidden`}>
+                <div className="p-6 border-b border-slate-100 dark:border-slate-700/75 grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>No Double-Bookings</span>
+                    </div>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Once you book a car, those dates lock right away so nobody else can take your car.
+                    </p>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Every reservation checks live fleet availability and locks your dates immediately.
-                  </p>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
+                      <FileText className="w-4 h-4 accent-text shrink-0" />
+                      <span>Official Tax Receipt</span>
+                    </div>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Every payment gives you an official Rwanda tax receipt for personal or work records.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
+                      <CreditCard className="w-4 h-4 accent-text shrink-0" />
+                      <span>Easy MoMo & Card Pay</span>
+                    </div>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Pay {depositPercent}% now or all at once using MTN MoMo, Airtel Money, bank transfer, or Visa/Mastercard.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-sm sm:text-base">
-                    <FileText className="w-4 h-4 accent-text shrink-0" />
-                    <span>Official 18% RRA Tax Receipt</span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Every payment issues an official Rwanda EBM receipt for personal or corporate expense claims.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-sm sm:text-base">
-                    <CreditCard className="w-4 h-4 accent-text shrink-0" />
-                    <span>MoMo, Airtel & Card Pay</span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Reserve with a {depositPercent}% deposit or pay in full via MTN MoMo, Airtel Money, or card.
-                  </p>
-                </div>
-              </div>
-
-              {companySettings?.storefront_reviews && companySettings.storefront_reviews.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {companySettings.storefront_reviews.slice(0, 3).map((rev) => (
-                    <div
-                      key={rev.id}
-                      className="p-4 rounded-2xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-800 text-sm space-y-2"
-                    >
-                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {rev.author_name}
-                        {rev.trip_label ? ` · ${rev.trip_label}` : ''}
+                {/* Customer Reviews (Dynamic per Company) */}
+                {companySettings?.storefront_reviews && companySettings.storefront_reviews.length > 0 ? (
+                  <div className="p-5 sm:p-6 flex overflow-x-auto snap-x snap-mandatory gap-3.5 md:grid md:grid-cols-3 md:gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                    {companySettings.storefront_reviews.slice(0, 3).map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="w-[80vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-2"
+                      >
+                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
+                        <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                          {rev.author_name}
+                          {rev.trip_label ? `, ${rev.trip_label}` : ''}
+                        </div>
                       </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">Real-Time Fleet Dispatch</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Confirmed bookings go straight to our dispatch queue with driver tracking and SMS/email updates.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">RRA EBM Tax Compliance</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Corporate and NGO clients receive official EBM receipts upon payment settlement.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
+                      <div className="font-semibold text-slate-900 dark:text-white">24/7 Kigali Desk Support</div>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                        Reach our local team anytime by phone, WhatsApp, or booking reference tracker.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4 Numbered Steps */}
+                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                  {[
+                    { n: '1', title: 'Pick trip type', text: 'Self-drive, driver, airport pickup, or safari.' },
+                    { n: '2', title: 'Pick a car', text: 'Check photos, seats, and open dates.' },
+                    { n: '3', title: 'Pay & confirm', text: `Pay ${depositPercent}% or full with MoMo or card.` },
+                    { n: '4', title: 'Get your pass', text: 'Receive pickup steps and driver phone.' },
+                  ].map((step) => (
+                    <div key={step.n} className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/30 text-sm">
+                      <span className="font-mono text-xl font-semibold block accent-text">{step.n}</span>
+                      <span className="font-semibold text-slate-900 dark:text-white block mt-0.5">
+                        {step.title}
+                      </span>
+                      <span className="text-[13px] text-slate-500 dark:text-slate-400">{step.text}</span>
                     </div>
                   ))}
                 </div>
-              )}
 
-              {/* Inline Check Booking Bar */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const found = lookupBookingByRefAndPhone(trackRefInput, trackPhoneInput);
-                  setTrackedBooking(found || null);
-                  setTrackError(
-                    found
-                      ? null
-                      : 'We could not find a booking with that code and phone number. Check your text message or call our help desk.'
-                  );
-                  setCurrentView('track');
-                }}
-                className="p-5 rounded-2xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end gap-3"
-              >
-                <div className="flex-1">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                    Booking code
-                  </label>
-                  <input
-                    type="text"
-                    value={trackRefInput}
-                    onChange={(e) => setTrackRefInput(e.target.value)}
-                    placeholder="bk-2026-089"
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <div className="flex-1">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                    Phone number
-                  </label>
-                  <input
-                    type="text"
-                    value={trackPhoneInput}
-                    onChange={(e) => setTrackPhoneInput(e.target.value)}
-                    placeholder="+250 788 123 456"
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-full text-sm font-semibold accent-bg hover:opacity-95 shrink-0 cursor-pointer"
+                {/* Inline Check Booking Bar */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const found = lookupBookingByRefAndPhone(trackRefInput, trackPhoneInput);
+                    setTrackedBooking(found || null);
+                    setTrackError(
+                      found
+                        ? null
+                        : 'We could not find a booking with that code and phone number. Check your text message or call our help desk.'
+                    );
+                    setCurrentView('track');
+                  }}
+                  className="p-5 bg-slate-50/80 dark:bg-[#151e30] flex flex-col sm:flex-row sm:items-end gap-3"
                 >
-                  Find my booking
-                </button>
-              </form>
+                  <div className="flex-1">
+                    <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                      Booking code
+                    </label>
+                    <input
+                      type="text"
+                      value={trackRefInput}
+                      onChange={(e) => setTrackRefInput(e.target.value)}
+                      placeholder="bk-2026-089"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                      Phone number
+                    </label>
+                    <input
+                      type="text"
+                      value={trackPhoneInput}
+                      onChange={(e) => setTrackPhoneInput(e.target.value)}
+                      placeholder="+250 788 123 456"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-lg text-sm font-semibold accent-bg hover:opacity-95 shrink-0 cursor-pointer"
+                  >
+                    Find my booking
+                  </button>
+                </form>
+              </div>
             </section>
 
             {/* Quick Questions */}
@@ -2089,7 +2226,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       })}
                     </div>
                   ) : (
-                    <div className="p-4 sm:p-6 grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-6 sm:gap-6">
+                    <div className="p-4 sm:p-6 grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
                       {filteredVehicles.map((vehicle) => {
                         const collision = checkBookingCollision(vehicle.id, startDate, endDate, bookings);
                         const isAvailable = !collision.hasCollision;
@@ -2107,13 +2244,13 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               accentColor={activeThemeColor}
                               onImageClick={() => setQuickDetailVehicle(vehicle)}
                               topLeftSlot={
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-white shadow-xs">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#151e30]/90 text-[#111B21] dark:text-white shadow-xs">
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full ${
                                       isAvailable ? 'bg-emerald-500' : 'bg-rose-500'
                                     }`}
                                   />
-                                  <span>{isAvailable ? tr('Available') : tr('Booked')}</span>
+                                  <span>{isAvailable ? tr('Open') : tr('Booked')}</span>
                                 </span>
                               }
                             />
@@ -2122,27 +2259,29 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               <div className="flex items-start justify-between gap-2">
                                 <h3
                                   onClick={() => setQuickDetailVehicle(vehicle)}
-                                  className="text-[13px] sm:text-[15px] font-semibold text-slate-900 dark:text-white truncate cursor-pointer hover:underline"
+                                  className="text-sm sm:text-base font-display font-bold text-[#111B21] dark:text-white truncate cursor-pointer hover:underline"
                                 >
                                   {vehicle.model_name}
                                 </h3>
-                                <span className="hidden sm:inline text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
-                                  {vehicle.seating_capacity}s
+                                <span className="hidden sm:inline font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                                  {vehicle.year || 2023}
                                 </span>
                               </div>
 
                               <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 truncate">
-                                {tr(vehicle.transmission || 'Automatic')} · {tr(vehicle.fuel_type || 'Diesel')} ·{' '}
-                                {vehicle.location || 'Kigali'}
+                                {vehicle.seating_capacity} {tr('Seats')} · {tr(vehicle.transmission || 'Automatic')} ·{' '}
+                                {tr(vehicle.fuel_type || 'Diesel')}
                               </p>
 
                               <div className="pt-1 flex items-center justify-between gap-2">
-                                <div className="text-xs sm:text-sm text-slate-900 dark:text-white tabular-nums truncate">
-                                  <span className="font-semibold underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2">
+                                <div className="text-xs sm:text-sm text-[#111B21] dark:text-white font-mono tabular-nums truncate">
+                                  <span className="font-semibold">
                                     {formatMoney(days > 1 ? tripTotalRwf : vehicle.daily_rate_rwf)}
                                   </span>{' '}
-                                  <span className="text-slate-500 dark:text-slate-400 font-normal">
-                                    {days > 1 ? `for ${days}d` : '/ day'}
+                                  <span className="font-sans text-slate-500 dark:text-slate-400 font-normal">
+                                    {days > 1
+                                      ? `/ ${days} ${tr('days')}`
+                                      : `/ ${tr('Per day:').replace(':', '').toLowerCase()}`}
                                   </span>
                                 </div>
 
@@ -2156,7 +2295,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                       : 'text-slate-400 cursor-not-allowed'
                                   }`}
                                 >
-                                  {isAvailable ? tr('Book') : tr('Taken')}
+                                  {isAvailable ? tr('Book') : tr('Booked')}
                                 </button>
                               </div>
                             </div>
