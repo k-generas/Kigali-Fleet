@@ -10,9 +10,10 @@ import {
 } from '../types';
 import { ColorTheme } from '../theme';
 import { calculateDays, findAlternativeAvailableVehicles } from '../utils/collision';
+import { isSelfDriveBookingMode, validateSelfDriveCredentials } from '../utils/selfDriveVerification';
 import { formatHumanDateRange, formatHumanDateTime } from '../utils/dates';
 import { useI18n } from '../utils/i18n';
-import { Plus, Search, ClipboardCheck, ArrowUpRight, ArrowDownLeft, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Plus, Search, ClipboardCheck, ArrowUpRight, ArrowDownLeft, ShieldCheck, AlertTriangle, RefreshCw, IdCard } from 'lucide-react';
 import { ModalShell } from './ModalShell';
 
 interface HandoversViewProps {
@@ -25,6 +26,7 @@ interface HandoversViewProps {
   onAddHandover: (
     inspection: Omit<VehicleHandoverInspection, 'id' | 'created_at'>
   ) => VehicleHandoverInspection;
+  onUpdateBooking?: (id: string, updates: Partial<Booking>) => void;
   onReplaceBookingVehicle?: (
     bookingId: string,
     nextVehicleId: string,
@@ -46,6 +48,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
   maintenance = [],
   currentUser,
   onAddHandover,
+  onUpdateBooking,
   onReplaceBookingVehicle,
   onOpenAgreement,
 }) => {
@@ -73,6 +76,7 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
   });
   const [damageNotes, setDamageNotes] = useState('');
   const [signatureConfirmed, setSignatureConfirmed] = useState(true);
+  const [selfDriveCounterVerified, setSelfDriveCounterVerified] = useState(false);
 
   const activeFormBooking = useMemo(
     () => bookings.find((b) => b.id === selectedBookingId) || bookings[0] || null,
@@ -87,9 +91,36 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
     [vehicles, activeFormBooking]
   );
 
+  const isActiveBookingSelfDrive = useMemo(
+    () =>
+      Boolean(
+        activeFormBooking &&
+          isSelfDriveBookingMode({
+            rentalMode: activeFormBooking.rental_mode,
+            serviceType: activeFormBooking.service_type,
+          })
+      ),
+    [activeFormBooking]
+  );
+
+  const activeSelfDriveValidation = useMemo(
+    () =>
+      validateSelfDriveCredentials({
+        isSelfDrive: isActiveBookingSelfDrive,
+        licenseNumber: activeFormBooking?.driver_license_number,
+        licenseExpiry: activeFormBooking?.driver_license_expiry,
+        idNumber: activeFormBooking?.customer_id_number,
+        startDate: activeFormBooking?.start_date,
+        endDate: activeFormBooking?.end_date,
+        licensePhotoUrl: activeFormBooking?.driver_license_photo_url,
+      }),
+    [isActiveBookingSelfDrive, activeFormBooking]
+  );
+
   const handleSelectBooking = (bkId: string) => {
     setSelectedBookingId(bkId);
     const bk = bookings.find((b) => b.id === bkId);
+    setSelfDriveCounterVerified(Boolean(bk?.driver_license_verified));
     if (bk) {
       const v = vehicles.find((veh) => veh.id === bk.vehicle_id);
       if (v) {
@@ -179,8 +210,33 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
       reasons.push('Insurance & Contrôle Technique papers must be confirmed in glovebox before release.');
     }
 
+    if (isActiveBookingSelfDrive) {
+      if (!activeSelfDriveValidation.valid) {
+        reasons.push(
+          activeSelfDriveValidation.summaryMessage ||
+            'Self-drive booking is missing a valid, unexpired driving license or National ID/Passport.'
+        );
+      } else if (!selfDriveCounterVerified && !activeFormBooking.driver_license_verified) {
+        reasons.push(
+          'Confirm physical inspection of the customer’s original driving license & ID before releasing keys.'
+        );
+      }
+    }
+
     return reasons;
-  }, [inspectionType, activeFormBooking, activeFormVehicle, maintenance, bookings, handovers, cleanliness, checklist]);
+  }, [
+    inspectionType,
+    activeFormBooking,
+    activeFormVehicle,
+    maintenance,
+    bookings,
+    handovers,
+    cleanliness,
+    checklist,
+    isActiveBookingSelfDrive,
+    activeSelfDriveValidation,
+    selfDriveCounterVerified,
+  ]);
 
   const replacementCandidates = useMemo(() => {
     if (!activeFormBooking || pickupReadinessBlockers.length === 0) return [];
@@ -249,6 +305,15 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
             }`
           : undefined,
     });
+
+    if (
+      inspectionType === 'pickup' &&
+      isActiveBookingSelfDrive &&
+      onUpdateBooking &&
+      !activeFormBooking.driver_license_verified
+    ) {
+      onUpdateBooking(activeFormBooking.id, { driver_license_verified: true });
+    }
 
     setIsNewInspectionOpen(false);
     setDamageNotes('');
@@ -644,6 +709,69 @@ export const HandoversView: React.FC<HandoversViewProps> = ({
             })}
           </select>
         </div>
+
+        {inspectionType === 'pickup' && isActiveBookingSelfDrive && activeFormBooking && (
+          <div className="p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-600/40 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 font-bold text-amber-900 dark:text-amber-100">
+                <IdCard className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Self-Drive License &amp; ID Counter Check</span>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded font-semibold ${
+                  activeSelfDriveValidation.valid
+                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {activeSelfDriveValidation.valid ? 'Docs on File' : 'Missing / Expired'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-700 dark:text-slate-200">
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">License No.</span>
+                <span className="font-mono font-semibold">
+                  {activeFormBooking.driver_license_number || 'Not recorded'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">License Expiry</span>
+                <span className="font-mono font-semibold">
+                  {activeFormBooking.driver_license_expiry || 'Not recorded'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">ID / Passport</span>
+                <span className="font-mono font-semibold">
+                  {activeFormBooking.customer_id_number || 'Not recorded'}
+                </span>
+              </div>
+            </div>
+
+            {activeFormBooking.driver_license_photo_url && (
+              <img
+                src={activeFormBooking.driver_license_photo_url}
+                alt="Customer driving license"
+                className="w-44 h-28 object-cover rounded-lg border border-amber-300 dark:border-amber-600/40"
+              />
+            )}
+
+            {activeSelfDriveValidation.valid && (
+              <label className="flex items-center gap-2.5 pt-1 cursor-pointer text-slate-900 dark:text-white font-medium">
+                <input
+                  type="checkbox"
+                  checked={selfDriveCounterVerified || Boolean(activeFormBooking.driver_license_verified)}
+                  onChange={(e) => setSelfDriveCounterVerified(e.target.checked)}
+                  className="w-4 h-4 rounded"
+                />
+                <span>
+                  I physically inspected the customer&apos;s original driving license and ID card at pickup.
+                </span>
+              </label>
+            )}
+          </div>
+        )}
 
         {swapFeedback && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-medium">

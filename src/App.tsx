@@ -1065,6 +1065,7 @@ export default function App() {
               currentUser={store.currentUser}
               currentTheme={store.currentTheme}
               onAddHandover={store.addHandoverInspection}
+              onUpdateBooking={store.updateBooking}
               onReplaceBookingVehicle={store.rescheduleBooking}
               onOpenAgreement={handleOpenRentalAgreement}
             />

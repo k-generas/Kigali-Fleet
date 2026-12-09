@@ -222,6 +222,11 @@ export interface Booking {
   deposit_rwf?: number;
   service_type?: DispatchServiceType;
   rental_mode?: 'Chauffeur Driven' | 'Self-Drive';
+  driver_license_number?: string;
+  driver_license_expiry?: string; // YYYY-MM-DD
+  customer_id_number?: string;
+  driver_license_photo_url?: string;
+  driver_license_verified?: boolean;
   passenger_count?: number;
   pickup_location?: string;
   pickup_lat?: number;

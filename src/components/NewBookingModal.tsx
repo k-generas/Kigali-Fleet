@@ -18,10 +18,17 @@ import {
   Trash2,
   RotateCcw,
   CloudUpload,
+  Upload,
+  IdCard,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { ModalShell } from './ModalShell';
+import {
+  isSelfDriveBookingMode,
+  validateSelfDriveCredentials,
+  compressLicenseImageFile,
+} from '../utils/selfDriveVerification';
 import {
   QueuedBookingEntry,
   FlushQueueSummary,
@@ -91,6 +98,12 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const [endDate, setEndDate] = useState(defaultEndDate);
   const [pickupTime, setPickupTime] = useState('09:00');
   const [serviceType, setServiceType] = useState<DispatchServiceType>('Airport Pickup');
+  const [rentalMode, setRentalMode] = useState<'Chauffeur Driven' | 'Self-Drive'>('Chauffeur Driven');
+  const [driverLicenseNumber, setDriverLicenseNumber] = useState('');
+  const [driverLicenseExpiry, setDriverLicenseExpiry] = useState('');
+  const [customerIdNumber, setCustomerIdNumber] = useState('');
+  const [driverLicensePhotoUrl, setDriverLicensePhotoUrl] = useState('');
+  const [licensePhotoError, setLicensePhotoError] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('+250 78');
@@ -137,6 +150,12 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     setEndDate(initialDate || getOffsetIsoDate(3));
     setPickupTime('09:00');
     setServiceType('Airport Pickup');
+    setRentalMode('Chauffeur Driven');
+    setDriverLicenseNumber('');
+    setDriverLicenseExpiry('');
+    setCustomerIdNumber('');
+    setDriverLicensePhotoUrl('');
+    setLicensePhotoError(null);
     setClientName('');
     setClientEmail('');
     setClientPhone('+250 78');
@@ -166,6 +185,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
           saved.clientEmail.trim().length > 0 ||
           saved.flightNumber.trim().length > 0 ||
           saved.notes.trim().length > 0 ||
+          Boolean(saved.driverLicenseNumber?.trim()) ||
+          Boolean(saved.customerIdNumber?.trim()) ||
           (saved.clientPhone.trim() !== '+250 78' && saved.clientPhone.trim().length > 0));
 
       if (saved && hasMeaningfulDraft) {
@@ -175,6 +196,15 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
         if (!initialDate && saved.endDate) setEndDate(saved.endDate);
         if (saved.pickupTime) setPickupTime(saved.pickupTime);
         if (saved.serviceType) setServiceType(saved.serviceType);
+        if (saved.rentalMode) {
+          setRentalMode(saved.rentalMode);
+        } else if (saved.serviceType === 'Self-Drive Rental') {
+          setRentalMode('Self-Drive');
+        }
+        if (saved.driverLicenseNumber) setDriverLicenseNumber(saved.driverLicenseNumber);
+        if (saved.driverLicenseExpiry) setDriverLicenseExpiry(saved.driverLicenseExpiry);
+        if (saved.customerIdNumber) setCustomerIdNumber(saved.customerIdNumber);
+        if (saved.driverLicensePhotoUrl) setDriverLicensePhotoUrl(saved.driverLicensePhotoUrl);
         setClientName(saved.clientName);
         setClientEmail(saved.clientEmail);
         setClientPhone(saved.clientPhone);
@@ -204,6 +234,8 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       clientEmail.trim().length > 0 ||
       flightNumber.trim().length > 0 ||
       notes.trim().length > 0 ||
+      driverLicenseNumber.trim().length > 0 ||
+      customerIdNumber.trim().length > 0 ||
       (clientPhone.trim() !== '+250 78' && clientPhone.trim().length > 0);
 
     const timer = window.setTimeout(() => {
@@ -215,6 +247,11 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
         endDate,
         pickupTime,
         serviceType,
+        rentalMode,
+        driverLicenseNumber,
+        driverLicenseExpiry,
+        customerIdNumber,
+        driverLicensePhotoUrl,
         clientName,
         clientEmail,
         clientPhone,
@@ -241,6 +278,11 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
     endDate,
     pickupTime,
     serviceType,
+    rentalMode,
+    driverLicenseNumber,
+    driverLicenseExpiry,
+    customerIdNumber,
+    driverLicensePhotoUrl,
     clientName,
     clientEmail,
     clientPhone,
@@ -323,6 +365,36 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       }).slice(0, 3)
     : [];
 
+  const isSelfDrive = isSelfDriveBookingMode({
+    rentalMode,
+    serviceType,
+  });
+
+  const selfDriveValidation = validateSelfDriveCredentials({
+    isSelfDrive,
+    licenseNumber: driverLicenseNumber,
+    licenseExpiry: driverLicenseExpiry,
+    idNumber: customerIdNumber,
+    startDate,
+    endDate,
+    licensePhotoUrl: driverLicensePhotoUrl,
+  });
+
+  const handleLicensePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLicensePhotoError(null);
+    try {
+      const compressed = await compressLicenseImageFile(file);
+      setDriverLicensePhotoUrl(compressed);
+    } catch (err) {
+      setLicensePhotoError(
+        err instanceof Error ? err.message : 'Could not attach driving license photo.'
+      );
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -338,6 +410,14 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       return;
     }
 
+    if (!selfDriveValidation.valid) {
+      setSubmissionError(
+        selfDriveValidation.summaryMessage ||
+          'Self-Drive rentals require a valid, unexpired driving license and National ID/Passport.'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const result = await onSubmitBooking({
@@ -345,11 +425,17 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
         client_email: clientEmail.trim(),
         client_phone: clientPhone.trim(),
         vehicle_id: vehicleId,
-        driver_id: driverId || 'unassigned',
+        driver_id: isSelfDrive ? 'unassigned' : driverId || 'unassigned',
         start_date: startDate,
         end_date: endDate,
         pickup_time: pickupTime,
         service_type: serviceType,
+        rental_mode: isSelfDrive ? 'Self-Drive' : 'Chauffeur Driven',
+        driver_license_number: driverLicenseNumber.trim() || undefined,
+        driver_license_expiry: driverLicenseExpiry.trim() || undefined,
+        customer_id_number: customerIdNumber.trim() || undefined,
+        driver_license_photo_url: driverLicensePhotoUrl || undefined,
+        driver_license_verified: false,
         total_rwf: totalRwf,
         flight_number: flightNumber || undefined,
         flight_status: flightNumber ? 'Scheduled' : undefined,
@@ -647,7 +733,16 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               </label>
               <select
                 value={serviceType}
-                onChange={(e) => setServiceType(e.target.value as DispatchServiceType)}
+                onChange={(e) => {
+                  const next = e.target.value as DispatchServiceType;
+                  setServiceType(next);
+                  if (next === 'Self-Drive Rental') {
+                    setRentalMode('Self-Drive');
+                    setDriverId('');
+                  } else {
+                    setRentalMode('Chauffeur Driven');
+                  }
+                }}
                 className={inputCls}
               >
                 <option value="Airport Pickup">Airport Pickup</option>
@@ -658,6 +753,174 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
               </select>
             </div>
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Rental Mode
+              </label>
+              <div className="grid grid-cols-2 bg-slate-100 dark:bg-[#151e30] p-1 rounded-xl border border-slate-200 dark:border-slate-700 gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('Chauffeur Driven');
+                    if (serviceType === 'Self-Drive Rental') {
+                      setServiceType('Chauffeur Transfer');
+                    }
+                  }}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    !isSelfDrive
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Chauffeur Driven
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRentalMode('Self-Drive');
+                    setServiceType('Self-Drive Rental');
+                    setDriverId('');
+                  }}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isSelfDrive
+                      ? 'bg-white dark:bg-[#1a2438] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Self-Drive (Customer)
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                Choose driver ({drivers.length})
+              </label>
+              {isSelfDrive ? (
+                <div className="px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-600/40 text-xs text-amber-900 dark:text-amber-200">
+                  Self-Drive active — no company driver assigned.
+                </div>
+              ) : (
+                <select
+                  value={driverId}
+                  onChange={(e) => setDriverId(e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="">Assign later via Dispatch Center</option>
+                  {drivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.phone}) · {d.language} · {d.status}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          {isSelfDrive && (
+            <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-600/40 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-100">
+                  <IdCard className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Self-Drive License &amp; Identity Verification (Required)</span>
+                </div>
+                {selfDriveValidation.valid ? (
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Valid License Details
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                    {selfDriveValidation.status === 'expired' || selfDriveValidation.status === 'expires_mid_trip'
+                      ? 'Expired / Invalid Dates'
+                      : 'Required Before Booking'}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                    Driving License No. *
+                  </label>
+                  <input
+                    type="text"
+                    required={isSelfDrive}
+                    placeholder="DL-RWA-2022-881"
+                    value={driverLicenseNumber}
+                    onChange={(e) => setDriverLicenseNumber(e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                    License Expiry *
+                  </label>
+                  <input
+                    type="date"
+                    required={isSelfDrive}
+                    min={startDate || undefined}
+                    value={driverLicenseExpiry}
+                    onChange={(e) => setDriverLicenseExpiry(e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+                    National ID / Passport *
+                  </label>
+                  <input
+                    type="text"
+                    required={isSelfDrive}
+                    placeholder="1198980012345678"
+                    value={customerIdNumber}
+                    onChange={(e) => setCustomerIdNumber(e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              </div>
+
+              {!selfDriveValidation.valid && selfDriveValidation.summaryMessage && (
+                <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">
+                  {selfDriveValidation.summaryMessage}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-600/50 bg-white dark:bg-[#151e30] text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-amber-50 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{driverLicensePhotoUrl ? 'Replace License Photo' : 'Attach License Photo (optional)'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handleLicensePhotoUpload(e)}
+                    className="sr-only"
+                  />
+                </label>
+
+                {driverLicensePhotoUrl && (
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={driverLicensePhotoUrl}
+                      alt="License preview"
+                      className="w-16 h-10 object-cover rounded border border-amber-300 dark:border-amber-600/50"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDriverLicensePhotoUrl('')}
+                      className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+              {licensePhotoError && (
+                <p className="text-xs text-rose-700 dark:text-rose-300">{licensePhotoError}</p>
+              )}
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -696,24 +959,6 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
                   );
                 })
               )}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-              Choose driver ({drivers.length})
-            </label>
-            <select
-              value={driverId}
-              onChange={(e) => setDriverId(e.target.value)}
-              className={inputCls}
-            >
-              <option value="">Assign later via Dispatch Center</option>
-              {drivers.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.phone}) · {d.language} · {d.status}
-                </option>
-              ))}
             </select>
           </div>
 

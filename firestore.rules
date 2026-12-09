@@ -224,8 +224,9 @@ service cloud.firestore {
       return data.keys().hasAll(['client_name', 'vehicle_id', 'driver_id', 'start_date', 'end_date', 'total_rwf', 'status']) &&
         data.keys().hasOnly([
           'id', 'booking_ref', 'company_id', 'branch_id', 'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
-          'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode', 'passenger_count',
-          'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time',
+          'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode',
+          'driver_license_number', 'driver_license_expiry', 'customer_id_number', 'driver_license_photo_url', 'driver_license_verified',
+          'passenger_count', 'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time',
           'flight_number', 'flight_status',
           'flight_delay_minutes', 'flight_origin', 'destination', 'status',
           'dispatch_status', 'payment_status', 'payment_method', 'refund_status', 'cancellation_reason', 'notes',
@@ -246,7 +247,17 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'client_phone', 50) &&
         isOptionalNumber(data, 'deposit_rwf') &&
         isOptionalBoundedString(data, 'service_type', 60) &&
-        isOptionalBoundedString(data, 'rental_mode', 40) &&
+        (!('rental_mode' in data) || data.rental_mode in ['Chauffeur Driven', 'Self-Drive']) &&
+        isOptionalBoundedString(data, 'driver_license_number', 80) &&
+        isOptionalBoundedString(data, 'driver_license_expiry', 20) &&
+        isOptionalBoundedString(data, 'customer_id_number', 80) &&
+        isOptionalBoundedString(data, 'driver_license_photo_url', 250000) &&
+        isOptionalBool(data, 'driver_license_verified') &&
+        (!(('rental_mode' in data && data.rental_mode == 'Self-Drive') || ('service_type' in data && data.service_type == 'Self-Drive Rental')) || (
+          ('driver_license_number' in data) && data.driver_license_number is string && data.driver_license_number.size() >= 4 && data.driver_license_number.size() <= 80 &&
+          ('driver_license_expiry' in data) && data.driver_license_expiry is string && data.driver_license_expiry.size() >= 8 && data.driver_license_expiry.size() <= 20 &&
+          ('customer_id_number' in data) && data.customer_id_number is string && data.customer_id_number.size() >= 4 && data.customer_id_number.size() <= 80
+        )) &&
         isOptionalNumber(data, 'passenger_count') &&
         isOptionalBoundedString(data, 'pickup_location', 200) &&
         isOptionalGeoCoord(data, 'pickup_lat') &&
@@ -1147,11 +1158,19 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly(['flight_status', 'flight_delay_minutes']) ||
               incoming().diff(existing()).affectedKeys().hasOnly(['handover_pickup_id']) ||
               incoming().diff(existing()).affectedKeys().hasOnly(['handover_return_id', 'status']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['driver_license_verified']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'driver_license_number', 'driver_license_expiry', 'customer_id_number',
+                'driver_license_photo_url', 'driver_license_verified'
+              ]) ||
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'branch_id', 'booking_ref', 'client_name', 'client_email', 'client_phone', 'vehicle_id', 'driver_id',
-                'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode', 'passenger_count',
-                'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time', 'destination', 'status',
-                'dispatch_status', 'payment_status', 'payment_method', 'refund_status', 'cancellation_reason', 'notes'
+                'start_date', 'end_date', 'total_rwf', 'deposit_rwf', 'service_type', 'rental_mode',
+                'driver_license_number', 'driver_license_expiry', 'customer_id_number',
+                'driver_license_photo_url', 'driver_license_verified',
+                'passenger_count', 'pickup_location', 'pickup_lat', 'pickup_lng', 'pickup_time',
+                'destination', 'status', 'dispatch_status', 'payment_status', 'payment_method',
+                'refund_status', 'cancellation_reason', 'notes'
               ])
             ))
           )

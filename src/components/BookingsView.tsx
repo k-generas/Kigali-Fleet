@@ -22,6 +22,7 @@ import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
 import { checkBookingCollision, checkDriverCollision, calculateDays } from '../utils/collision';
+import { isSelfDriveBookingMode, validateSelfDriveCredentials } from '../utils/selfDriveVerification';
 import { ModalShell } from './ModalShell';
 import type { QueuedBookingEntry, FlushQueueSummary } from '../services/offlineBookingQueue';
 
@@ -599,7 +600,21 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                               {vehicle.plate_number}
                             </span>
                           )}
-                          {driver ? (
+                          {isSelfDriveBookingMode({
+                            rentalMode: b.rental_mode,
+                            serviceType: b.service_type,
+                          }) ? (
+                            <span
+                              className={`text-xs font-semibold inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                                b.driver_license_verified
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              <span>Self-Drive</span>
+                              {b.driver_license_number ? ` · ${b.driver_license_number}` : ''}
+                            </span>
+                          ) : driver ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400">
                               {driver.name}
                             </span>
@@ -942,6 +957,75 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
             {(() => {
               const driver = drivers.find((d) => d.id === selectedBookingDetails.driver_id);
+              const isSelfDrive = isSelfDriveBookingMode({
+                rentalMode: selectedBookingDetails.rental_mode,
+                serviceType: selectedBookingDetails.service_type,
+              });
+              if (isSelfDrive) {
+                return (
+                  <div className="p-4 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-600/40 rounded-xl space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                        Self-Drive (Customer Drives)
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                          selectedBookingDetails.driver_license_verified
+                            ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {selectedBookingDetails.driver_license_verified ? 'Verified' : 'Counter Check Pending'}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-700 dark:text-slate-200 space-y-0.5">
+                      <div>
+                        License:{' '}
+                        <strong className="font-mono">
+                          {selectedBookingDetails.driver_license_number || 'Missing'}
+                        </strong>
+                        {selectedBookingDetails.driver_license_expiry && (
+                          <span className="text-slate-500 dark:text-slate-400 font-mono">
+                            {' '}
+                            (Exp: {selectedBookingDetails.driver_license_expiry})
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        ID / Passport:{' '}
+                        <strong className="font-mono">
+                          {selectedBookingDetails.customer_id_number || 'Missing'}
+                        </strong>
+                      </div>
+                    </div>
+                    {onUpdateBooking && !selectedBookingDetails.driver_license_verified && (
+                      <button
+                        type="button"
+                        disabled={
+                          !validateSelfDriveCredentials({
+                            isSelfDrive: true,
+                            licenseNumber: selectedBookingDetails.driver_license_number,
+                            licenseExpiry: selectedBookingDetails.driver_license_expiry,
+                            idNumber: selectedBookingDetails.customer_id_number,
+                            startDate: selectedBookingDetails.start_date,
+                            endDate: selectedBookingDetails.end_date,
+                          }).valid
+                        }
+                        onClick={() => {
+                          onUpdateBooking(selectedBookingDetails.id, { driver_license_verified: true });
+                          setSelectedBookingDetails({
+                            ...selectedBookingDetails,
+                            driver_license_verified: true,
+                          });
+                        }}
+                        className="mt-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold"
+                      >
+                        Mark License Verified
+                      </button>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <div className="p-4 bg-slate-50/90 dark:bg-slate-800/40 rounded-xl space-y-1">
                   <div className="text-xs text-slate-500 dark:text-slate-400">Driver</div>
@@ -956,6 +1040,24 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               );
             })()}
           </div>
+
+          {selectedBookingDetails.driver_license_photo_url && (
+            <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/75 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Uploaded Driving License Photo
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Match face and license number with original card at key release.
+                </div>
+              </div>
+              <img
+                src={selectedBookingDetails.driver_license_photo_url}
+                alt="Customer driving license"
+                className="w-32 h-20 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
+              />
+            </div>
+          )}
 
           {selectedBookingDetails.flight_number && (
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 space-y-2 text-xs">

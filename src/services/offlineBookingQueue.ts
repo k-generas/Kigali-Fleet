@@ -32,6 +32,11 @@ export interface OfflineBookingDraft {
   endDate: string;
   pickupTime: string;
   serviceType: DispatchServiceType;
+  rentalMode?: 'Chauffeur Driven' | 'Self-Drive';
+  driverLicenseNumber?: string;
+  driverLicenseExpiry?: string;
+  customerIdNumber?: string;
+  driverLicensePhotoUrl?: string;
   clientName: string;
   clientEmail: string;
   clientPhone: string;

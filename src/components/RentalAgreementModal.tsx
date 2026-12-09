@@ -205,7 +205,19 @@ Fuel Rule: Return with the same fuel level.
                 <p><strong className="font-semibold text-slate-900 dark:text-white">Full Name:</strong> {booking.client_name}</p>
                 <p><strong className="font-semibold text-slate-900 dark:text-white">Phone:</strong> <span className="font-mono">{booking.client_phone}</span></p>
                 <p><strong className="font-semibold text-slate-900 dark:text-white">Email:</strong> {booking.client_email}</p>
-                <p><strong className="font-semibold text-slate-900 dark:text-white">ID / Passport:</strong> Checked at car pickup</p>
+                <p>
+                  <strong className="font-semibold text-slate-900 dark:text-white">ID / Passport:</strong>{' '}
+                  <span className="font-mono">{booking.customer_id_number || 'Checked at car pickup'}</span>
+                </p>
+                {booking.driver_license_number && (
+                  <p>
+                    <strong className="font-semibold text-slate-900 dark:text-white">Driving License:</strong>{' '}
+                    <span className="font-mono">
+                      {booking.driver_license_number}
+                      {booking.driver_license_expiry ? ` (Exp ${booking.driver_license_expiry})` : ''}
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
           </div>

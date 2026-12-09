@@ -112,6 +112,11 @@ import {
   type MaintenanceDueAlert,
 } from '../utils/maintenanceAlerts';
 import {
+  isSelfDriveBookingMode,
+  normalizeDocumentIdentifier,
+  validateSelfDriveCredentials,
+} from '../utils/selfDriveVerification';
+import {
   buildDispatchEventRecord,
   evaluateDriverEligibility,
   evaluateVehicleEligibility,
@@ -2019,6 +2024,28 @@ export function useFleetStore() {
       }
     }
 
+    // 1b. Self-drive license & identity enforcement (online & offline bookings)
+    const isSelfDriveRequest = isSelfDriveBookingMode({
+      rentalMode: newBooking.rental_mode,
+      serviceType: newBooking.service_type,
+    });
+    const licenseValidation = validateSelfDriveCredentials({
+      isSelfDrive: isSelfDriveRequest,
+      licenseNumber: newBooking.driver_license_number,
+      licenseExpiry: newBooking.driver_license_expiry,
+      idNumber: newBooking.customer_id_number,
+      startDate: newBooking.start_date,
+      endDate: newBooking.end_date,
+      licensePhotoUrl: newBooking.driver_license_photo_url,
+    });
+    if (!licenseValidation.valid) {
+      const msg =
+        licenseValidation.summaryMessage ||
+        'Valid unexpired driving license and National ID/Passport are required for self-drive bookings.';
+      recordAttemptLog(msg);
+      return { success: false, error: msg };
+    }
+
     // 2. Local Collision Guard check (against cached + queued offline bookings, turnaround buffer & active maintenance)
     const collision = checkBookingCollision(
       newBooking.vehicle_id,
@@ -2060,11 +2087,22 @@ export function useFleetStore() {
       ? 'Awaiting acceptance'
       : 'Unassigned';
 
+    const normalizedLicenseNumber = normalizeDocumentIdentifier(newBooking.driver_license_number);
+    const normalizedIdNumber = normalizeDocumentIdentifier(newBooking.customer_id_number);
+    const normalizedLicenseExpiry = (newBooking.driver_license_expiry || '').trim();
+    const normalizedPhotoUrl = (newBooking.driver_license_photo_url || '').trim();
+
     const createdBooking: Booking = {
       ...newBooking,
       company_id: companyId,
-      driver_id: normalizedDriverId,
+      driver_id: isSelfDriveRequest ? 'unassigned' : normalizedDriverId,
+      rental_mode: newBooking.rental_mode || (isSelfDriveRequest ? 'Self-Drive' : 'Chauffeur Driven'),
       service_type: newBooking.service_type || inferredService,
+      driver_license_number: normalizedLicenseNumber || undefined,
+      driver_license_expiry: normalizedLicenseExpiry || undefined,
+      customer_id_number: normalizedIdNumber || undefined,
+      driver_license_photo_url: normalizedPhotoUrl || undefined,
+      driver_license_verified: newBooking.driver_license_verified ?? false,
       id: generateUniqueId('bk'),
       dispatch_status: initialDispatchStatus,
       created_at: new Date().toISOString(),

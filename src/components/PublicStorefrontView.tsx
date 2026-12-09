@@ -36,6 +36,9 @@ import {
   RotateCcw,
   Luggage,
   HelpCircle,
+  Upload,
+  ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
 import {
@@ -43,6 +46,11 @@ import {
   getVehicleImageUrl,
   getVehicleCustomerSummary,
 } from '../utils/vehicleImages';
+import {
+  isSelfDriveBookingMode,
+  validateSelfDriveCredentials,
+  compressLicenseImageFile,
+} from '../utils/selfDriveVerification';
 import { VehiclePhotoGallery } from './VehiclePhotoGallery';
 import { AppCurrency, useI18n } from '../utils/i18n';
 import { LanguageIconMenu } from './LanguageIconMenu';
@@ -195,7 +203,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [specialRequests, setSpecialRequests] = useState('');
 
   const [drivingLicenseNumber, setDrivingLicenseNumber] = useState('');
+  const [drivingLicenseExpiry, setDrivingLicenseExpiry] = useState('');
   const [passportNumber, setPassportNumber] = useState('');
+  const [licensePhotoUrl, setLicensePhotoUrl] = useState('');
+  const [licensePhotoError, setLicensePhotoError] = useState<string | null>(null);
+  const [step4Error, setStep4Error] = useState<string | null>(null);
 
   const [addonChauffeur, setAddonChauffeur] = useState(false);
   const [addonChildSeat, setAddonChildSeat] = useState(false);
@@ -387,15 +399,62 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isSelfDriveBooking = isSelfDriveBookingMode({
+    serviceType,
+    addonChauffeur,
+  });
+
+  const selfDriveValidation = validateSelfDriveCredentials({
+    isSelfDrive: isSelfDriveBooking,
+    licenseNumber: drivingLicenseNumber,
+    licenseExpiry: drivingLicenseExpiry,
+    idNumber: passportNumber,
+    startDate,
+    endDate,
+    licensePhotoUrl,
+  });
+
+  const handleLicensePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLicensePhotoError(null);
+    try {
+      const compressed = await compressLicenseImageFile(file);
+      setLicensePhotoUrl(compressed);
+      setStep4Error(null);
+    } catch (err) {
+      setLicensePhotoError(
+        err instanceof Error ? err.message : 'Could not attach driving license photo.'
+      );
+    }
+  };
+
   const handleConfirmReservation = async () => {
     if (!selectedVehicle || isSubmittingBooking) return;
     if (!clientName.trim() || !clientPhone.trim() || !clientEmail.trim()) {
       setSubmissionError('Please enter your full name, phone number, and email address before confirming.');
       return;
     }
+    if (!selfDriveValidation.valid) {
+      setSubmissionError(
+        selfDriveValidation.summaryMessage ||
+          'Please enter a valid, unexpired driving license and National ID or Passport for self-drive rental.'
+      );
+      return;
+    }
     setIsSubmittingBooking(true);
     setSubmissionError(null);
     setAlternativeVehicles([]);
+
+    const resolvedServiceType =
+      serviceType === 'airport'
+        ? 'Airport Pickup'
+        : serviceType === 'safari'
+        ? 'Safari Expedition'
+        : serviceType === 'chauffeur' || addonChauffeur
+        ? 'Chauffeur Transfer'
+        : 'Self-Drive Rental';
 
     const collision = checkBookingCollision(selectedVehicle.id, startDate, endDate, bookings);
     if (collision.hasCollision) {
@@ -404,14 +463,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         findAlternativeAvailableVehicles({
           startDate,
           endDate,
-          serviceType:
-            serviceType === 'airport'
-              ? 'Airport Pickup'
-              : serviceType === 'safari'
-              ? 'Safari Expedition'
-              : serviceType === 'chauffeur'
-              ? 'Chauffeur Transfer'
-              : 'Self-Drive Rental',
+          serviceType: resolvedServiceType,
           preferredCategory: selectedVehicle.category,
           passengerCount,
           excludeVehicleId: selectedVehicle.id,
@@ -450,14 +502,13 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         end_date: endDate,
         total_rwf: grandTotalRwf,
         deposit_rwf: paymentOption === 'deposit' ? depositToPayNowRwf : undefined,
-        service_type:
-          serviceType === 'airport'
-            ? 'Airport Pickup'
-            : serviceType === 'safari'
-            ? 'Safari Expedition'
-            : serviceType === 'chauffeur'
-            ? 'Chauffeur Transfer'
-            : 'Self-Drive Rental',
+        service_type: resolvedServiceType,
+        rental_mode: isSelfDriveBooking ? 'Self-Drive' : 'Chauffeur Driven',
+        driver_license_number: drivingLicenseNumber.trim() || undefined,
+        driver_license_expiry: drivingLicenseExpiry.trim() || undefined,
+        customer_id_number: passportNumber.trim() || undefined,
+        driver_license_photo_url: licensePhotoUrl || undefined,
+        driver_license_verified: false,
         destination: effectiveDestination,
         flight_number:
           serviceType === 'airport' && (flightAirline || flightNumber)
@@ -3012,57 +3063,198 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     Step 4: License & ID
                   </h2>
                   <p className="text-slate-500 dark:text-slate-400 mt-1">
-                    {serviceType === 'self-drive'
-                      ? 'Needed for driving insurance in Rwanda.'
-                      : 'Needed so your driver can confirm it is you at pickup.'}
+                    {isSelfDriveBooking
+                      ? 'Required for Self-Drive insurance & trust verification in Rwanda. Bring the original cards at pickup.'
+                      : 'Optional for chauffeur-driven trips — helps your driver confirm it is you at pickup.'}
                   </p>
                 </div>
 
+                {isSelfDriveBooking && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      You selected <strong>Drive Yourself (Self-Drive)</strong>. We enforce an unexpired driving license and matching National ID or Passport before confirming your car.
+                    </span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Driving License Number</label>
+                    <label className="block text-[13px] font-medium mb-1">
+                      Driving License Number {isSelfDriveBooking ? '*' : '(optional)'}
+                    </label>
                     <input
                       type="text"
+                      required={isSelfDriveBooking}
                       value={drivingLicenseNumber}
-                      onChange={(e) => setDrivingLicenseNumber(e.target.value)}
+                      onChange={(e) => {
+                        setDrivingLicenseNumber(e.target.value);
+                        setStep4Error(null);
+                      }}
                       placeholder="DL-RWA-2022-881"
                       className={`${inputClass} font-mono`}
                     />
+                    {isSelfDriveBooking && selfDriveValidation.errors.licenseNumber && step4Error && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                        {selfDriveValidation.errors.licenseNumber}
+                      </p>
+                    )}
                   </div>
+
                   <div>
-                    <label className="block text-[13px] font-medium mb-1">Passport or National ID</label>
+                    <label className="block text-[13px] font-medium mb-1">
+                      License Expiry Date {isSelfDriveBooking ? '*' : '(optional)'}
+                    </label>
                     <input
-                      type="text"
-                      value={passportNumber}
-                      onChange={(e) => setPassportNumber(e.target.value)}
-                      placeholder="1198980012345678"
+                      type="date"
+                      required={isSelfDriveBooking}
+                      min={startDate || undefined}
+                      value={drivingLicenseExpiry}
+                      onChange={(e) => {
+                        setDrivingLicenseExpiry(e.target.value);
+                        setStep4Error(null);
+                      }}
                       className={`${inputClass} font-mono`}
                     />
+                    {isSelfDriveBooking && selfDriveValidation.errors.licenseExpiry && (step4Error || drivingLicenseExpiry) && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                        {selfDriveValidation.errors.licenseExpiry}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-[13px] font-medium mb-1">
+                      Passport or National ID {isSelfDriveBooking ? '*' : '(optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      required={isSelfDriveBooking}
+                      value={passportNumber}
+                      onChange={(e) => {
+                        setPassportNumber(e.target.value);
+                        setStep4Error(null);
+                      }}
+                      placeholder="1198980012345678 or PC123456"
+                      className={`${inputClass} font-mono`}
+                    />
+                    {isSelfDriveBooking && selfDriveValidation.errors.idNumber && step4Error && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                        {selfDriveValidation.errors.idNumber}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className={`${subBoxClass} p-4 flex items-center justify-between`}>
-                  <div>
-                    <span className="font-semibold text-slate-900 dark:text-white block">ID Status</span>
-                    <span className="text-slate-500 dark:text-slate-400">Kept private and safe</span>
+                {/* Optional Driving License Photo Upload for faster counter clearance */}
+                <div className={`${subBoxClass} p-4 space-y-2.5`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-semibold text-slate-900 dark:text-white block">
+                        Driving License Photo (optional, speeds up key pickup)
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Upload a clear front photo of your license so staff can pre-verify before you arrive.
+                      </span>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a2438] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{licensePhotoUrl ? 'Replace Photo' : 'Upload License'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleLicensePhotoSelected(e)}
+                        className="sr-only"
+                      />
+                    </label>
                   </div>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Checked</span>
-                  </span>
+
+                  {licensePhotoError && (
+                    <div className="text-xs text-rose-600 dark:text-rose-400">{licensePhotoError}</div>
+                  )}
+
+                  {licensePhotoUrl && (
+                    <div className="flex items-center gap-3 pt-1">
+                      <img
+                        src={licensePhotoUrl}
+                        alt="Uploaded driving license preview"
+                        className="w-28 h-18 object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setLicensePhotoUrl('')}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove photo</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
+
+                <div className={`${subBoxClass} p-4 flex items-center justify-between gap-3`}>
+                  <div>
+                    <span className="font-semibold text-slate-900 dark:text-white block">Verification Status</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {isSelfDriveBooking
+                        ? 'Staff will match original license & ID at car handover'
+                        : 'Chauffeur included — ID checked privately at pickup'}
+                    </span>
+                  </div>
+                  {!isSelfDriveBooking ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5 shrink-0">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Chauffeur Mode</span>
+                    </span>
+                  ) : selfDriveValidation.valid ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5 shrink-0">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Details Ready</span>
+                    </span>
+                  ) : selfDriveValidation.status === 'expired' || selfDriveValidation.status === 'expires_mid_trip' ? (
+                    <span className="text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1.5 shrink-0">
+                      <ShieldAlert className="w-4 h-4" />
+                      <span>Expired License</span>
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5 shrink-0">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>Required for Self-Drive</span>
+                    </span>
+                  )}
+                </div>
+
+                {step4Error && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <span>{step4Error}</span>
+                  </div>
+                )}
 
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-700/75 flex justify-between">
                   <button
                     type="button"
-                    onClick={() => setBookingStep(3)}
+                    onClick={() => {
+                      setStep4Error(null);
+                      setBookingStep(3);
+                    }}
                     className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300"
                   >
                     ← Back
                   </button>
                   <button
                     type="button"
-                    onClick={() => setBookingStep(5)}
+                    onClick={() => {
+                      if (!selfDriveValidation.valid) {
+                        setStep4Error(
+                          selfDriveValidation.summaryMessage ||
+                            'Please fill in your valid driving license number, unexpired expiry date, and National ID/Passport.'
+                        );
+                        return;
+                      }
+                      setStep4Error(null);
+                      setBookingStep(5);
+                    }}
                     className="px-5 py-2 rounded-lg font-semibold text-sm accent-bg"
                   >
                     Next: Review & Pay →
@@ -3298,17 +3490,30 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     and checked.
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="font-mono font-semibold accent-text">2.</span>
-                  <div>
-                    <strong className="font-semibold">Driver Message:</strong> We text you your driver&apos;s phone
-                    number 4 hours before pickup.
+                {isSelfDriveBooking && (
+                  <div className="flex items-start gap-3">
+                    <span className="font-mono font-semibold accent-text">2.</span>
+                    <div>
+                      <strong className="font-semibold">License &amp; ID Check:</strong> Bring original Driving License{' '}
+                      <span className="font-mono">{confirmedBooking.driver_license_number || drivingLicenseNumber}</span>{' '}
+                      and National ID / Passport{' '}
+                      <span className="font-mono">{confirmedBooking.customer_id_number || passportNumber}</span> at pickup.
+                    </div>
                   </div>
-                </div>
+                )}
+                {!isSelfDriveBooking && (
+                  <div className="flex items-start gap-3">
+                    <span className="font-mono font-semibold accent-text">2.</span>
+                    <div>
+                      <strong className="font-semibold">Driver Message:</strong> We text you your driver&apos;s phone
+                      number 4 hours before pickup.
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-start gap-3">
                   <span className="font-mono font-semibold accent-text">3.</span>
                   <div>
-                    <strong className="font-semibold">Meet & Drive:</strong> Meet at Kigali Airport Gate 1 or your
+                    <strong className="font-semibold">Meet &amp; Drive:</strong> Meet at Kigali Airport Gate 1 or your
                     chosen pickup spot.
                   </div>
                 </div>
