@@ -61,6 +61,7 @@ import {
 } from '../types';
 import {
   INITIAL_VEHICLES,
+  AFRIKIE_CATALOG_VEHICLES,
   INITIAL_DRIVERS,
   INITIAL_BOOKINGS,
   INITIAL_LOGS,
@@ -402,7 +403,7 @@ function loadPrefs(): LightweightPrefs {
     accentColorId: 'emerald-kigali',
     currency: 'RWF',
     language: 'EN',
-    activeTierId: 'growth',
+    activeTierId: 'enterprise',
   };
 }
 
@@ -5491,10 +5492,14 @@ export function useFleetStore() {
   const seedSampleFleetForCompany = () => {
     const activeCompanyId = state.currentCompany.id;
     const suffix = activeCompanyId.replace(/[^a-zA-Z0-9]/g, '').slice(-6) || 'ten';
+    const activePlan =
+      state.platformPlans.find((p) => p.tier_key === state.activeTierId) ||
+      SUBSCRIPTION_TIERS.find((t) => t.id === state.activeTierId);
+    const maxAllowed = Math.min(activePlan?.max_vehicles ?? 12, 12);
 
-    const starterVehicles: Vehicle[] = INITIAL_VEHICLES.slice(0, 4).map((v, idx) => ({
+    const starterVehicles: Vehicle[] = INITIAL_VEHICLES.slice(0, maxAllowed).map((v, idx) => ({
       ...v,
-      id: `veh-${suffix}-0${idx + 1}`,
+      id: `veh-${suffix}-${String(idx + 1).padStart(2, '0')}`,
       company_id: activeCompanyId,
       status: 'Available',
     }));
@@ -5531,6 +5536,106 @@ export function useFleetStore() {
       drivers: [...starterDrivers, ...prev.drivers],
       logs: [newLog, ...prev.logs],
     }));
+  };
+
+  const importCatalogVehiclesToCompany = async (): Promise<{
+    success: boolean;
+    importedCount: number;
+    skippedCount: number;
+    error?: string;
+  }> => {
+    const activeCompanyId = state.currentCompany.id;
+    const suffix = activeCompanyId.replace(/[^a-zA-Z0-9]/g, '').slice(-6) || 'ten';
+
+    const companyVehicles = state.vehicles.filter(
+      (v) =>
+        (v.company_id || activeCompanyId) === activeCompanyId &&
+        v.status !== 'Archived' &&
+        !v.is_archived
+    );
+    const existingPlates = new Set(companyVehicles.map((v) => v.plate_number.trim().toUpperCase()));
+    const existingIds = new Set(companyVehicles.map((v) => v.id));
+
+    const activePlan =
+      state.platformPlans.find((p) => p.tier_key === state.activeTierId) ||
+      SUBSCRIPTION_TIERS.find((t) => t.id === state.activeTierId);
+    const isUnlimited =
+      isSuperAdminEmail(state.currentUser.email) || (activePlan?.max_vehicles ?? 999) >= 999;
+    const maxVehicles = isUnlimited ? 999 : activePlan?.max_vehicles ?? 999;
+    const remainingSlots = Math.max(0, maxVehicles - companyVehicles.length);
+
+    const catalogPool = [...AFRIKIE_CATALOG_VEHICLES];
+    const candidates = catalogPool.filter(
+      (v) => !existingPlates.has(v.plate_number.trim().toUpperCase())
+    );
+    const skippedCount = catalogPool.length - candidates.length;
+
+    if (candidates.length === 0) {
+      return {
+        success: true,
+        importedCount: 0,
+        skippedCount,
+        error: 'All expanded Rwanda catalog cars are already in your fleet.',
+      };
+    }
+
+    if (remainingSlots <= 0) {
+      return {
+        success: false,
+        importedCount: 0,
+        skippedCount,
+        error: `Fleet limit reached (${companyVehicles.length}/${maxVehicles} vehicles on ${
+          activePlan?.name || state.activeTierId
+        } plan). Upgrade to Enterprise for unlimited cars.`,
+      };
+    }
+
+    const toImport = candidates.slice(0, remainingSlots).map((v, idx) => {
+      const candidateId =
+        activeCompanyId === 'comp-kigali-exec'
+          ? v.id
+          : `veh-${suffix}-cat-${String(idx + 1).padStart(2, '0')}`;
+      const finalId = existingIds.has(candidateId) ? generateUniqueId('veh') : candidateId;
+      existingIds.add(finalId);
+      return {
+        ...v,
+        id: finalId,
+        company_id: activeCompanyId,
+        status: 'Available' as const,
+      };
+    });
+
+    const newLog: ActivityLog = {
+      id: generateUniqueId('log'),
+      company_id: activeCompanyId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      action: 'Rwanda Fleet Catalog Imported',
+      details: `Added ${toImport.length} rental cars to ${state.currentCompany.name}.`,
+      category: 'fleet',
+    };
+
+    if (isLiveSyncEnabled()) {
+      await Promise.allSettled([
+        ...toImport.map((v) =>
+          setDoc(doc(db, 'vehicles', v.id), cleanForFirestore(v)).catch((err) =>
+            handleFirestoreError(err, OperationType.CREATE, `vehicles/${v.id}`)
+          )
+        ),
+        setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {}),
+      ]);
+    }
+
+    setState((prev) => ({
+      ...prev,
+      vehicles: [...prev.vehicles, ...toImport],
+      logs: [newLog, ...prev.logs],
+    }));
+
+    return {
+      success: true,
+      importedCount: toImport.length,
+      skippedCount,
+    };
   };
 
   const setTier = (tierId: 'starter' | 'growth' | 'enterprise') => {
@@ -8768,6 +8873,7 @@ export function useFleetStore() {
     logout,
     registerCompany,
     seedSampleFleetForCompany,
+    importCatalogVehiclesToCompany,
     addBooking,
     offlineBookingQueue: offlineBookingQueue.filter(
       (q) => q.companyId === state.currentCompany.id

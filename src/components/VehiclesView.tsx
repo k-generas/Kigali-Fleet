@@ -31,6 +31,7 @@ import {
   CalendarClock,
   Camera,
   Upload,
+  Sparkles,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import {
@@ -54,6 +55,12 @@ interface VehiclesViewProps {
   maintenance?: MaintenanceRecord[];
   currentTheme?: ColorTheme;
   onAddVehicle: (v: Omit<Vehicle, 'id'>) => { success?: boolean; error?: string } | void;
+  onImportCatalogVehicles?: () => Promise<{
+    success: boolean;
+    importedCount: number;
+    skippedCount: number;
+    error?: string;
+  }>;
   onUpdateStatus: (id: string, status: VehicleStatus) => void;
   onUpdateRate: (id: string, newRateRwf: number) => void;
   onToggleMaintenance: (id: string, notes?: string) => void;
@@ -84,6 +91,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   maintenance = [],
   currentTheme,
   onAddVehicle,
+  onImportCatalogVehicles,
   onUpdateRate,
   onToggleMaintenance,
   onOpenBookingForVehicle,
@@ -134,6 +142,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
     'plate_number,model_name,category,daily_rate_rwf,seating_capacity,location,insurance_expiry,controle_technique_expiry\nRAG 112 C,Toyota RAV4 Hybrid,RAV4,95000,5,Kigali HQ - Remera,2027-03-30,2027-02-28'
   );
   const [csvImportNotice, setCsvImportNotice] = useState<string | null>(null);
+  const [catalogImportBusy, setCatalogImportBusy] = useState(false);
   const [selectedVehicleDetailsState, setSelectedVehicleDetails] = useState<Vehicle | null>(null);
   const [detailsTab, setDetailsTab] = useState<'overview' | 'bookings' | 'maintenance' | 'expenses'>('overview');
   const selectedVehicleDetails = useMemo(
@@ -529,11 +538,37 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {typeof maxVehicles === 'number' && maxVehicles < 999 && (
             <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 tabular-nums">
               {metrics.totalCount}/{maxVehicles} {tierName || 'Plan'} {tr('cars')}
             </span>
+          )}
+          {onImportCatalogVehicles && vehicles.length < 35 && (
+            <button
+              type="button"
+              disabled={catalogImportBusy}
+              onClick={async () => {
+                setCatalogImportBusy(true);
+                setCsvImportNotice(null);
+                try {
+                  const res = await onImportCatalogVehicles();
+                  if (res.importedCount > 0) {
+                    setCsvImportNotice(
+                      `Added ${res.importedCount} Rwanda rental vehicles to your garage and live booking storefront.`
+                    );
+                  } else if (res.error) {
+                    setCsvImportNotice(res.error);
+                  }
+                } finally {
+                  setCatalogImportBusy(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl border border-emerald-200 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{catalogImportBusy ? tr('Loading Cars...') : tr('Load Rwanda Fleet')}</span>
+            </button>
           )}
           <button
             type="button"

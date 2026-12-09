@@ -158,7 +158,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [filterAutomaticOnly, setFilterAutomaticOnly] = useState<boolean>(false);
   const [filterMinPassengers, setFilterMinPassengers] = useState<number>(0);
   const [filterMinLuggage, setFilterMinLuggage] = useState<number>(0);
-  const [filterMaxPrice, setFilterMaxPrice] = useState<number>(300000);
+  const [filterMaxPrice, setFilterMaxPrice] = useState<number>(500000);
   const [filter4WDOnly, setFilter4WDOnly] = useState<boolean>(false);
   const [filterPopUpRoofOnly, setFilterPopUpRoofOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'price-asc' | 'price-desc' | 'capacity' | 'rating'>('price-asc');
@@ -379,7 +379,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
     setFilterFuel('All');
     setFilterMinPassengers(0);
     setFilterMinLuggage(0);
-    setFilterMaxPrice(300000);
+    setFilterMaxPrice(500000);
     setFilter4WDOnly(false);
     setFilterPopUpRoofOnly(false);
     setSortBy('price-asc');
@@ -1410,11 +1410,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <div className="border-b border-slate-200/80 dark:border-slate-700/75 flex items-center gap-5 sm:gap-7 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {[
                   { id: 'All', label: tr('All Cars'), icon: Sparkles },
-                  { id: 'LandCruiser', label: 'Land Cruiser 4x4', icon: Compass },
-                  { id: 'RAV4', label: 'Toyota RAV4', icon: Car },
-                  { id: 'Safari Van', label: 'Safari Van', icon: Users },
-                  { id: 'Coaster', label: 'Coaster Bus', icon: Building },
-                  { id: 'Luxury Sedan', label: 'VIP Sedan', icon: ShieldCheck },
+                  { id: 'LandCruiser', label: '4x4 & Luxury SUVs', icon: Compass },
+                  { id: 'RAV4', label: 'SUVs & Crossovers', icon: Car },
+                  { id: 'Safari Van', label: 'Safari & MPV Vans', icon: Users },
+                  { id: 'Coaster', label: 'Buses & Shuttles', icon: Building },
+                  { id: 'Luxury Sedan', label: 'Sedans & VIP', icon: ShieldCheck },
                 ].map((tab) => {
                   const Icon = tab.icon;
                   const active = homeCategoryFilter === tab.id;
@@ -1449,7 +1449,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   ? visibleVehicles
                   : visibleVehicles.filter((v) => v.category === homeCategoryFilter)
                 )
-                  .slice(0, 8)
+                  .slice(0, 20)
                   .map((vehicle) => {
                     const collision = checkBookingCollision(vehicle.id, startDate, endDate, bookings);
                     const isAvailable = !collision.hasCollision;
@@ -1524,6 +1524,32 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     );
                   })}
               </div>
+
+              {(() => {
+                const homeFilteredCount =
+                  homeCategoryFilter === 'All'
+                    ? visibleVehicles.length
+                    : visibleVehicles.filter((v) => v.category === homeCategoryFilter).length;
+                if (homeFilteredCount <= 20) return null;
+                return (
+                  <div className="pt-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(homeCategoryFilter);
+                        setCurrentView('vehicles');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 text-[#111B21] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs transition-colors cursor-pointer"
+                    >
+                      <span>
+                        {tr('See all')} {homeFilteredCount} {tr('cars')}
+                      </span>
+                      <ChevronRight className="w-4 h-4 accent-text" />
+                    </button>
+                  </div>
+                );
+              })()}
             </section>
 
             {/* 4 Ways to Travel */}
@@ -1954,11 +1980,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <div className="space-y-1 text-sm">
                     {[
                       { id: 'All', label: tr('All Cars') },
-                      { id: 'LandCruiser', label: 'Land Cruiser 4x4' },
-                      { id: 'RAV4', label: 'Toyota RAV4' },
-                      { id: 'Safari Van', label: 'Safari Van' },
-                      { id: 'Coaster', label: 'Coaster Bus' },
-                      { id: 'Luxury Sedan', label: 'VIP Sedan' },
+                      { id: 'LandCruiser', label: '4x4 & Luxury SUVs' },
+                      { id: 'RAV4', label: 'SUVs & Crossovers' },
+                      { id: 'Safari Van', label: 'Safari & MPV Vans' },
+                      { id: 'Coaster', label: 'Buses & Shuttles' },
+                      { id: 'Luxury Sedan', label: 'Sedans & VIP' },
                     ].map((cat) => {
                       const count = categoryCounts[cat.id] ?? 0;
                       const isSelected = selectedCategory === cat.id;
@@ -2021,7 +2047,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   <input
                     type="range"
                     min={50000}
-                    max={300000}
+                    max={500000}
                     step={10000}
                     value={filterMaxPrice}
                     onChange={(e) => setFilterMaxPrice(Number(e.target.value))}

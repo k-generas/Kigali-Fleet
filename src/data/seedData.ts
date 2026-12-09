@@ -19,6 +19,9 @@ import {
   DriverInAppNotification,
   EmailDeliveryRecord,
 } from '../types';
+import { AFRIKIE_CATALOG_VEHICLES } from './afrikieCatalogVehicles';
+
+export { AFRIKIE_CATALOG_VEHICLES };
 
 export const INITIAL_BRANCHES: Branch[] = [
   {
@@ -373,6 +376,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     last_service_notes: 'Workshop inspection: Radiator coolant pipe repair & scheduled brake caliper replacement.',
     next_service_km: 50000,
   },
+  ...AFRIKIE_CATALOG_VEHICLES,
 ];
 
 export const INITIAL_DRIVERS: Driver[] = [
@@ -902,11 +906,11 @@ export const INITIAL_COMPANY: Company = {
   city: 'Kigali (Remera)',
   country: 'Rwanda',
   currency: 'RWF',
-  tier_id: 'growth',
+  tier_id: 'enterprise',
   status: 'Active',
   renewal_date: '2026-11-28',
-  vehicle_count: 6,
-  monthly_fee_rwf: 75000,
+  vehicle_count: 40,
+  monthly_fee_rwf: 150000,
   owner_name: 'Jean-Damascene Karemera',
   created_at: '2026-01-15T08:00:00Z',
 };

@@ -764,7 +764,7 @@ export default function App() {
                       {translateText('Your Live Garage is Ready', store.language)}
                     </h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                      {translateText('Add your real rental cars with photos, or load 4 editable sample Kigali cars to start fast.', store.language)}
+                      {translateText('Add your real rental cars with photos, or load 12 editable sample Kigali cars to start fast.', store.language)}
                     </p>
                   </div>
                 </div>
@@ -911,6 +911,7 @@ export default function App() {
               maxVehicles={store.activeTier.max_vehicles}
               tierName={store.activeTier.name}
               onAddVehicle={store.addVehicle}
+              onImportCatalogVehicles={store.importCatalogVehiclesToCompany}
               onUpdateStatus={store.updateVehicleStatus}
               onUpdateRate={store.updateVehicleRate}
               onToggleMaintenance={store.toggleVehicleMaintenance}
