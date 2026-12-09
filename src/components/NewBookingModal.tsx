@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Vehicle, Driver, Booking, MaintenanceRecord, DispatchServiceType } from '../types';
 import {
   checkBookingCollision,
@@ -8,10 +8,27 @@ import {
   findAlternativeAvailableVehicles,
 } from '../utils/collision';
 import { formatHumanDate } from '../utils/dates';
-import { ShieldAlert, ShieldCheck, AlertCircle, Wrench } from 'lucide-react';
+import {
+  ShieldAlert,
+  ShieldCheck,
+  AlertCircle,
+  Wrench,
+  WifiOff,
+  RefreshCw,
+  Trash2,
+  RotateCcw,
+  CloudUpload,
+} from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { ModalShell } from './ModalShell';
+import {
+  QueuedBookingEntry,
+  FlushQueueSummary,
+  loadBookingDraft,
+  saveBookingDraft,
+  clearBookingDraft,
+} from '../services/offlineBookingQueue';
 
 interface NewBookingModalProps {
   isOpen: boolean;
@@ -21,11 +38,17 @@ interface NewBookingModalProps {
   existingBookings: Booking[];
   maintenance?: MaintenanceRecord[];
   onSubmitBooking: (booking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>) =>
-    | Promise<{ success: boolean; error?: string }>
-    | { success: boolean; error?: string };
+    | Promise<{ success: boolean; error?: string; booking?: Booking; queuedOffline?: boolean }>
+    | { success: boolean; error?: string; booking?: Booking; queuedOffline?: boolean };
   initialVehicleId?: string;
   initialDate?: string;
   currentTheme?: ColorTheme;
+  companyId?: string;
+  queuedBookings?: QueuedBookingEntry[];
+  isSyncingQueue?: boolean;
+  onSyncQueue?: () => Promise<FlushQueueSummary | void>;
+  onDiscardQueuedBooking?: (queueId: string) => Promise<void> | void;
+  onQueuedSuccess?: (booking: Booking) => void;
 }
 
 const inputCls =
@@ -50,6 +73,12 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   onSubmitBooking,
   initialVehicleId,
   initialDate,
+  companyId = 'default',
+  queuedBookings = [],
+  isSyncingQueue = false,
+  onSyncQueue,
+  onDiscardQueuedBooking,
+  onQueuedSuccess,
 }) => {
   const { formatMoney, tr } = useI18n();
   const activeVehicles = vehicles.filter((v) => v.status !== 'Archived' && !v.is_archived);
@@ -78,11 +107,154 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
   const [notes, setNotes] = useState('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [restoredDraftAt, setRestoredDraftAt] = useState<string | null>(null);
+  const draftHydratedRef = useRef(false);
 
   const isUpcountryAuto = /musanze|akagera|volcanoes|rubavu|nyungwe|kivu|gisenyi|karongi/i.test(destination);
   const [isUpcountry, setIsUpcountry] = useState(isUpcountryAuto);
   const [isSafariPeak, setIsSafariPeak] = useState(false);
   const [includeVat, setIncludeVat] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const resetFormToDefaults = () => {
+    setVehicleId(initialVehicleId || activeVehicles[0]?.id || '');
+    setDriverId('');
+    setStartDate(initialDate || getOffsetIsoDate(0));
+    setEndDate(initialDate || getOffsetIsoDate(3));
+    setPickupTime('09:00');
+    setServiceType('Airport Pickup');
+    setClientName('');
+    setClientEmail('');
+    setClientPhone('+250 78');
+    setFlightNumber('');
+    setDestination('Kigali Airport -> Kigali Hotel');
+    setBookingSource('Walk-in');
+    setInitialStatus('Confirmed');
+    setPaymentStatus('Deposit Paid (MoMo)');
+    setPaymentMethod('MTN Mobile Money');
+    setNotes('');
+    setRestoredDraftAt(null);
+    setSubmissionError(null);
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      draftHydratedRef.current = false;
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const saved = await loadBookingDraft(companyId);
+      if (cancelled) return;
+      const hasMeaningfulDraft =
+        saved &&
+        (saved.clientName.trim().length > 0 ||
+          saved.clientEmail.trim().length > 0 ||
+          saved.flightNumber.trim().length > 0 ||
+          saved.notes.trim().length > 0 ||
+          (saved.clientPhone.trim() !== '+250 78' && saved.clientPhone.trim().length > 0));
+
+      if (saved && hasMeaningfulDraft) {
+        if (!initialVehicleId && saved.vehicleId) setVehicleId(saved.vehicleId);
+        if (saved.driverId) setDriverId(saved.driverId);
+        if (!initialDate && saved.startDate) setStartDate(saved.startDate);
+        if (!initialDate && saved.endDate) setEndDate(saved.endDate);
+        if (saved.pickupTime) setPickupTime(saved.pickupTime);
+        if (saved.serviceType) setServiceType(saved.serviceType);
+        setClientName(saved.clientName);
+        setClientEmail(saved.clientEmail);
+        setClientPhone(saved.clientPhone);
+        setFlightNumber(saved.flightNumber);
+        if (saved.destination) setDestination(saved.destination);
+        setBookingSource(saved.bookingSource);
+        setInitialStatus(saved.initialStatus);
+        setPaymentStatus(saved.paymentStatus);
+        setPaymentMethod(saved.paymentMethod);
+        setNotes(saved.notes);
+        setIsUpcountry(saved.isUpcountry);
+        setIsSafariPeak(saved.isSafariPeak);
+        setIncludeVat(saved.includeVat);
+        setRestoredDraftAt(saved.savedAt);
+      }
+      draftHydratedRef.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, companyId, initialVehicleId, initialDate]);
+
+  useEffect(() => {
+    if (!isOpen || !draftHydratedRef.current) return;
+    const hasMeaningfulContent =
+      clientName.trim().length > 0 ||
+      clientEmail.trim().length > 0 ||
+      flightNumber.trim().length > 0 ||
+      notes.trim().length > 0 ||
+      (clientPhone.trim() !== '+250 78' && clientPhone.trim().length > 0);
+
+    const timer = window.setTimeout(() => {
+      if (!hasMeaningfulContent) return;
+      void saveBookingDraft(companyId, {
+        vehicleId,
+        driverId,
+        startDate,
+        endDate,
+        pickupTime,
+        serviceType,
+        clientName,
+        clientEmail,
+        clientPhone,
+        flightNumber,
+        destination,
+        bookingSource,
+        initialStatus,
+        paymentStatus,
+        paymentMethod,
+        notes,
+        isUpcountry,
+        isSafariPeak,
+        includeVat,
+        savedAt: new Date().toISOString(),
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    isOpen,
+    companyId,
+    vehicleId,
+    driverId,
+    startDate,
+    endDate,
+    pickupTime,
+    serviceType,
+    clientName,
+    clientEmail,
+    clientPhone,
+    flightNumber,
+    destination,
+    bookingSource,
+    initialStatus,
+    paymentStatus,
+    paymentMethod,
+    notes,
+    isUpcountry,
+    isSafariPeak,
+    includeVat,
+  ]);
 
   useEffect(() => {
     setIsUpcountry(/musanze|akagera|volcanoes|rubavu|nyungwe|kivu|gisenyi|karongi/i.test(destination));
@@ -190,6 +362,11 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
       });
 
       if (result.success) {
+        await clearBookingDraft(companyId);
+        resetFormToDefaults();
+        if (result.queuedOffline && result.booking && onQueuedSuccess) {
+          onQueuedSuccess(result.booking);
+        }
         onClose();
       } else {
         setSubmissionError(result.error || 'Could not save booking.');
@@ -265,18 +442,118 @@ export const NewBookingModal: React.FC<NewBookingModalProps> = ({
             <button
               type="submit"
               disabled={collisionResult.hasCollision || isSubmitting}
-              className={`px-5 py-2 rounded-xl text-sm font-semibold transition-opacity ${
+              className={`px-5 py-2 rounded-xl text-sm font-semibold transition-opacity inline-flex items-center gap-2 ${
                 collisionResult.hasCollision || isSubmitting
                   ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
                   : 'accent-bg hover:opacity-95'
               }`}
             >
-              {isSubmitting ? tr('Saving booking...') : tr('Create booking')}
+              {!isOnline && <WifiOff className="w-4 h-4 shrink-0" />}
+              <span>
+                {isSubmitting
+                  ? isOnline
+                    ? tr('Saving booking...')
+                    : tr('Saving offline...')
+                  : isOnline
+                  ? tr('Create booking')
+                  : tr('Save Offline (Queue)')}
+              </span>
             </button>
           </div>
         </div>
       }
     >
+          {/* Offline Mode & Sync Queue Status */}
+          {!isOnline && (
+            <div className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-600/40 text-amber-900 dark:text-amber-100 flex items-start gap-2.5 text-xs">
+              <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-semibold">Offline-first mode active (IndexedDB)</div>
+                <p className="opacity-90">
+                  Internet is unavailable. Submitting saves this booking safely into local IndexedDB storage and queues background sync for when connectivity returns.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {restoredDraftAt && (
+            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-600/40 text-blue-900 dark:text-blue-100 flex items-center justify-between gap-2 text-xs">
+              <span>Restored saved offline draft automatically.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  void clearBookingDraft(companyId);
+                  resetFormToDefaults();
+                }}
+                className="inline-flex items-center gap-1 font-semibold hover:underline shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset form</span>
+              </button>
+            </div>
+          )}
+
+          {queuedBookings.length > 0 && (
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+                  <CloudUpload className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>
+                    {queuedBookings.length}{' '}
+                    {queuedBookings.length === 1 ? 'booking waiting in sync queue' : 'bookings waiting in sync queue'}
+                  </span>
+                </div>
+                {onSyncQueue && (
+                  <button
+                    type="button"
+                    disabled={!isOnline || isSyncingQueue}
+                    onClick={() => void onSyncQueue()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-semibold"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isSyncingQueue ? 'animate-spin' : ''}`} />
+                    <span>{isSyncingQueue ? 'Syncing...' : 'Sync Now'}</span>
+                  </button>
+                )}
+              </div>
+              <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                {queuedBookings.map((q) => (
+                  <div
+                    key={q.queueId}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/80"
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-slate-900 dark:text-white">{q.bookingData.client_name}</span>{' '}
+                      <span className="text-slate-500 dark:text-slate-400">
+                        ({q.bookingData.start_date} – {q.bookingData.end_date})
+                      </span>
+                      {q.status === 'conflict' && (
+                        <span className="ml-1.5 text-rose-600 dark:text-rose-400 font-semibold">
+                          · Conflict: {q.lastError || 'Car booked online while offline'}
+                        </span>
+                      )}
+                      {q.status === 'failed' && q.lastError && (
+                        <span className="ml-1.5 text-amber-700 dark:text-amber-300">
+                          · Retry pending ({q.lastError})
+                        </span>
+                      )}
+                    </div>
+                    {onDiscardQueuedBooking && (
+                      <button
+                        type="button"
+                        onClick={() => void onDiscardQueuedBooking(q.queueId)}
+                        className="text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                        title="Remove from offline queue"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Discard</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Availability Banner */}
           {collisionResult.hasCollision ? (
             <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 flex items-start gap-2.5">

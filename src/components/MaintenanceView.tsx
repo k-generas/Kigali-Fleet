@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Plus, Search, Wrench, CalendarClock, CheckCircle2, DollarSign, Edit2 } from 'lucide-react';
+import { Plus, Search, Wrench, CalendarClock, CheckCircle2, DollarSign, Edit2, AlertTriangle, MailCheck } from 'lucide-react';
 import { Vehicle, MaintenanceRecord, MaintenanceStatus, ServiceType } from '../types';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDateRange, getTodayIso } from '../utils/dates';
+import { evaluateMaintenanceDueAlerts, MaintenanceDueAlert } from '../utils/maintenanceAlerts';
 import { ModalShell } from './ModalShell';
 
 interface MaintenanceViewProps {
@@ -21,6 +22,8 @@ interface MaintenanceViewProps {
   onDeleteMaintenance?: (id: string) => void;
   onNavigateToTab?: (tab: string) => void;
   openCreateNonce?: number;
+  maintenanceDueAlerts?: MaintenanceDueAlert[];
+  onSendMaintenanceAlertEmail?: (vehicleId: string) => Promise<{ ok: boolean; sentCount: number } | void> | void;
 }
 
 const SERVICE_TYPES: { value: ServiceType; label: string }[] = [
@@ -76,12 +79,16 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   onCompleteMaintenance,
   onNavigateToTab,
   openCreateNonce,
+  maintenanceDueAlerts,
+  onSendMaintenanceAlertEmail,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | MaintenanceStatus>('all');
   const [serviceTypeFilter, setServiceTypeFilter] = useState<string>('all');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [sendingAlertVehicleId, setSendingAlertVehicleId] = useState<string | null>(null);
+  const [emailSentStatusByVehicle, setEmailSentStatusByVehicle] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (openCreateNonce && openCreateNonce > 0) {
@@ -167,16 +174,17 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
     });
   }, [maintenance, searchQuery, statusFilter, serviceTypeFilter]);
 
+  const resolvedDueAlerts = useMemo(
+    () => maintenanceDueAlerts ?? evaluateMaintenanceDueAlerts(vehicles, maintenance),
+    [maintenanceDueAlerts, vehicles, maintenance]
+  );
+
   const stats = useMemo(() => {
     const inRepairCount = vehicles.filter((v) => v.status === 'Maintenance').length;
     const inGarageTickets = maintenance.filter((m) => m.status === 'In Garage').length;
     const scheduledRecords = maintenance.filter((m) => m.status === 'Scheduled').length;
     const completedRecords = maintenance.filter((m) => m.status === 'Completed').length;
     const totalSpent = maintenance.reduce((sum, m) => sum + (m.cost_rwf || 0), 0);
-    const serviceDueSoon = vehicles.filter((v) => {
-      if (!v.next_service_km) return false;
-      return v.next_service_km - v.current_odometer_km <= 2500;
-    });
 
     return {
       inRepairCount,
@@ -184,9 +192,9 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
       scheduledRecords,
       completedRecords,
       totalSpent,
-      serviceDueSoonCount: serviceDueSoon.length,
+      serviceDueSoonCount: resolvedDueAlerts.length,
     };
-  }, [vehicles, maintenance]);
+  }, [vehicles, maintenance, resolvedDueAlerts]);
 
   const filteredTotalCost = useMemo(
     () => filteredRecords.reduce((sum, m) => sum + (m.cost_rwf || 0), 0),
@@ -376,6 +384,109 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
               {tr('See calendar')} →
             </button>
           )}
+        </div>
+      )}
+
+      {/* Automatic 500 km / 7-day Maintenance Threshold Warning Banner */}
+      {resolvedDueAlerts.length > 0 && (
+        <div
+          role="region"
+          aria-label="Scheduled maintenance warnings"
+          className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/90 dark:border-amber-500/40 overflow-hidden kf-card"
+        >
+          <div className="px-5 py-3.5 border-b border-amber-200/80 dark:border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-sm font-bold text-amber-950 dark:text-amber-100">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {tr('Upcoming & Overdue Maintenance')} ({resolvedDueAlerts.length}{' '}
+                {resolvedDueAlerts.length === 1 ? tr('vehicle') : tr('vehicles')} ≤ 500 km / ≤ 7 days)
+              </span>
+            </div>
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
+              <MailCheck className="w-3.5 h-3.5" />
+              <span>{tr('Auto-email reminders enabled')}</span>
+            </span>
+          </div>
+
+          <div className="divide-y divide-amber-200/60 dark:divide-amber-500/20">
+            {resolvedDueAlerts.map((alert) => {
+              const isOverdue = alert.severity === 'overdue';
+              const isSending = sendingAlertVehicleId === alert.vehicleId;
+              const sentMsg = emailSentStatusByVehicle[alert.vehicleId];
+              return (
+                <div
+                  key={alert.id}
+                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/70 dark:bg-[#1a2438]/75"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide ${
+                          isOverdue
+                            ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                            : alert.severity === 'urgent'
+                            ? 'bg-amber-200/80 dark:bg-amber-500/25 text-amber-900 dark:text-amber-200'
+                            : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {isOverdue ? tr('Overdue') : alert.severity === 'urgent' ? tr('Urgent') : tr('Due Soon')}
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                        {alert.plateNumber}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {alert.modelName}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {alert.reasonSummary}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {sentMsg && (
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        {sentMsg}
+                      </span>
+                    )}
+                    {onSendMaintenanceAlertEmail && (
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={async () => {
+                          setSendingAlertVehicleId(alert.vehicleId);
+                          try {
+                            const res = await onSendMaintenanceAlertEmail(alert.vehicleId);
+                            const sent = res && typeof res === 'object' ? res.sentCount : 1;
+                            setEmailSentStatusByVehicle((prev) => ({
+                              ...prev,
+                              [alert.vehicleId]: sent > 0 ? `Sent (${sent})` : 'Logged',
+                            }));
+                          } finally {
+                            setSendingAlertVehicleId(null);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151e30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+                      >
+                        {isSending ? tr('Sending...') : tr('Send Alert Email')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectVehicleChange(alert.vehicleId);
+                        setWorkStatus('In Garage');
+                        setIsNewModalOpen(true);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold accent-bg hover:opacity-95 transition-opacity cursor-pointer"
+                    >
+                      {tr('Send to Garage')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { formatRwf } from '../utils/collision';
 import { formatExpiryStatus, formatHumanDateRange, getTodayIso } from '../utils/dates';
+import { MaintenanceDueAlert } from '../utils/maintenanceAlerts';
 import { CATEGORY_DEFAULT_IMAGES } from '../utils/vehicleImages';
 import {
   Plane,
@@ -55,6 +56,7 @@ interface OverviewViewProps {
   onAcknowledgeCheckin: (bookingId: string) => void;
   onNavigateTab?: (tab: string) => void;
   onQuickAction?: (action: 'payment' | 'expense' | 'maintenance' | 'booking') => void;
+  maintenanceDueAlerts?: MaintenanceDueAlert[];
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -73,6 +75,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onAcknowledgeCheckin,
   onNavigateTab,
   onQuickAction,
+  maintenanceDueAlerts = [],
 }) => {
   const { formatMoney, tr } = useI18n();
   const [filterMode, setFilterMode] = useState<'all' | 'today' | 'airport' | 'safari'>('all');
@@ -176,6 +179,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const attentionCount =
     maintenanceVehicles.length +
+    maintenanceDueAlerts.length +
     delayedFlightBookings.length +
     (unassignedBookings.length > 0 ? 1 : 0) +
     complianceAlerts.length;
@@ -575,6 +579,49 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </button>
               </div>
             )}
+
+            {maintenanceDueAlerts.map((alert) => {
+              const isSevere = alert.severity === 'overdue' || alert.severity === 'urgent';
+              return (
+                <div
+                  key={alert.id}
+                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                >
+                  <span className="flex items-start gap-2.5 text-slate-700 dark:text-slate-200 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
+                        isSevere ? 'bg-rose-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span className="min-w-0">
+                      <strong className="font-bold text-slate-900 dark:text-white">
+                        {alert.modelName} ({alert.plateNumber})
+                      </strong>{' '}
+                      <span>— {alert.reasonSummary}</span>
+                      <span className="ml-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {tr('Auto-email alert active')}
+                      </span>
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab?.('maintenance')}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 shrink-0 transition-colors cursor-pointer"
+                    >
+                      {tr('Schedule Repair')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab?.('vehicles')}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors cursor-pointer"
+                    >
+                      {tr('Open car')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
 
             {complianceAlerts.map((item) => (
               <div

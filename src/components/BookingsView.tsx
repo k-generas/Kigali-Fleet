@@ -14,12 +14,16 @@ import {
   CalendarClock,
   ShieldAlert,
   ShieldCheck,
+  WifiOff,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
 import { checkBookingCollision, checkDriverCollision, calculateDays } from '../utils/collision';
 import { ModalShell } from './ModalShell';
+import type { QueuedBookingEntry, FlushQueueSummary } from '../services/offlineBookingQueue';
 
 interface BookingsViewProps {
   bookings: Booking[];
@@ -50,6 +54,10 @@ interface BookingsViewProps {
   onLookupFlightStatus?: (bookingId: string, flightNumber: string) => Promise<any>;
   onOpenDispatchCenter?: () => void;
   initialSearchHint?: { query: string; nonce: number } | null;
+  queuedBookings?: QueuedBookingEntry[];
+  isSyncingQueue?: boolean;
+  onSyncQueue?: () => Promise<FlushQueueSummary | void>;
+  onDiscardQueuedBooking?: (queueId: string) => Promise<void> | void;
 }
 
 export const BookingsView: React.FC<BookingsViewProps> = ({
@@ -68,6 +76,10 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   onLookupFlightStatus,
   onOpenDispatchCenter,
   initialSearchHint,
+  queuedBookings = [],
+  isSyncingQueue = false,
+  onSyncQueue,
+  onDiscardQueuedBooking,
 }) => {
   const { formatMoney, tr } = useI18n();
   const [filterStatus, setFilterStatus] = useState<string>('All');
@@ -317,6 +329,73 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         </button>
       </div>
 
+      {/* Offline Background Sync Queue Banner */}
+      {queuedBookings.length > 0 && (
+        <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-600/40 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-amber-900 dark:text-amber-100">
+              <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {queuedBookings.length}{' '}
+                {queuedBookings.length === 1 ? 'booking queued' : 'bookings queued'} in offline IndexedDB storage
+              </span>
+              {queuedBookings.some((q) => q.status === 'conflict') && (
+                <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {queuedBookings.filter((q) => q.status === 'conflict').length} conflict
+                </span>
+              )}
+            </div>
+            {onSyncQueue && (
+              <button
+                type="button"
+                disabled={isSyncingQueue || (typeof navigator !== 'undefined' && navigator.onLine === false)}
+                onClick={() => void onSyncQueue()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingQueue ? 'animate-spin' : ''}`} />
+                <span>{isSyncingQueue ? 'Syncing...' : 'Sync Now'}</span>
+              </button>
+            )}
+          </div>
+          {queuedBookings.some((q) => q.status === 'conflict' || q.status === 'failed') && (
+            <div className="space-y-1.5 pt-1">
+              {queuedBookings
+                .filter((q) => q.status === 'conflict' || q.status === 'failed')
+                .map((q) => (
+                  <div
+                    key={q.queueId}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white/90 dark:bg-[#151e30] border border-rose-200 dark:border-rose-500/30 rounded-lg px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {q.bookingData.client_name}
+                      </span>{' '}
+                      <span className="text-slate-500 dark:text-slate-400">
+                        ({q.bookingData.start_date} – {q.bookingData.end_date})
+                      </span>
+                      {q.lastError && (
+                        <span className="text-rose-700 dark:text-rose-300 ml-2">
+                          · {q.lastError}
+                        </span>
+                      )}
+                    </div>
+                    {onDiscardQueuedBooking && (
+                      <button
+                        type="button"
+                        onClick={() => void onDiscardQueuedBooking(q.queueId)}
+                        className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline font-medium shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Discard</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 4-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-[#1a2438] border border-[#E9EDEF] dark:border-slate-700/75 rounded-2xl p-5 kf-card">
@@ -463,6 +542,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 filteredBookings.map((b) => {
                   const vehicle = vehicles.find((v) => v.id === b.vehicle_id);
                   const driver = drivers.find((d) => d.id === b.driver_id);
+                  const queuedEntry = queuedBookings.find((q) => q.bookingId === b.id);
 
                   return (
                     <tr
@@ -474,13 +554,33 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 align-top cursor-pointer transition-colors"
                     >
                       <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBookingDetails(b)}
-                          className="font-mono text-xs font-semibold accent-text hover:underline"
-                        >
-                          #{b.id}
-                        </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBookingDetails(b)}
+                            className="font-mono text-xs font-semibold accent-text hover:underline"
+                          >
+                            #{b.id}
+                          </button>
+                          {queuedEntry && (
+                            <span
+                              title={queuedEntry.lastError || 'Saved offline in IndexedDB queue'}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                queuedEntry.status === 'conflict'
+                                  ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                                  : queuedEntry.status === 'syncing'
+                                  ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
+                                  : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                              }`}
+                            >
+                              {queuedEntry.status === 'conflict'
+                                ? 'Sync Conflict'
+                                : queuedEntry.status === 'syncing'
+                                ? 'Syncing...'
+                                : 'Queued Offline'}
+                            </span>
+                          )}
+                        </div>
                         <div className="font-semibold text-slate-900 dark:text-white mt-0.5">
                           {b.client_name}
                         </div>

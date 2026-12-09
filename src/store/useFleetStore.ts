@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Vehicle,
   Driver,
@@ -106,6 +106,12 @@ import {
 } from '../utils/collision';
 import { getTodayIso } from '../utils/dates';
 import {
+  buildPendingMaintenanceAlertDispatches,
+  evaluateMaintenanceDueAlerts,
+  resolveMaintenanceAlertRecipients,
+  type MaintenanceDueAlert,
+} from '../utils/maintenanceAlerts';
+import {
   buildDispatchEventRecord,
   evaluateDriverEligibility,
   evaluateVehicleEligibility,
@@ -113,6 +119,18 @@ import {
   isValidDispatchTransition,
   normalizeDispatchStatus,
 } from '../services/dispatchEngine';
+import {
+  QueuedBookingEntry,
+  enqueueOfflineBooking,
+  flushOfflineBookingQueue,
+  getQueuedBookings,
+  getQueuedBookingsSnapshot,
+  isTransientOfflineError,
+  mergeServerAndQueuedBookings,
+  removeQueuedBookingEntry,
+  subscribeOfflineBookingQueue,
+  type FlushQueueSummary,
+} from '../services/offlineBookingQueue';
 import {
   buildEmailDeliveryRecord,
   createDefaultCompanyTemplates,
@@ -473,6 +491,13 @@ export function useFleetStore() {
     tierId?: Company['tier_id'];
   } | null>(null);
   const syncSessionRef = useRef<((fbUser: FirebaseUser | null) => Promise<void>) | null>(null);
+  const [offlineBookingQueue, setOfflineBookingQueue] = useState<QueuedBookingEntry[]>([]);
+  const [isSyncingOfflineQueue, setIsSyncingOfflineQueue] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const syncOfflineQueueRef = useRef<(() => Promise<FlushQueueSummary>) | null>(null);
+  const sentMaintAlertFingerprintsRef = useRef<Set<string>>(new Set());
+  const loadedMaintFpCompanyRef = useRef<string | null>(null);
 
   // Sync currency and language globally + update <html lang>
   useEffect(() => {
@@ -912,10 +937,14 @@ export function useFleetStore() {
         onSnapshot(
           query(collection(db, 'bookings'), where('company_id', '==', activeCompanyId), limit(300)),
           (s) =>
-            setState((prev) => ({
-              ...prev,
-              bookings: s.docs.map((d) => d.data() as Booking),
-            })),
+            setState((prev) => {
+              const serverList = s.docs.map((d) => d.data() as Booking);
+              const queued = getQueuedBookingsSnapshot(activeCompanyId);
+              return {
+                ...prev,
+                bookings: mergeServerAndQueuedBookings(serverList, queued, activeCompanyId),
+              };
+            }),
           (err) => console.warn('tenant bookings listener notice:', err.message)
         ),
         ...(canViewCustomersCollection(activeRole)
@@ -1276,7 +1305,14 @@ export function useFleetStore() {
             : prev.platformPlans,
         vehicles: results[1].status === 'fulfilled' ? hydrateVehicles(results[1].value.docs) : prev.vehicles,
         drivers: results[2].status === 'fulfilled' ? results[2].value.docs.map((d) => d.data() as Driver) : prev.drivers,
-        bookings: results[3].status === 'fulfilled' ? results[3].value.docs.map((d) => d.data() as Booking) : prev.bookings,
+        bookings:
+          results[3].status === 'fulfilled'
+            ? mergeServerAndQueuedBookings(
+                results[3].value.docs.map((d) => d.data() as Booking),
+                getQueuedBookingsSnapshot(activeCompanyId),
+                activeCompanyId
+              )
+            : prev.bookings,
         customers: results[4].status === 'fulfilled' && results[4].value ? results[4].value.docs.map((d) => d.data() as Customer) : prev.customers,
         payments: results[5].status === 'fulfilled' && results[5].value ? results[5].value.docs.map((d) => d.data() as PaymentRecord) : prev.payments,
         maintenance: results[6].status === 'fulfilled' && results[6].value ? results[6].value.docs.map((d) => d.data() as MaintenanceRecord) : prev.maintenance,
@@ -1637,7 +1673,11 @@ export function useFleetStore() {
             settings: { ...DEFAULT_COMPANY_SETTINGS, company_id: activeCompanyId },
             vehicles: [],
             drivers: [],
-            bookings: [],
+            bookings: mergeServerAndQueuedBookings(
+              [],
+              getQueuedBookingsSnapshot(activeCompanyId),
+              activeCompanyId
+            ),
             logs: [],
             customers: [],
             payments: [],
@@ -1667,7 +1707,9 @@ export function useFleetStore() {
 
     const unsubscribeReconnect = onFirebaseReconnect(() => {
       if (auth.currentUser) {
-        void syncSessionForUser(auth.currentUser);
+        void syncSessionForUser(auth.currentUser).then(() => {
+          void syncOfflineQueueRef.current?.();
+        });
       } else {
         liteGetDocs(liteQuery(liteCollection(liteDb, 'platform_plans'), liteWhere('is_active', '==', true), liteLimit(10)))
           .then((snapshot) => {
@@ -1687,6 +1729,52 @@ export function useFleetStore() {
       unsubscribeAuth();
       unsubscribeReconnect();
       clearActiveListeners();
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const unsubscribeQueue = subscribeOfflineBookingQueue((entries) => {
+      if (mounted) setOfflineBookingQueue(entries);
+    });
+
+    void getQueuedBookings().then((entries) => {
+      if (!mounted) return;
+      setOfflineBookingQueue(entries);
+      if (entries.length > 0) {
+        setState((prev) => ({
+          ...prev,
+          bookings: mergeServerAndQueuedBookings(prev.bookings, entries, prev.currentCompany.id),
+        }));
+      }
+    });
+
+    const handleOnlineOrSwFlush = () => {
+      void syncOfflineQueueRef.current?.();
+    };
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event?.data?.type === 'MODOKALINKA_FLUSH_BOOKING_QUEUE') {
+        handleOnlineOrSwFlush();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleOnlineOrSwFlush);
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
+    return () => {
+      mounted = false;
+      unsubscribeQueue();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnlineOrSwFlush);
+      }
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
     };
   }, []);
 
@@ -1886,7 +1974,7 @@ export function useFleetStore() {
 
   const addBooking = async (
     newBooking: Omit<Booking, 'id' | 'created_at' | 'dispatch_status'>
-  ): Promise<{ success: boolean; error?: string; booking?: Booking }> => {
+  ): Promise<{ success: boolean; error?: string; booking?: Booking; queuedOffline?: boolean }> => {
     const companyId = newBooking.company_id || state.currentCompany.id;
     const turnaroundBufferHours = state.settings.turnaround_buffer_hours ?? 1;
 
@@ -1931,7 +2019,7 @@ export function useFleetStore() {
       }
     }
 
-    // 2. Local Collision Guard check (against cached bookings, turnaround buffer & active maintenance)
+    // 2. Local Collision Guard check (against cached + queued offline bookings, turnaround buffer & active maintenance)
     const collision = checkBookingCollision(
       newBooking.vehicle_id,
       newBooking.start_date,
@@ -1994,47 +2082,6 @@ export function useFleetStore() {
     const today = new Date().toISOString().split('T')[0];
     const isStartingToday = createdBooking.start_date <= today && createdBooking.end_date >= today;
 
-    // 2. Atomic Firestore write (transaction / WriteBatch with /vehicle_locks/{vehicleId})
-    if (isLiveStorefrontSync()) {
-      try {
-        await commitAtomicBooking({
-          bookingId: createdBooking.id,
-          bookingData: cleanForFirestore(createdBooking),
-          vehicleId: createdBooking.vehicle_id,
-          companyId,
-          startDate: createdBooking.start_date,
-          endDate: createdBooking.end_date,
-          status: createdBooking.status,
-          existingBookingsForVehicle: state.bookings.filter((b) => b.vehicle_id === createdBooking.vehicle_id),
-        });
-
-        if (isLiveSyncEnabled()) {
-          setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch((err) =>
-            handleFirestoreError(err, OperationType.CREATE, `activity_logs/${newLog.id}`)
-          );
-          if (isStartingToday) {
-            updateDoc(doc(db, 'vehicles', createdBooking.vehicle_id), { status: 'Booked' }).catch(() => {});
-          }
-        }
-      } catch (err: any) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('BOOKING_CONFLICT:')) {
-          const cleanConflict = msg.replace(/^.*BOOKING_CONFLICT:\s*/, '');
-          recordAttemptLog(cleanConflict);
-          return {
-            success: false,
-            error: cleanConflict,
-          };
-        }
-        console.warn('Firestore atomic booking notice:', err);
-        return {
-          success: false,
-          error: 'Could not lock those dates cleanly. Please refresh availability and try again.',
-        };
-      }
-    }
-
-    // Optional linked dispatch assignment when a specific driver is selected during creation
     let createdAssignment: DispatchAssignment | null = null;
     let createdAssignEvent: DispatchEventRecord | null = null;
     const assignedDriver = hasSpecificDriver
@@ -2071,37 +2118,128 @@ export function useFleetStore() {
         actorRole: state.currentUser.role,
         reason: `Assigned ${bookedVeh?.plate_number || 'Vehicle'} & ${assignedDriver.name}`,
       });
-      if (isLiveSyncEnabled()) {
-        void smartWriteBatch([
-          {
-            type: 'set',
-            collectionName: 'dispatch_assignments',
-            docId: createdAssignment.id,
-            data: cleanForFirestore(createdAssignment),
-          },
-          {
-            type: 'set',
-            collectionName: 'dispatch_events',
-            docId: createdAssignEvent.id,
-            data: cleanForFirestore(createdAssignEvent),
-          },
-        ]).catch(() => {});
+    }
+
+    const createdPayment: PaymentRecord | null =
+      state.isDemoMode || (isLiveSyncEnabled() && hasFinanceWriteRole())
+        ? buildPaymentFromBooking(createdBooking)
+        : null;
+
+    const queueEntryAndUpdateLocalState = async (): Promise<{
+      success: boolean;
+      booking: Booking;
+      queuedOffline: boolean;
+    }> => {
+      const queuedLog: ActivityLog = {
+        ...newLog,
+        action: 'Booking Queued Offline',
+        details: `${createdBooking.client_name} (${createdBooking.start_date}–${createdBooking.end_date}) saved in IndexedDB queue pending internet reconnection.`,
+      };
+      await enqueueOfflineBooking({
+        queueId: generateUniqueId('qbk'),
+        bookingId: createdBooking.id,
+        companyId,
+        bookingData: createdBooking,
+        assignmentData: createdAssignment,
+        dispatchEventData: createdAssignEvent,
+        paymentData: createdPayment,
+        vehicleStartsToday: isStartingToday,
+        createdAt: createdBooking.created_at,
+      });
+
+      setState((prev) => ({
+        ...prev,
+        bookings: [createdBooking, ...prev.bookings],
+        vehicles: prev.vehicles.map((v) =>
+          v.id === createdBooking.vehicle_id && isStartingToday
+            ? { ...v, status: 'Booked' as VehicleStatus }
+            : v
+        ),
+        payments: createdPayment ? [createdPayment, ...prev.payments] : prev.payments,
+        dispatchAssignments: createdAssignment
+          ? [createdAssignment, ...prev.dispatchAssignments]
+          : prev.dispatchAssignments,
+        dispatchEvents: createdAssignEvent
+          ? [createdAssignEvent, ...prev.dispatchEvents].slice(0, 250)
+          : prev.dispatchEvents,
+        logs: [queuedLog, ...prev.logs].slice(0, 50),
+      }));
+
+      return { success: true, booking: createdBooking, queuedOffline: true };
+    };
+
+    // 3. Atomic Firestore write OR IndexedDB offline-first queuing on unstable/offline network
+    if (isLiveStorefrontSync()) {
+      const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const isTransportOffline = getFirestoreTransportMode() === 'offline';
+
+      if (isBrowserOffline || isTransportOffline) {
+        return await queueEntryAndUpdateLocalState();
+      }
+
+      try {
+        await commitAtomicBooking({
+          bookingId: createdBooking.id,
+          bookingData: cleanForFirestore(createdBooking),
+          vehicleId: createdBooking.vehicle_id,
+          companyId,
+          startDate: createdBooking.start_date,
+          endDate: createdBooking.end_date,
+          status: createdBooking.status,
+          existingBookingsForVehicle: state.bookings.filter((b) => b.vehicle_id === createdBooking.vehicle_id),
+        });
+
+        if (isLiveSyncEnabled()) {
+          setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch((err) =>
+            handleFirestoreError(err, OperationType.CREATE, `activity_logs/${newLog.id}`)
+          );
+          if (isStartingToday) {
+            updateDoc(doc(db, 'vehicles', createdBooking.vehicle_id), { status: 'Booked' }).catch(() => {});
+          }
+          if (createdAssignment && createdAssignEvent) {
+            void smartWriteBatch([
+              {
+                type: 'set',
+                collectionName: 'dispatch_assignments',
+                docId: createdAssignment.id,
+                data: cleanForFirestore(createdAssignment),
+              },
+              {
+                type: 'set',
+                collectionName: 'dispatch_events',
+                docId: createdAssignEvent.id,
+                data: cleanForFirestore(createdAssignEvent),
+              },
+            ]).catch(() => {});
+          }
+          if (createdPayment && hasFinanceWriteRole()) {
+            setDoc(doc(db, 'payments', createdPayment.id), cleanForFirestore(createdPayment)).catch((err) =>
+              handleFirestoreError(err, OperationType.CREATE, `payments/${createdPayment.id}`)
+            );
+          }
+        }
+      } catch (err: any) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('BOOKING_CONFLICT:')) {
+          const cleanConflict = msg.replace(/^.*BOOKING_CONFLICT:\s*/, '');
+          recordAttemptLog(cleanConflict);
+          return {
+            success: false,
+            error: cleanConflict,
+          };
+        }
+        if (isTransientOfflineError(err)) {
+          return await queueEntryAndUpdateLocalState();
+        }
+        console.warn('Firestore atomic booking notice:', err);
+        return {
+          success: false,
+          error: 'Could not lock those dates cleanly. Please refresh availability and try again.',
+        };
       }
     }
 
-    // 3. Create linked payment record immediately when user has finance write permission (or demo)
-    let createdPayment: PaymentRecord | null = null;
-    if (state.isDemoMode || (isLiveSyncEnabled() && hasFinanceWriteRole())) {
-      const paymentDoc = buildPaymentFromBooking(createdBooking);
-      createdPayment = paymentDoc;
-      if (isLiveSyncEnabled() && hasFinanceWriteRole()) {
-        setDoc(doc(db, 'payments', paymentDoc.id), cleanForFirestore(paymentDoc)).catch((err) =>
-          handleFirestoreError(err, OperationType.CREATE, `payments/${paymentDoc.id}`)
-        );
-      }
-    }
-
-    // 4. Local state update after atomic commit succeeds
+    // 4. Local state update after atomic commit succeeds (or in Demo Sandbox)
     setState((prev) => {
       const updatedVehicles = prev.vehicles.map((v) => {
         if (v.id === createdBooking.vehicle_id && isStartingToday) {
@@ -2170,7 +2308,162 @@ export function useFleetStore() {
       });
     }
 
-    return { success: true, booking: createdBooking };
+    return { success: true, booking: createdBooking, queuedOffline: false };
+  };
+
+  const syncOfflineBookingQueue = async (): Promise<FlushQueueSummary> => {
+    const snap = stateRef.current;
+    const isLive = !snap.isDemoMode && Boolean(auth.currentUser);
+    if (!isLive && snap.currentCompany.id === INITIAL_COMPANY.id) {
+      return { processed: 0, syncedCount: 0, conflictCount: 0, retryCount: 0, syncedEntries: [] };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { processed: 0, syncedCount: 0, conflictCount: 0, retryCount: 0, syncedEntries: [] };
+    }
+
+    setIsSyncingOfflineQueue(true);
+    try {
+      const mode = await ensureFirestoreStreaming(true);
+      if (mode === 'offline') {
+        return { processed: 0, syncedCount: 0, conflictCount: 0, retryCount: 0, syncedEntries: [] };
+      }
+
+      const summary = await flushOfflineBookingQueue({
+        companyId: snap.currentCompany.id,
+        syncEntry: async (entry) => {
+          const bk = entry.bookingData;
+          try {
+            await commitAtomicBooking({
+              bookingId: entry.bookingId,
+              bookingData: cleanForFirestore(bk),
+              vehicleId: bk.vehicle_id,
+              companyId: entry.companyId,
+              startDate: bk.start_date,
+              endDate: bk.end_date,
+              status: bk.status,
+              existingBookingsForVehicle: stateRef.current.bookings.filter(
+                (b) => b.vehicle_id === bk.vehicle_id && b.id !== entry.bookingId
+              ),
+            });
+
+            if (auth.currentUser && !stateRef.current.isDemoMode) {
+              const syncLog: ActivityLog = {
+                id: generateUniqueId('log'),
+                company_id: entry.companyId,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                action: 'Offline Booking Synced',
+                details: `${bk.client_name} (${bk.start_date}–${bk.end_date}) synced cleanly to cloud database.`,
+                category: 'booking',
+              };
+              void setDoc(doc(db, 'activity_logs', syncLog.id), cleanForFirestore(syncLog)).catch(() => {});
+              if (entry.vehicleStartsToday) {
+                void updateDoc(doc(db, 'vehicles', bk.vehicle_id), { status: 'Booked' }).catch(() => {});
+              }
+              if (entry.assignmentData && entry.dispatchEventData) {
+                void smartWriteBatch([
+                  {
+                    type: 'set',
+                    collectionName: 'dispatch_assignments',
+                    docId: entry.assignmentData.id,
+                    data: cleanForFirestore(entry.assignmentData),
+                  },
+                  {
+                    type: 'set',
+                    collectionName: 'dispatch_events',
+                    docId: entry.dispatchEventData.id,
+                    data: cleanForFirestore(entry.dispatchEventData),
+                  },
+                ]).catch(() => {});
+              }
+              if (entry.paymentData && hasFinanceWriteRole()) {
+                void setDoc(doc(db, 'payments', entry.paymentData.id), cleanForFirestore(entry.paymentData)).catch(() => {});
+              }
+              setState((prev) => ({
+                ...prev,
+                isFirebaseConnected: true,
+                logs: [syncLog, ...prev.logs].slice(0, 50),
+              }));
+            }
+
+            const syncedVeh = stateRef.current.vehicles.find((v) => v.id === bk.vehicle_id);
+            const syncedDriver =
+              entry.assignmentData &&
+              stateRef.current.drivers.find((d) => d.id === entry.assignmentData?.driver_id);
+            if (entry.assignmentData && syncedDriver) {
+              void emitOperationalEvent({
+                eventKey: 'dispatch.assigned',
+                recipientName: syncedDriver.name,
+                recipientEmail: syncedDriver.email,
+                driverId: syncedDriver.id,
+                bookingId: bk.id,
+                assignmentId: entry.assignmentData.id,
+                inAppTitle: `New Dispatch Assignment #${bk.id}`,
+                inAppMessage: `${entry.assignmentData.service_type}: ${syncedVeh?.model_name || 'Vehicle'} (${syncedVeh?.plate_number || 'Fleet'}) • Pickup ${bk.pickup_location || bk.destination}.`,
+                variables: {
+                  driver_name: syncedDriver.name,
+                  booking_id: bk.id,
+                  service_type: entry.assignmentData.service_type,
+                  vehicle_model: syncedVeh?.model_name || 'Fleet Vehicle',
+                  plate_number: syncedVeh?.plate_number || 'TBD',
+                  pickup_location: bk.pickup_location || bk.destination,
+                  pickup_time: bk.pickup_time || '09:00',
+                  destination: bk.destination,
+                  start_date: bk.start_date,
+                },
+              });
+            }
+            if (bk.client_email) {
+              void emitOperationalEvent({
+                eventKey: bk.status === 'Confirmed' ? 'booking.confirmed' : 'booking.request_received',
+                recipientName: bk.client_name,
+                recipientEmail: bk.client_email,
+                bookingId: bk.id,
+                variables: {
+                  booking_id: bk.id,
+                  vehicle_model: syncedVeh?.model_name || 'Fleet Vehicle',
+                  plate_number: syncedVeh?.plate_number || 'TBD',
+                  service_type: bk.service_type || 'Chauffeur Transfer',
+                  pickup_location: bk.pickup_location || bk.destination,
+                  pickup_time: bk.pickup_time || '09:00',
+                  destination: bk.destination,
+                  start_date: bk.start_date,
+                  end_date: bk.end_date,
+                },
+              });
+            }
+
+            return { status: 'synced' };
+          } catch (err: any) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg.includes('BOOKING_CONFLICT:')) {
+              return { status: 'conflict', error: msg.replace(/^.*BOOKING_CONFLICT:\s*/, '') };
+            }
+            return { status: 'retry', error: msg };
+          }
+        },
+      });
+      return summary;
+    } finally {
+      setIsSyncingOfflineQueue(false);
+    }
+  };
+
+  syncOfflineQueueRef.current = syncOfflineBookingQueue;
+
+  const discardQueuedOfflineBooking = async (queueId: string): Promise<void> => {
+    const entry = offlineBookingQueue.find((q) => q.queueId === queueId);
+    await removeQueuedBookingEntry(queueId);
+    if (!entry) return;
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.filter((b) => b.id !== entry.bookingId),
+      dispatchAssignments: entry.assignmentData
+        ? prev.dispatchAssignments.filter((a) => a.id !== entry.assignmentData?.id)
+        : prev.dispatchAssignments,
+      payments: entry.paymentData
+        ? prev.payments.filter((p) => p.id !== entry.paymentData?.id)
+        : prev.payments,
+    }));
   };
 
   const updateBookingStatus = (id: string, status: BookingStatus) => {
@@ -7098,6 +7391,177 @@ export function useFleetStore() {
     };
   };
 
+  // Defense-in-depth tenant isolation on exported arrays and operational triggers
+  const activeTenantId = state.currentCompany.id;
+  const shouldFilterTenant = !state.isDemoMode && !isSuperAdminEmail(state.currentUser.email);
+  const scopeByTenant = <T extends { company_id?: string }>(items: T[]): T[] =>
+    shouldFilterTenant ? items.filter((item) => item.company_id === activeTenantId) : items;
+
+  const tenantVehiclesForAlerts = useMemo(
+    () =>
+      shouldFilterTenant
+        ? state.vehicles.filter((item) => item.company_id === activeTenantId)
+        : state.vehicles,
+    [shouldFilterTenant, state.vehicles, activeTenantId]
+  );
+  const tenantMaintenanceForAlerts = useMemo(
+    () =>
+      shouldFilterTenant
+        ? state.maintenance.filter((item) => item.company_id === activeTenantId)
+        : state.maintenance,
+    [shouldFilterTenant, state.maintenance, activeTenantId]
+  );
+  const tenantEmailLogsForAlerts = useMemo(
+    () =>
+      shouldFilterTenant
+        ? state.emailLogs.filter((item) => item.company_id === activeTenantId)
+        : state.emailLogs,
+    [shouldFilterTenant, state.emailLogs, activeTenantId]
+  );
+
+  const maintenanceDueAlerts = useMemo<MaintenanceDueAlert[]>(
+    () => evaluateMaintenanceDueAlerts(tenantVehiclesForAlerts, tenantMaintenanceForAlerts),
+    [tenantVehiclesForAlerts, tenantMaintenanceForAlerts]
+  );
+
+  const persistSentMaintFingerprint = (companyId: string, key: string) => {
+    sentMaintAlertFingerprintsRef.current.add(key);
+    try {
+      const storageKey = `modokalinka_maint_alerts_sent_v1:${companyId}`;
+      const existingRaw = localStorage.getItem(storageKey);
+      const parsed: string[] = existingRaw ? JSON.parse(existingRaw) : [];
+      if (!parsed.includes(key)) {
+        const next = [key, ...parsed].slice(0, 150);
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      }
+    } catch {
+      // ignore localStorage failures
+    }
+  };
+
+  const dispatchMaintenanceAlertEmails = async (
+    alert: MaintenanceDueAlert,
+    forceResend = false
+  ): Promise<{ sentCount: number }> => {
+    const companyId = stateRef.current.currentCompany.id;
+    const recipients = resolveMaintenanceAlertRecipients(
+      stateRef.current.users,
+      stateRef.current.currentCompany,
+      alert.branchId
+    );
+    if (recipients.length === 0) return { sentCount: 0 };
+
+    let sentCount = 0;
+    for (const recipient of recipients) {
+      const fpKey = `${companyId}::${alert.id}::${recipient.email.toLowerCase()}`;
+      if (!forceResend && sentMaintAlertFingerprintsRef.current.has(fpKey)) {
+        continue;
+      }
+      persistSentMaintFingerprint(companyId, fpKey);
+
+      const res = await emitOperationalEvent({
+        eventKey: 'fleet.maintenance_reminder',
+        recipientName: recipient.name,
+        recipientEmail: recipient.email,
+        variables: {
+          vehicle_model: alert.modelName,
+          plate_number: alert.plateNumber,
+          reason: alert.reasonSummary,
+          current_odometer_km: alert.currentOdometerKm.toLocaleString(),
+          next_service_km: alert.nextServiceKm ? alert.nextServiceKm.toLocaleString() : 'Scheduled',
+          scheduled_date: alert.scheduledServiceDate || 'Upcoming',
+        },
+      });
+      if (res.emailSent || res.ok) {
+        sentCount += 1;
+      }
+    }
+
+    if (sentCount > 0) {
+      const alertLog: ActivityLog = {
+        id: generateUniqueId('log'),
+        company_id: companyId,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        action: 'Auto Maintenance Email Triggered',
+        details: `${alert.plateNumber} (${alert.modelName}) — ${alert.reasonSummary}. Notified ${sentCount} fleet contact(s).`,
+        category: 'fleet',
+      };
+      if (isLiveSyncEnabled()) {
+        void setDoc(doc(db, 'activity_logs', alertLog.id), cleanForFirestore(alertLog)).catch(() => {});
+      }
+      setState((prev) => ({
+        ...prev,
+        logs: [alertLog, ...prev.logs].slice(0, 50),
+      }));
+    }
+
+    return { sentCount };
+  };
+
+  const triggerMaintenanceAlertEmail = async (vehicleId: string): Promise<{ ok: boolean; sentCount: number }> => {
+    const alert = maintenanceDueAlerts.find((a) => a.vehicleId === vehicleId);
+    if (!alert) return { ok: false, sentCount: 0 };
+    const result = await dispatchMaintenanceAlertEmails(alert, true);
+    return { ok: result.sentCount > 0, sentCount: result.sentCount };
+  };
+
+  useEffect(() => {
+    const companyId = state.currentCompany.id;
+    if (loadedMaintFpCompanyRef.current !== companyId) {
+      loadedMaintFpCompanyRef.current = companyId;
+      try {
+        const raw = localStorage.getItem(`modokalinka_maint_alerts_sent_v1:${companyId}`);
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        list.forEach((k) => sentMaintAlertFingerprintsRef.current.add(k));
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    const canDispatchEmail =
+      state.isAuthenticated &&
+      ['superadmin', 'owner', 'general_manager', 'operations_manager', 'manager', 'branch_manager', 'fleet_manager', 'dispatcher'].includes(
+        state.currentUser.role
+      );
+    if (!canDispatchEmail || maintenanceDueAlerts.length === 0) return;
+
+    const maintRule = activeTenantRules.find((r) => r.event_key === 'fleet.maintenance_reminder');
+    if (maintRule && !maintRule.enabled) return;
+
+    const scopedFpSet = new Set<string>();
+    sentMaintAlertFingerprintsRef.current.forEach((entry) => {
+      const prefix = `${companyId}::`;
+      if (entry.startsWith(prefix)) {
+        scopedFpSet.add(entry.slice(prefix.length));
+      }
+    });
+
+    const pending = buildPendingMaintenanceAlertDispatches({
+      alerts: maintenanceDueAlerts,
+      users: state.users,
+      company: state.currentCompany,
+      emailLogs: tenantEmailLogsForAlerts,
+      sentFingerprints: scopedFpSet,
+    });
+
+    if (pending.length === 0) return;
+
+    for (const item of pending) {
+      item.recipients.forEach((r) => {
+        const fpKey = `${companyId}::${item.alert.id}::${r.email.toLowerCase()}`;
+        persistSentMaintFingerprint(companyId, fpKey);
+      });
+      void dispatchMaintenanceAlertEmails(item.alert, true);
+    }
+  }, [
+    state.isAuthenticated,
+    state.currentCompany.id,
+    state.currentUser.role,
+    maintenanceDueAlerts,
+    tenantEmailLogsForAlerts,
+    activeTenantRules,
+  ]);
+
   const recordDispatchEvent = (event: DispatchEventRecord) => {
     if (isLiveSyncEnabled()) {
       setDoc(doc(db, 'dispatch_events', event.id), cleanForFirestore(event)).catch((err) =>
@@ -8218,12 +8682,6 @@ export function useFleetStore() {
     };
   });
 
-  // Defense-in-depth tenant isolation on exported arrays when signed into a live tenant account
-  const activeTenantId = state.currentCompany.id;
-  const shouldFilterTenant = !state.isDemoMode && !isSuperAdminEmail(state.currentUser.email);
-  const scopeByTenant = <T extends { company_id?: string }>(items: T[]): T[] =>
-    shouldFilterTenant ? items.filter((item) => item.company_id === activeTenantId) : items;
-
   const isEmailVerified =
     state.isDemoMode || !auth.currentUser ? true : Boolean(auth.currentUser.emailVerified);
 
@@ -8273,6 +8731,12 @@ export function useFleetStore() {
     registerCompany,
     seedSampleFleetForCompany,
     addBooking,
+    offlineBookingQueue: offlineBookingQueue.filter(
+      (q) => q.companyId === state.currentCompany.id
+    ),
+    isSyncingOfflineQueue,
+    syncOfflineBookingQueue,
+    discardQueuedOfflineBooking,
     updateBooking,
     rescheduleBooking,
     deleteBooking,
@@ -8321,6 +8785,8 @@ export function useFleetStore() {
     reconcileBookingPayment,
     generateEBMReceipt,
     maintenance: scopeByTenant(state.maintenance),
+    maintenanceDueAlerts,
+    triggerMaintenanceAlertEmail,
     addMaintenanceRecord,
     updateMaintenanceRecord,
     completeMaintenanceRecord,

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useFleetStore } from './store/useFleetStore';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
@@ -37,7 +37,7 @@ import { DriverPortalView } from './components/DriverPortalView';
 import { EmailNotificationsView } from './components/EmailNotificationsView';
 import { RentalAgreementModal } from './components/RentalAgreementModal';
 import { Booking, SuperAdminModuleId, Vehicle } from './types';
-import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock, AlertTriangle } from 'lucide-react';
+import { RotateCcw, ShieldAlert, Car, MailCheck, RefreshCw, Sparkles, Lock, AlertTriangle, Wrench, X } from 'lucide-react';
 import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
 import { canAccessTab, isRecordVisibleToUserBranch, PUBLIC_TABS } from './utils/rbac';
@@ -150,6 +150,7 @@ export default function App() {
   const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true
   );
+  const [dismissedMaintBannerSig, setDismissedMaintBannerSig] = useState<string | null>(null);
 
   useEffect(() => {
     const onQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -274,6 +275,14 @@ export default function App() {
   );
   const branchScopedDispatch = store.dispatchAssignments.filter((a) =>
     isRecordVisibleToUserBranch(store.currentUser, a.branch_id)
+  );
+  const branchScopedMaintenanceAlerts = useMemo(() => {
+    const scopedVehicleIds = new Set(branchScopedVehicles.map((v) => v.id));
+    return store.maintenanceDueAlerts.filter((alert) => scopedVehicleIds.has(alert.vehicleId));
+  }, [store.maintenanceDueAlerts, branchScopedVehicles]);
+  const maintAlertBannerSig = useMemo(
+    () => branchScopedMaintenanceAlerts.map((a) => a.id).join(','),
+    [branchScopedMaintenanceAlerts]
   );
 
   const isTenantAccountSuspended =
@@ -538,16 +547,118 @@ export default function App() {
             isDesktopSidebarHidden ? 'max-w-full' : 'max-w-[1440px]'
           }`}
         >
-          {(!isBrowserOnline || (!store.isDemoMode && store.isAuthenticated && !store.isFirebaseConnected)) && (
-            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-600/50 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-100 flex items-center gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>
-                {!isBrowserOnline
-                  ? translateText('You are currently offline. Operational changes are saved locally and will sync automatically when connectivity returns.', store.language)
-                  : translateText('Cloud database sync is temporarily unavailable. Working from cached local state until connection is restored.', store.language)}
-              </span>
+          {(!isBrowserOnline ||
+            (!store.isDemoMode && store.isAuthenticated && !store.isFirebaseConnected) ||
+            store.offlineBookingQueue.length > 0) && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-600/50 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>
+                  {!isBrowserOnline
+                    ? translateText('You are currently offline. New bookings are queued locally in IndexedDB and will sync automatically when connectivity returns.', store.language)
+                    : store.offlineBookingQueue.length > 0
+                    ? `${store.offlineBookingQueue.length} ${store.offlineBookingQueue.length === 1 ? 'offline booking' : 'offline bookings'} waiting in local queue${
+                        store.offlineBookingQueue.some((q) => q.status === 'conflict')
+                          ? ` (${store.offlineBookingQueue.filter((q) => q.status === 'conflict').length} conflict needs review)`
+                          : '.'
+                      }`
+                    : translateText('Cloud database sync is temporarily unavailable. Working from cached local state until connection is restored.', store.language)}
+                </span>
+              </div>
+              {store.offlineBookingQueue.length > 0 && isBrowserOnline && (
+                <button
+                  type="button"
+                  disabled={store.isSyncingOfflineQueue}
+                  onClick={() => void store.syncOfflineBookingQueue()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${store.isSyncingOfflineQueue ? 'animate-spin' : ''}`} />
+                  <span>{store.isSyncingOfflineQueue ? 'Syncing...' : 'Sync Now'}</span>
+                </button>
+              )}
             </div>
           )}
+          {branchScopedMaintenanceAlerts.length > 0 &&
+            maintAlertBannerSig !== dismissedMaintBannerSig &&
+            (canAccessTab(store.currentUser.role, 'maintenance') ||
+              canAccessTab(store.currentUser.role, 'vehicles')) && (() => {
+              const hasUrgent = branchScopedMaintenanceAlerts.some(
+                (a) => a.severity === 'overdue' || a.severity === 'urgent'
+              );
+              const previewAlerts = branchScopedMaintenanceAlerts.slice(0, 3);
+              const extraCount = branchScopedMaintenanceAlerts.length - previewAlerts.length;
+              return (
+                <div
+                  role="alert"
+                  className={`rounded-2xl border px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                    hasUrgent
+                      ? 'bg-rose-50/95 dark:bg-rose-950/50 border-rose-300 dark:border-rose-500/45 text-rose-950 dark:text-rose-100'
+                      : 'bg-amber-50/95 dark:bg-amber-950/45 border-amber-300 dark:border-amber-500/45 text-amber-950 dark:text-amber-100'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        hasUrgent
+                          ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                          : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      <Wrench className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs sm:text-sm min-w-0 space-y-1">
+                      <div className="font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>
+                          {branchScopedMaintenanceAlerts.length}{' '}
+                          {branchScopedMaintenanceAlerts.length === 1
+                            ? translateText('vehicle needs maintenance soon', store.language)
+                            : translateText('vehicles need maintenance soon', store.language)}
+                        </span>
+                        <span className="text-[11px] font-semibold opacity-75">
+                          (≤ 500 km / ≤ 7 days threshold · {translateText('Email alert automated', store.language)})
+                        </span>
+                      </div>
+                      <div className="text-xs opacity-90 space-y-0.5">
+                        {previewAlerts.map((alert) => (
+                          <div key={alert.id} className="truncate">
+                            <span className="font-mono font-semibold">{alert.plateNumber}</span>{' '}
+                            <span>({alert.modelName})</span> — {alert.reasonSummary}
+                          </div>
+                        ))}
+                        {extraCount > 0 && (
+                          <div className="font-medium">
+                            +{extraCount} more vehicle{extraCount === 1 ? '' : 's'} within threshold
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {canAccessTab(store.currentUser.role, 'maintenance') && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTab('maintenance')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold text-white whitespace-nowrap transition-colors cursor-pointer ${
+                          hasUrgent
+                            ? 'bg-rose-600 hover:bg-rose-700'
+                            : 'bg-amber-600 hover:bg-amber-700'
+                        }`}
+                      >
+                        {translateText('Open Repairs', store.language)}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDismissedMaintBannerSig(maintAlertBannerSig)}
+                      aria-label={translateText('Dismiss maintenance warning', store.language)}
+                      className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           {store.isDemoMode && (
             <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
@@ -768,6 +879,7 @@ export default function App() {
                   onAcknowledgeCheckin={store.acknowledgeDriverCheckin}
                   onNavigateTab={handleSelectTab}
                   onQuickAction={handleQuickAction}
+                  maintenanceDueAlerts={branchScopedMaintenanceAlerts}
                 />
               )}
 
@@ -810,6 +922,7 @@ export default function App() {
               initialSearchHint={
                 searchDeepLink?.tab === 'vehicles' ? searchDeepLink : null
               }
+              maintenanceDueAlerts={branchScopedMaintenanceAlerts}
             />
           )}
 
@@ -826,6 +939,8 @@ export default function App() {
               openCreateNonce={
                 quickCreateTrigger?.tab === 'maintenance' ? quickCreateTrigger.nonce : undefined
               }
+              maintenanceDueAlerts={branchScopedMaintenanceAlerts}
+              onSendMaintenanceAlertEmail={store.triggerMaintenanceAlertEmail}
             />
           )}
 
@@ -868,6 +983,10 @@ export default function App() {
               onAssignDriver={store.assignDriverToBooking}
               onLookupFlightStatus={store.lookupFlightStatus}
               onOpenDispatchCenter={() => handleSelectTab('dispatch')}
+              queuedBookings={store.offlineBookingQueue}
+              isSyncingQueue={store.isSyncingOfflineQueue}
+              onSyncQueue={store.syncOfflineBookingQueue}
+              onDiscardQueuedBooking={store.discardQueuedOfflineBooking}
               initialSearchHint={
                 searchDeepLink?.tab === 'bookings' ? searchDeepLink : null
               }
@@ -1248,6 +1367,11 @@ export default function App() {
         initialVehicleId={selectedVehicleForBooking}
         initialDate={selectedDateForBooking}
         currentTheme={store.currentTheme}
+        companyId={store.currentCompany.id}
+        queuedBookings={store.offlineBookingQueue}
+        isSyncingQueue={store.isSyncingOfflineQueue}
+        onSyncQueue={store.syncOfflineBookingQueue}
+        onDiscardQueuedBooking={store.discardQueuedOfflineBooking}
       />
 
       {/* Africa's Talking SMS Dispatch Modal */}

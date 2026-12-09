@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { formatRwf } from '../utils/collision';
 import { formatExpiryStatus, formatHumanDate, formatHumanDateRange, getTodayIso } from '../utils/dates';
+import { evaluateMaintenanceDueAlerts, MaintenanceDueAlert } from '../utils/maintenanceAlerts';
 import { getCategoryBadge } from './CalendarTimelineView';
 import {
   Plus,
@@ -66,6 +67,7 @@ interface VehiclesViewProps {
   companyId?: string;
   isDemoMode?: boolean;
   initialSearchHint?: { query: string; nonce: number } | null;
+  maintenanceDueAlerts?: MaintenanceDueAlert[];
 }
 
 const inputCls =
@@ -94,6 +96,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   companyId,
   isDemoMode = false,
   initialSearchHint,
+  maintenanceDueAlerts,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const activeColor = currentTheme?.hex || '#0b6e8a';
@@ -192,6 +195,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const archivedCount = useMemo(
     () => vehicles.filter((v) => v.status === 'Archived' || v.is_archived).length,
     [vehicles]
+  );
+  const resolvedDueAlerts = useMemo(
+    () => maintenanceDueAlerts ?? evaluateMaintenanceDueAlerts(vehicles, maintenance),
+    [maintenanceDueAlerts, vehicles, maintenance]
+  );
+  const dueAlertByVehicleId = useMemo(
+    () => new Map(resolvedDueAlerts.map((a) => [a.vehicleId, a])),
+    [resolvedDueAlerts]
   );
 
   // Metrics computation
@@ -424,6 +435,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       daily_rate_rwf: Math.max(10000, Number(editingVehicle.daily_rate_rwf) || 100000),
       seating_capacity: Math.max(2, Number(editingVehicle.seating_capacity) || 5),
       current_odometer_km: Math.max(0, Number(editingVehicle.current_odometer_km) || 0),
+      next_service_km:
+        typeof editingVehicle.next_service_km === 'number' && editingVehicle.next_service_km > 0
+          ? Math.round(editingVehicle.next_service_km)
+          : undefined,
       image_url: normalized.image_url,
       gallery_urls: normalized.gallery_urls,
       description: editingVehicle.description?.trim() || '',
@@ -646,6 +661,38 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         </div>
       </div>
 
+      {/* Automatic Maintenance Due Banner (<= 500 km or <= 7 days) */}
+      {resolvedDueAlerts.length > 0 && (
+        <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-500/40 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-sm text-amber-950 dark:text-amber-100">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">
+                {resolvedDueAlerts.length}{' '}
+                {resolvedDueAlerts.length === 1 ? 'vehicle approaching' : 'vehicles approaching'} scheduled service (≤ 500 km or ≤ 7 days)
+              </div>
+              <div className="text-xs text-amber-800 dark:text-amber-200/90 mt-0.5">
+                {resolvedDueAlerts
+                  .slice(0, 3)
+                  .map((a) => `${a.plateNumber} (${a.headline.replace(`${a.plateNumber}: `, '')})`)
+                  .join(' · ')}
+                {resolvedDueAlerts.length > 3 ? ` · +${resolvedDueAlerts.length - 3} more` : ''}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const firstVehicle = vehicles.find((v) => v.id === resolvedDueAlerts[0].vehicleId);
+              if (firstVehicle) setSelectedVehicleDetails(firstVehicle);
+            }}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shrink-0 whitespace-nowrap cursor-pointer"
+          >
+            Inspect First Flagged Car
+          </button>
+        </div>
+      )}
+
       {/* 3. Filter & View Mode Toolbar */}
       <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-4 kf-card flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -800,9 +847,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             const isMaintenance = vehicle.status === 'Maintenance';
             const insStatus = formatExpiryStatus(vehicle.insurance_expiry);
             const ctStatus = formatExpiryStatus(vehicle.controle_technique_expiry);
-            const isServiceDueSoon =
-              vehicle.next_service_km &&
-              vehicle.next_service_km - vehicle.current_odometer_km <= 2000;
+            const dueAlert = dueAlertByVehicleId.get(vehicle.id);
             const st = statusMeta(vehicle.status);
 
             return (
@@ -942,9 +987,29 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
 
                     <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
                       <span className="truncate">{vehicle.location}</span>
-                      {isServiceDueSoon && vehicle.next_service_km && (
-                        <span className="text-amber-700 dark:text-amber-400 font-medium shrink-0">
-                          Service @ {vehicle.next_service_km.toLocaleString()} km
+                      {dueAlert && (
+                        <span
+                          title={dueAlert.reasonSummary}
+                          className={`font-semibold shrink-0 inline-flex items-center gap-1 ${
+                            dueAlert.severity === 'overdue'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-amber-700 dark:text-amber-400'
+                          }`}
+                        >
+                          <Wrench className="w-3 h-3" />
+                          <span>
+                            {typeof dueAlert.kmRemaining === 'number'
+                              ? dueAlert.kmRemaining <= 0
+                                ? `Service overdue`
+                                : `${dueAlert.kmRemaining} km left`
+                              : typeof dueAlert.daysRemaining === 'number'
+                              ? dueAlert.daysRemaining < 0
+                                ? `Service overdue`
+                                : dueAlert.daysRemaining === 0
+                                ? `Service today`
+                                : `Service in ${dueAlert.daysRemaining}d`
+                              : `Service @ ${vehicle.next_service_km?.toLocaleString()} km`}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -1056,6 +1121,17 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                       <td className="py-3 px-4 text-xs">
                         <div className={expiryTextClass(ctStatus.level)}>CT: {ctStatus.text}</div>
                         <div className={`mt-0.5 ${expiryTextClass(insStatus.level)}`}>Ins: {insStatus.text}</div>
+                        {dueAlertByVehicleId.get(vehicle.id) && (
+                          <div
+                            className={`mt-0.5 font-semibold ${
+                              dueAlertByVehicleId.get(vehicle.id)?.severity === 'overdue'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            {dueAlertByVehicleId.get(vehicle.id)?.headline.replace(`${vehicle.plate_number}: `, '')}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
                         {formatMoney(vehicle.daily_rate_rwf)}
@@ -1284,6 +1360,25 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     </div>
                   )}
                 </div>
+
+                {dueAlertByVehicleId.get(selectedVehicleDetails.id) && (() => {
+                  const detailAlert = dueAlertByVehicleId.get(selectedVehicleDetails.id)!;
+                  return (
+                    <div
+                      className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                        detailAlert.severity === 'overdue' || detailAlert.severity === 'urgent'
+                          ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-800 dark:text-rose-200'
+                          : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-amber-800 dark:text-amber-200'
+                      }`}
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-bold">{detailAlert.headline}</div>
+                        <div className="mt-0.5">{detailAlert.reasonSummary}</div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Quick Facts Row */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1681,7 +1776,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">{tr('Gearbox')}</label>
                   <select
@@ -1713,6 +1808,24 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     min="0"
                     value={editingVehicle.current_odometer_km}
                     onChange={(e) => setEditingVehicle({ ...editingVehicle, current_odometer_km: Number(e.target.value) })}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                    {tr('Next Service At (km)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingVehicle.next_service_km ?? ''}
+                    placeholder="e.g. 50000"
+                    onChange={(e) =>
+                      setEditingVehicle({
+                        ...editingVehicle,
+                        next_service_km: e.target.value ? Number(e.target.value) : undefined,
+                      })
+                    }
                     className={`${inputCls} font-mono`}
                   />
                 </div>
