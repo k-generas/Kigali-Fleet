@@ -1095,6 +1095,7 @@ export default function App() {
               onUpdateCustomer={store.updateCustomer}
               onDeleteCustomer={store.deleteCustomer}
               onRecordPayment={store.recordCustomerPayment}
+              onUpdateBooking={store.updateBooking}
               onOpenNewBookingForCustomer={(name, phone, email) => {
                 handleOpenBooking();
               }}

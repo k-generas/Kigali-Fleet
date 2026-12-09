@@ -16,7 +16,9 @@ import {
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDateRange } from '../utils/dates';
+import { isSelfDriveBookingMode } from '../utils/selfDriveVerification';
 import { ModalShell } from './ModalShell';
+import { SelfDriveVerificationBadge, LicenseReviewModal } from './LicenseReviewModal';
 
 interface CustomersViewProps {
   customers: Customer[];
@@ -27,8 +29,21 @@ interface CustomersViewProps {
   onUpdateCustomer: (id: string, updates: Partial<Customer>) => void;
   onDeleteCustomer: (id: string) => void;
   onRecordPayment: (customerId: string, amountRwf: number) => void;
+  onUpdateBooking?: (id: string, updates: Partial<Booking>) => void;
   onOpenNewBookingForCustomer: (clientName: string, clientPhone: string, clientEmail: string) => void;
   initialSearchHint?: { query: string; nonce: number } | null;
+}
+
+function getCustomerBookingsMatch(customer: Customer, bookings: Booking[]): Booking[] {
+  const cleanEmail = customer.email?.trim().toLowerCase() || '';
+  const phoneSuffix = customer.phone.replace(/\s+/g, '').slice(-8);
+  const cleanName = customer.name.trim().toLowerCase();
+  return bookings.filter(
+    (b) =>
+      (cleanEmail && b.client_email.toLowerCase() === cleanEmail) ||
+      (phoneSuffix.length >= 6 && b.client_phone.replace(/\s+/g, '').includes(phoneSuffix)) ||
+      (cleanName && b.client_name.toLowerCase().includes(cleanName))
+  );
 }
 
 export function getCategoryBadge(category: CustomerCategory) {
@@ -86,6 +101,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   onAddCustomer,
   onUpdateCustomer,
   onRecordPayment,
+  onUpdateBooking,
   onOpenNewBookingForCustomer,
   initialSearchHint,
 }) => {
@@ -104,6 +120,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   }, [initialSearchHint]);
 
   const [selectedDossierCustomer, setSelectedDossierCustomer] = useState<Customer | null>(null);
+  const [licenseReviewBookingId, setLicenseReviewBookingId] = useState<string | null>(null);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [paymentModalCustomer, setPaymentModalCustomer] = useState<Customer | null>(null);
@@ -249,12 +266,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
   const customerBookings = useMemo(() => {
     if (!selectedDossierCustomer) return [];
-    return bookings.filter(
-      (b) =>
-        b.client_email.toLowerCase() === selectedDossierCustomer.email.toLowerCase() ||
-        b.client_phone.includes(selectedDossierCustomer.phone.slice(-8)) ||
-        b.client_name.toLowerCase().includes(selectedDossierCustomer.name.toLowerCase())
-    );
+    return getCustomerBookingsMatch(selectedDossierCustomer, bookings);
   }, [selectedDossierCustomer, bookings]);
 
   const categoryTabs: { value: string; label: string }[] = [
@@ -446,6 +458,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 filteredCustomers.map((c) => {
                   const badge = getCategoryBadge(c.category);
                   const hasBalance = (c.outstanding_balance_rwf || 0) > 0;
+                  const selfDriveBookings = getCustomerBookingsMatch(c, bookings).filter((b) =>
+                    isSelfDriveBookingMode({ rentalMode: b.rental_mode, serviceType: b.service_type })
+                  );
+                  const latestSelfDriveBooking =
+                    selfDriveBookings.find((b) => !b.driver_license_verified) || selfDriveBookings[0] || null;
 
                   return (
                     <tr
@@ -458,6 +475,16 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {c.organization || 'Personal account'}
                         </div>
+                        {latestSelfDriveBooking && (
+                          <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+                            <SelfDriveVerificationBadge
+                              booking={latestSelfDriveBooking}
+                              compact
+                              showDocNumber={false}
+                              onClick={() => setLicenseReviewBookingId(latestSelfDriveBooking.id)}
+                            />
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -667,6 +694,54 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             )}
           </div>
 
+          {/* Self-Drive License & ID Summary (if customer has self-drive trips) */}
+          {(() => {
+            const selfDriveTrips = customerBookings.filter((b) =>
+              isSelfDriveBookingMode({ rentalMode: b.rental_mode, serviceType: b.service_type })
+            );
+            if (selfDriveTrips.length === 0) return null;
+            const primaryTrip = selfDriveTrips.find((b) => !b.driver_license_verified) || selfDriveTrips[0];
+            return (
+              <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#151e30] border border-slate-200/80 dark:border-slate-700/75 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {tr('Self-Drive Verification Status')}
+                  </span>
+                  <SelfDriveVerificationBadge booking={primaryTrip} showDocNumber={false} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5 text-slate-600 dark:text-slate-300">
+                    <div>
+                      {tr('License')}:{' '}
+                      <strong className="font-mono text-slate-900 dark:text-white">
+                        {primaryTrip.driver_license_number || 'Missing'}
+                      </strong>
+                      {primaryTrip.driver_license_expiry && (
+                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                          {' '}
+                          (Exp {primaryTrip.driver_license_expiry})
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      {tr('ID / Passport')}:{' '}
+                      <strong className="font-mono text-slate-900 dark:text-white">
+                        {primaryTrip.customer_id_number || 'Missing'}
+                      </strong>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLicenseReviewBookingId(primaryTrip.id)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  >
+                    {tr('Review License Docs')}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Trip History */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -697,14 +772,26 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               <div className="border border-slate-200 dark:border-slate-700/75 rounded-xl divide-y divide-slate-100 dark:divide-slate-700/75">
                 {customerBookings.map((b) => {
                   const veh = vehicles.find((v) => v.id === b.vehicle_id);
+                  const isSelfDriveTrip = isSelfDriveBookingMode({
+                    rentalMode: b.rental_mode,
+                    serviceType: b.service_type,
+                  });
                   return (
-                    <div key={b.id} className="p-3 flex items-center justify-between text-sm">
-                      <div>
-                        <div className="font-medium text-slate-900 dark:text-white">
-                          {b.destination}
-                          <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                    <div key={b.id} className="p-3 flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                          <span>{b.destination}</span>
+                          <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                             ({b.status === 'In Progress' ? 'On road' : b.status === 'Completed' ? 'Done' : b.status})
                           </span>
+                          {isSelfDriveTrip && (
+                            <SelfDriveVerificationBadge
+                              booking={b}
+                              compact
+                              showDocNumber={false}
+                              onClick={() => setLicenseReviewBookingId(b.id)}
+                            />
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {formatHumanDateRange(b.start_date, b.end_date)} · {veh?.model_name || 'Car'}{' '}
@@ -712,7 +799,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
                           {formatMoney(b.total_rwf)}
                         </span>
@@ -971,6 +1058,25 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
         </ModalShell>
       )}
+
+      {/* Self-Drive License Document Review Modal */}
+      {(() => {
+        const targetBooking = licenseReviewBookingId
+          ? bookings.find((b) => b.id === licenseReviewBookingId) || null
+          : null;
+        const targetVehicle = targetBooking
+          ? vehicles.find((v) => v.id === targetBooking.vehicle_id) || null
+          : null;
+        return (
+          <LicenseReviewModal
+            isOpen={!!targetBooking}
+            booking={targetBooking}
+            vehicle={targetVehicle}
+            onClose={() => setLicenseReviewBookingId(null)}
+            onUpdateBooking={onUpdateBooking}
+          />
+        );
+      })()}
     </div>
   );
 };

@@ -10,6 +10,7 @@ interface VehiclePhotoGalleryProps {
   showThumbnails?: boolean;
   compactThumbnails?: boolean;
   enableLightbox?: boolean;
+  cleanFrame?: boolean;
   accentColor?: string;
   onImageClick?: () => void;
   topLeftSlot?: React.ReactNode;
@@ -23,6 +24,7 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
   showThumbnails = true,
   compactThumbnails = false,
   enableLightbox = true,
+  cleanFrame = false,
   onImageClick,
   topLeftSlot,
   topRightSlot,
@@ -89,9 +91,11 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
     <div className="space-y-2">
       <div
         onClick={isMainClickable ? handleMainImageClick : undefined}
-        className={`relative ${aspectClass} bg-slate-800 overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-700/75 ${
-          isMainClickable ? 'cursor-pointer group' : ''
-        }`}
+        className={`relative ${aspectClass} overflow-hidden ${
+          cleanFrame
+            ? 'rounded-2xl bg-slate-100 dark:bg-slate-800'
+            : 'rounded-lg bg-slate-800 border border-slate-200/80 dark:border-slate-700/75'
+        } ${isMainClickable ? 'cursor-pointer group' : ''}`}
       >
         <img
           src={activeSrc}
@@ -100,7 +104,9 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
           onError={(e) => {
             e.currentTarget.src = CATEGORY_DEFAULT_IMAGES[vehicle.category];
           }}
-          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.01]"
+          className={`w-full h-full object-cover object-center transition-transform duration-300 ${
+            cleanFrame ? 'group-hover:scale-[1.03]' : 'group-hover:scale-[1.01]'
+          }`}
         />
 
         {(topLeftSlot || topRightSlot) && (
@@ -116,7 +122,11 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
               type="button"
               onClick={handlePrev}
               aria-label={tr('Previous photo')}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
+              className={`absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center transition-all cursor-pointer ${
+                cleanFrame
+                  ? 'w-7 h-7 rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100'
+                  : 'w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white border border-white/15 backdrop-blur-[2px]'
+              }`}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -124,14 +134,31 @@ export const VehiclePhotoGallery: React.FC<VehiclePhotoGalleryProps> = ({
               type="button"
               onClick={handleNext}
               aria-label={tr('Next photo')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white flex items-center justify-center border border-white/15 backdrop-blur-[2px] transition-colors cursor-pointer"
+              className={`absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center transition-all cursor-pointer ${
+                cleanFrame
+                  ? 'w-7 h-7 rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100'
+                  : 'w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-800 text-white border border-white/15 backdrop-blur-[2px]'
+              }`}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </>
         )}
 
-        {(bottomLeftSlot || hasMultiple || enableLightbox) && (
+        {cleanFrame && hasMultiple && (
+          <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 z-10 pointer-events-none">
+            {photos.slice(0, 5).map((_, idx) => (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === safeIndex ? 'w-3 bg-white shadow-xs' : 'w-1.5 bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {!cleanFrame && (bottomLeftSlot || hasMultiple || enableLightbox) && (
           <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 z-10">
             <div>{bottomLeftSlot}</div>
             <div className="flex items-center gap-1.5">
