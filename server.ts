@@ -23,6 +23,11 @@ import {
   stripCrlf,
   timingSafeSecretEqual,
 } from './src/utils/serverSecurity.ts';
+import {
+  injectSocialMetaIntoHtml,
+  resolveSocialPreviewMeta,
+} from './src/utils/socialPreview.ts';
+import { INITIAL_COMPANY, INITIAL_VEHICLES } from './src/data/seedData.ts';
 
 interface FirebaseAppletConfig {
   projectId?: string;
@@ -1575,6 +1580,107 @@ async function createApp() {
     res.json({ ok: true });
   });
 
+  // Helper to resolve dynamic OpenGraph preview metadata for shared storefront/car links
+  async function buildDynamicShareHtml(rawHtml: string, req: Request): Promise<string> {
+    const tab = String(req.query.tab || '').trim();
+    const companyParam = String(req.query.company || '').trim();
+    const carParam = String(req.query.car || '').trim();
+    const categoryParam = String(req.query.category || '').trim();
+    if (tab !== 'storefront' && !companyParam && !carParam) {
+      return rawHtml;
+    }
+
+    const host = req.get('x-forwarded-host') || req.get('host') || `localhost:${PORT}`;
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    const origin = process.env.APP_URL || `${proto}://${host}`;
+
+    let companyName: string | undefined;
+    let companyCity: string | undefined;
+    let matchedVehicle: {
+      model_name?: string;
+      year?: number;
+      daily_rate_rwf?: number;
+      seating_capacity?: number;
+      transmission?: string;
+      fuel_type?: string;
+      location?: string;
+      plate_number?: string;
+      image_url?: string;
+    } | null = null;
+
+    const isShowcase =
+      !companyParam ||
+      companyParam === INITIAL_COMPANY.id ||
+      companyParam === INITIAL_COMPANY.slug ||
+      companyParam === 'kigali-safari-express';
+
+    if (isShowcase) {
+      companyName = INITIAL_COMPANY.name;
+      companyCity = INITIAL_COMPANY.city;
+      if (carParam) {
+        const found = INITIAL_VEHICLES.find((v) => v.id === carParam || v.plate_number === carParam);
+        if (found) matchedVehicle = found;
+      }
+    } else if (firebaseConfig.projectId && firebaseConfig.firestoreDatabaseId && firebaseConfig.apiKey) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2200);
+      try {
+        const dbBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          firebaseConfig.projectId
+        )}/databases/${encodeURIComponent(firebaseConfig.firestoreDatabaseId)}/documents`;
+        const compRes = await fetch(
+          `${dbBase}/companies/${encodeURIComponent(companyParam)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+          { signal: controller.signal }
+        );
+        if (compRes.ok) {
+          const json = (await compRes.json()) as { fields?: Record<string, unknown> };
+          if (json.fields) {
+            const docData = decodeFirestoreRestDocument(json.fields as never) as Record<string, unknown>;
+            if (typeof docData.name === 'string') companyName = docData.name;
+            if (typeof docData.city === 'string') companyCity = docData.city;
+          }
+        }
+        if (carParam) {
+          const carRes = await fetch(
+            `${dbBase}/vehicles/${encodeURIComponent(carParam)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+            { signal: controller.signal }
+          );
+          if (carRes.ok) {
+            const json = (await carRes.json()) as { fields?: Record<string, unknown> };
+            if (json.fields) {
+              const carData = decodeFirestoreRestDocument(json.fields as never) as Record<string, unknown>;
+              matchedVehicle = {
+                model_name: typeof carData.model_name === 'string' ? carData.model_name : undefined,
+                year: typeof carData.year === 'number' ? carData.year : undefined,
+                daily_rate_rwf: typeof carData.daily_rate_rwf === 'number' ? carData.daily_rate_rwf : undefined,
+                seating_capacity: typeof carData.seating_capacity === 'number' ? carData.seating_capacity : undefined,
+                transmission: typeof carData.transmission === 'string' ? carData.transmission : undefined,
+                fuel_type: typeof carData.fuel_type === 'string' ? carData.fuel_type : undefined,
+                location: typeof carData.location === 'string' ? carData.location : undefined,
+                plate_number: typeof carData.plate_number === 'string' ? carData.plate_number : undefined,
+                image_url: typeof carData.image_url === 'string' ? carData.image_url : undefined,
+              };
+            }
+          }
+        }
+      } catch {
+        // Fallback smoothly to branded default metadata on timeout or restricted rule
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    const meta = resolveSocialPreviewMeta({
+      origin,
+      requestUrl: req.originalUrl || '/',
+      companyName,
+      companyCity,
+      category: categoryParam || undefined,
+      vehicle: matchedVehicle,
+    });
+    return injectSocialMetaIntoHtml(rawHtml, meta);
+  }
+
   // Mount Vite Dev Middleware in Development or Dist Static Files in Production
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -1582,12 +1688,36 @@ async function createApp() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    app.get('/', async (req, res, next) => {
+      try {
+        if (req.query.tab === 'storefront' || req.query.company || req.query.car) {
+          const templatePath = path.join(process.cwd(), 'index.html');
+          const rawTemplate = fs.readFileSync(templatePath, 'utf8');
+          const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+          const withMeta = await buildDynamicShareHtml(transformed, req);
+          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withMeta);
+          return;
+        }
+        next();
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', async (req, res) => {
+      try {
+        const rawHtml = fs.readFileSync(indexPath, 'utf8');
+        const withMeta = await buildDynamicShareHtml(rawHtml, req);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withMeta);
+      } catch {
+        res.sendFile(indexPath);
+      }
     });
   }
 

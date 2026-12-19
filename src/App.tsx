@@ -976,6 +976,7 @@ export default function App() {
               maintenance={store.maintenance}
               currentTheme={store.currentTheme}
               companyId={store.currentCompany.id}
+              currentCompany={store.currentCompany}
               isDemoMode={store.isDemoMode}
               maxVehicles={store.activeTier.max_vehicles}
               tierName={store.activeTier.name}

@@ -17,6 +17,7 @@ import {
   WifiOff,
   RefreshCw,
   Trash2,
+  Share2,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
@@ -25,6 +26,7 @@ import { checkBookingCollision, checkDriverCollision, calculateDays } from '../u
 import { isSelfDriveBookingMode } from '../utils/selfDriveVerification';
 import { ModalShell } from './ModalShell';
 import { SelfDriveVerificationBadge, LicenseReviewModal } from './LicenseReviewModal';
+import { TripPassShareModal } from './TripPassShareModal';
 import type { QueuedBookingEntry, FlushQueueSummary } from '../services/offlineBookingQueue';
 
 interface BookingsViewProps {
@@ -97,6 +99,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   }, [initialSearchHint]);
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<Booking | null>(null);
   const [licenseReviewBookingId, setLicenseReviewBookingId] = useState<string | null>(null);
+  const [sharePassTarget, setSharePassTarget] = useState<Booking | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellationReason, setCancellationReason] = useState('');
@@ -804,14 +807,25 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             </div>
           }
           headerActions={
-            <button
-              type="button"
-              onClick={() => setIsReceiptOpen(!isReceiptOpen)}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-              title="Show receipt"
-            >
-              <Printer className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSharePassTarget(selectedBookingDetails)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 cursor-pointer"
+                title={tr('Share digital trip pass')}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{tr('Share Pass')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsReceiptOpen(!isReceiptOpen)}
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                title="Show receipt"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+            </div>
           }
           bodyClassName="p-5 sm:p-6 space-y-5 text-sm"
           footer={
@@ -1324,6 +1338,18 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           />
         );
       })()}
+
+      <TripPassShareModal
+        isOpen={!!sharePassTarget}
+        onClose={() => setSharePassTarget(null)}
+        booking={sharePassTarget}
+        vehicle={
+          sharePassTarget
+            ? vehicles.find((v) => v.id === sharePassTarget.vehicle_id) || null
+            : null
+        }
+        company={currentCompany}
+      />
     </div>
   );
 };

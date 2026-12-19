@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Vehicle, Driver, Booking, Company, CompanySettings, SupportTicket, QuoteRequest } from '../types';
 import { calculateDays, checkBookingCollision, findAlternativeAvailableVehicles } from '../utils/collision';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
@@ -46,6 +46,8 @@ import {
   ShieldAlert,
   Trash2,
   Sparkles,
+  Share2,
+  Ticket,
 } from 'lucide-react';
 import { ColorTheme, COLOR_THEMES } from '../theme';
 import {
@@ -63,6 +65,8 @@ import { AppCurrency, useI18n } from '../utils/i18n';
 import { LanguageIconMenu } from './LanguageIconMenu';
 import { ModalShell } from './ModalShell';
 import { ModokaLinkaLogo } from './ModokaLinkaLogo';
+import { ShareCarPosterModal } from './ShareCarPosterModal';
+import { TripPassShareModal } from './TripPassShareModal';
 
 interface PublicStorefrontViewProps {
   vehicles: Vehicle[];
@@ -267,6 +271,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
+  const [posterVehicle, setPosterVehicle] = useState<Vehicle | null>(null);
+  const [sharePassBooking, setSharePassBooking] = useState<Booking | null>(null);
+  const deepLinkHandledRef = useRef(false);
 
   const days = calculateDays(startDate, endDate);
 
@@ -286,6 +293,49 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
       metaDesc.setAttribute('content', heroTagline);
     }
   }, [companyDisplayName, heroTagline]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || deepLinkHandledRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const carParam = params.get('car')?.trim();
+    const categoryParam = params.get('category')?.trim();
+    const trackParam = params.get('track')?.trim();
+
+    if (!carParam && !categoryParam && !trackParam) {
+      deepLinkHandledRef.current = true;
+      return;
+    }
+
+    if (trackParam) {
+      setTrackRefInput(trackParam);
+      setCurrentView('track');
+      deepLinkHandledRef.current = true;
+      return;
+    }
+
+    if (carParam) {
+      if (isLoading || visibleVehicles.length === 0) return;
+      const needle = carParam.toLowerCase();
+      const matched = visibleVehicles.find(
+        (v) => v.id.toLowerCase() === needle || v.plate_number.toLowerCase() === needle
+      );
+      if (matched) {
+        setSelectedVehicle(matched);
+        setCurrentView('vehicle-detail');
+      } else {
+        setCurrentView('vehicles');
+      }
+      deepLinkHandledRef.current = true;
+      return;
+    }
+
+    if (categoryParam) {
+      setSelectedCategory(categoryParam);
+      setHomeCategoryFilter(categoryParam);
+      setCurrentView('vehicles');
+      deepLinkHandledRef.current = true;
+    }
+  }, [isLoading, visibleVehicles]);
 
   const activeDailyRate = selectedVehicle?.daily_rate_rwf || 120000;
   const baseRentalRwf = days * activeDailyRate;
@@ -2696,6 +2746,14 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   >
                     {tr('Book This Car')} →
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setPosterVehicle(selectedVehicle)}
+                    className="w-full py-2.5 rounded-lg font-semibold text-sm bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>{tr('Share Poster & Link')}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3514,11 +3572,19 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => setSharePassBooking(confirmedBooking)}
+                className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>Share Trip Pass</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setCurrentView('voucher')}
-                className="w-full sm:w-1/2 py-2.5 rounded-lg bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="w-full py-2.5 rounded-lg bg-white dark:bg-[#1a2438] text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Booking Pass</span>
@@ -3531,9 +3597,9 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   setTrackedBooking(confirmedBooking);
                   setCurrentView('track');
                 }}
-                className="w-full sm:w-1/2 py-2.5 rounded-lg font-semibold text-sm accent-bg"
+                className="w-full py-2.5 rounded-lg font-semibold text-sm accent-bg"
               >
-                Check Booking Status →
+                Check Status →
               </button>
             </div>
           </div>
@@ -3551,14 +3617,26 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back Home</span>
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 accent-bg"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Print / Save PDF</span>
-              </button>
+              <div className="flex items-center gap-2">
+                {confirmedBooking && (
+                  <button
+                    type="button"
+                    onClick={() => setSharePassBooking(confirmedBooking)}
+                    className="px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Share Pass</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 accent-bg"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print / Save PDF</span>
+                </button>
+              </div>
             </div>
 
             <div className="p-6 sm:p-8 rounded-xl bg-white text-slate-900 border border-slate-200 kf-card space-y-5">
@@ -4532,6 +4610,21 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         }
         defaultStartDate={startDate}
         defaultEndDate={endDate}
+      />
+
+      <ShareCarPosterModal
+        isOpen={!!posterVehicle}
+        onClose={() => setPosterVehicle(null)}
+        vehicle={posterVehicle}
+        company={currentCompany}
+      />
+
+      <TripPassShareModal
+        isOpen={!!sharePassBooking}
+        onClose={() => setSharePassBooking(null)}
+        booking={sharePassBooking}
+        vehicle={selectedVehicle}
+        company={currentCompany}
       />
     </div>
   );

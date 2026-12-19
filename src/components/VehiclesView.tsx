@@ -8,6 +8,7 @@ import {
   Driver,
   ExpenseRecord,
   MaintenanceRecord,
+  Company,
 } from '../types';
 import { formatRwf } from '../utils/collision';
 import { formatExpiryStatus, formatHumanDate, formatHumanDateRange, getTodayIso } from '../utils/dates';
@@ -32,6 +33,7 @@ import {
   Camera,
   Upload,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import { ColorTheme } from '../theme';
 import {
@@ -45,6 +47,7 @@ import { parseVehicleCsvImport, CsvImportParseResult } from '../utils/fleetImpor
 import { VehiclePhotoGallery } from './VehiclePhotoGallery';
 import { VehiclePhotoManager } from './VehiclePhotoManager';
 import { ModalShell } from './ModalShell';
+import { ShareCarPosterModal } from './ShareCarPosterModal';
 import { useI18n } from '../utils/i18n';
 
 interface VehiclesViewProps {
@@ -72,6 +75,7 @@ interface VehiclesViewProps {
   maxVehicles?: number;
   tierName?: string;
   companyId?: string;
+  currentCompany?: Company;
   isDemoMode?: boolean;
   initialSearchHint?: { query: string; nonce: number } | null;
   maintenanceDueAlerts?: MaintenanceDueAlert[];
@@ -102,6 +106,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   maxVehicles,
   tierName,
   companyId,
+  currentCompany,
   isDemoMode = false,
   initialSearchHint,
   maintenanceDueAlerts,
@@ -156,6 +161,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [addVehicleError, setAddVehicleError] = useState<string | null>(null);
   const [editVehicleError, setEditVehicleError] = useState<string | null>(null);
   const [maintenanceModalVehicle, setMaintenanceModalVehicle] = useState<Vehicle | null>(null);
+  const [sharingVehicle, setSharingVehicle] = useState<Vehicle | null>(null);
   const [maintenanceReason, setMaintenanceReason] = useState<string>(
     'Routine 50,000 km oil & brake service'
   );
@@ -1055,6 +1061,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 <div className="px-4 pb-4 pt-1 flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setSharingVehicle(vehicle)}
+                    title={tr('Share car poster & booking link')}
+                    aria-label={tr('Share car poster & booking link')}
+                    className="p-2 rounded-lg bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setMaintenanceModalVehicle(vehicle)}
                     className="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
@@ -1175,6 +1190,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setSharingVehicle(vehicle)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+                            title={tr('Share car poster & booking link')}
+                            aria-label={tr('Share car poster & booking link')}
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => startEditingVehicle(vehicle)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                             title={tr('Add or edit car photos')}
@@ -1249,14 +1273,24 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
             </div>
           }
           headerActions={
-            <button
-              type="button"
-              onClick={() => startEditingVehicle(selectedVehicleDetails)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              <span>{tr('Edit Car & Photos')}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSharingVehicle(selectedVehicleDetails)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 whitespace-nowrap cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{tr('Share Poster')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => startEditingVehicle(selectedVehicleDetails)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>{tr('Edit Car & Photos')}</span>
+              </button>
+            </div>
           }
           bodyClassName="p-5 sm:p-6 space-y-5"
           footer={
@@ -2599,6 +2633,13 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </ModalShell>
         );
       })()}
+
+      <ShareCarPosterModal
+        isOpen={!!sharingVehicle}
+        onClose={() => setSharingVehicle(null)}
+        vehicle={sharingVehicle}
+        company={currentCompany || (companyId ? { id: companyId } : undefined)}
+      />
     </div>
   );
 };
