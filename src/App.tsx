@@ -481,6 +481,7 @@ export default function App() {
           onSubmitSupportTicket={store.addSupportTicket}
           onSubmitQuoteRequest={store.submitQuoteRequest}
           onReturnToManager={(newId) => handleSelectTab(newId ? 'bookings' : 'overview')}
+          onOpenPlatformRegister={() => handleSelectTab('register')}
         />
       </div>
     );

@@ -92,6 +92,7 @@ interface PublicStorefrontViewProps {
     req: Omit<QuoteRequest, 'id' | 'status' | 'created_at'>
   ) => Promise<QuoteRequest> | QuoteRequest;
   onReturnToManager: (newBookingId?: string) => void;
+  onOpenPlatformRegister?: () => void;
 }
 
 export type StorefrontViewMode =
@@ -137,6 +138,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   onSubmitSupportTicket,
   onSubmitQuoteRequest,
   onReturnToManager,
+  onOpenPlatformRegister,
 }) => {
   const { formatMoney, tr, t, currency, setCurrency } = useI18n();
   const resolvedTheme = currentTheme || COLOR_THEMES[0];
@@ -274,6 +276,21 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   const [posterVehicle, setPosterVehicle] = useState<Vehicle | null>(null);
   const [sharePassBooking, setSharePassBooking] = useState<Booking | null>(null);
   const deepLinkHandledRef = useRef(false);
+
+  const renderCardShareButton = (vehicle: Vehicle) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        setPosterVehicle(vehicle);
+      }}
+      aria-label={`${tr('Share')} ${vehicle.model_name}`}
+      title={tr('Share car poster & link')}
+      className="w-8 h-8 rounded-full bg-white/95 dark:bg-[#151e30]/92 hover:bg-white dark:hover:bg-[#1a2438] text-slate-700 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 shadow-sm flex items-center justify-center transition-colors cursor-pointer"
+    >
+      <Share2 className="w-3.5 h-3.5" />
+    </button>
+  );
 
   const days = calculateDays(startDate, endDate);
 
@@ -1558,6 +1575,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                               <span>{isAvailable ? tr('Open') : tr('Booked')}</span>
                             </span>
                           }
+                          topRightSlot={renderCardShareButton(vehicle)}
                         />
 
                         <div className="pt-2.5 space-y-0.5">
@@ -2331,13 +2349,24 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                 >
                                   {tr('Pick & Book')}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setQuickDetailVehicle(vehicle)}
-                                  className="text-[13px] font-semibold accent-text hover:underline"
-                                >
-                                  {tr('Photos & Full Info')}
-                                </button>
+                                <div className="flex items-center gap-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuickDetailVehicle(vehicle)}
+                                    className="text-[13px] font-semibold accent-text hover:underline cursor-pointer"
+                                  >
+                                    {tr('Photos & Full Info')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPosterVehicle(vehicle)}
+                                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                    title={tr('Share car poster & link')}
+                                  >
+                                    <Share2 className="w-3.5 h-3.5" />
+                                    <span>{tr('Share')}</span>
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -2372,6 +2401,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                                   <span>{isAvailable ? tr('Open') : tr('Booked')}</span>
                                 </span>
                               }
+                              topRightSlot={renderCardShareButton(vehicle)}
                             />
 
                             <div className="pt-2.5 space-y-0.5">
@@ -2457,6 +2487,18 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               <span className="font-mono">
                 {quickDetailVehicle.category} · {quickDetailVehicle.year || 2023} · {quickDetailVehicle.plate_number}
               </span>
+            ) : undefined
+          }
+          headerActions={
+            quickDetailVehicle ? (
+              <button
+                type="button"
+                onClick={() => setPosterVehicle(quickDetailVehicle)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 whitespace-nowrap cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{tr('Share Poster')}</span>
+              </button>
             ) : undefined
           }
           footer={
@@ -4528,11 +4570,34 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         </div>
 
         <div className="max-w-7xl mx-auto pt-6 mt-6 border-t border-slate-100 dark:border-slate-700/75 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 dark:text-slate-400">
-          <span>© 2026 {companyDisplayName}. All rights reserved.</span>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 text-sm">
+            <span>© 2026 {companyDisplayName}. All rights reserved.</span>
+            <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-600">·</span>
+            <span>
+              Powered by <strong className="font-semibold text-slate-700 dark:text-slate-200">ModokaLinka</strong>
+              {' — '}
+              {onOpenPlatformRegister ? (
+                <button
+                  type="button"
+                  onClick={onOpenPlatformRegister}
+                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  Create your own booking site →
+                </button>
+              ) : (
+                <a
+                  href="/?tab=register"
+                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                  Create your own booking site →
+                </a>
+              )}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => onReturnToManager()}
-            className="text-sm font-semibold accent-text hover:underline"
+            className="text-sm font-semibold accent-text hover:underline shrink-0 cursor-pointer"
           >
             Company Office Login →
           </button>
