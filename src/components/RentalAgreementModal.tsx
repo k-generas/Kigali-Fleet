@@ -41,7 +41,7 @@ export const RentalAgreementModal: React.FC<RentalAgreementModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const companyName = currentCompany?.name || 'ModokaLinka Fleet & Safaris Ltd';
-  const companyPhone = currentCompany?.phone || '+250 788 312 000';
+  const companyPhone = currentCompany?.phone || '+250 794 144 738';
   const companyEmail = currentCompany?.email || 'dispatch@modokalinka.rw';
   const companyTin = currentCompany?.tin_number?.trim() || 'Pending TIN';
   const companyRdb = currentCompany?.tin_number?.trim() || 'Pending RDB';

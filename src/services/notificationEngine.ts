@@ -40,7 +40,7 @@ export function escapeHtml(raw: string): string {
 export function validateSenderIdentity(
   config: Partial<CompanyEmailIdentityConfig> | undefined,
   companyName: string,
-  fallbackReplyTo = 'support@modokalinka.rw'
+  fallbackReplyTo = 'generaskagiraneza@gmail.com'
 ): {
   senderAddress: string;
   senderDisplay: string;

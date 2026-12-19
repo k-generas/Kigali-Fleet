@@ -21,7 +21,7 @@ export const INITIAL_PLATFORM_ADMINS: PlatformAdmin[] = [
     id: 'adm-owner-primary',
     name: 'Generas Kagiraneza',
     email: 'generaskagiraneza@gmail.com',
-    phone: '+250 788 100 200',
+    phone: '+250 794 144 738',
     sub_role: 'platform_owner',
     status: 'Active',
     permissions: getDefaultRolePermissions('platform_owner'),
@@ -977,8 +977,8 @@ export const INITIAL_PLATFORM_CONTENT: PlatformContentItem[] = [
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   platform_name: 'ModokaLinka SaaS',
-  support_email: 'support@modokalinka.rw',
-  support_phone: '+250 788 100 200',
+  support_email: 'generaskagiraneza@gmail.com',
+  support_phone: '+250 794 144 738',
   default_currency: 'RWF',
   timezone: 'Africa/Kigali (CAT UTC+2)',
   require_company_approval: true,

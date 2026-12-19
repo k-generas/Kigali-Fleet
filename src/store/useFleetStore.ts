@@ -470,9 +470,38 @@ function buildDemoState(prefs: LightweightPrefs): StoredState {
   };
 }
 
+function getUrlSearchParam(name: string): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return new URLSearchParams(window.location.search).get(name)?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+function isSampleShowcaseCompanyParam(param?: string | null): boolean {
+  const normalized = (param || '').trim();
+  return (
+    !normalized ||
+    normalized === INITIAL_COMPANY.id ||
+    normalized === INITIAL_COMPANY.slug ||
+    normalized === 'kigali-safari-express'
+  );
+}
+
 function loadInitialState(): StoredState {
   const prefs = loadPrefs();
-  return buildDemoState(prefs);
+  const base = buildDemoState(prefs);
+  const companyParam = getUrlSearchParam('company');
+  if (companyParam && !isSampleShowcaseCompanyParam(companyParam)) {
+    return {
+      ...base,
+      vehicles: [],
+      drivers: [],
+      bookings: [],
+    };
+  }
+  return base;
 }
 
 export function useFleetStore() {
@@ -499,6 +528,10 @@ export function useFleetStore() {
   const syncSessionRef = useRef<((fbUser: FirebaseUser | null) => Promise<void>) | null>(null);
   const [offlineBookingQueue, setOfflineBookingQueue] = useState<QueuedBookingEntry[]>([]);
   const [isSyncingOfflineQueue, setIsSyncingOfflineQueue] = useState(false);
+  const [isSharedStorefrontLoading, setIsSharedStorefrontLoading] = useState<boolean>(() => {
+    const companyParam = getUrlSearchParam('company');
+    return Boolean(companyParam && !isSampleShowcaseCompanyParam(companyParam));
+  });
   const stateRef = useRef(state);
   stateRef.current = state;
   const syncOfflineQueueRef = useRef<(() => Promise<FlushQueueSummary>) | null>(null);
@@ -591,6 +624,7 @@ export function useFleetStore() {
     });
 
     const attachSharedPublicStorefront = async (companyParam: string) => {
+      setIsSharedStorefrontLoading(true);
       try {
         const mode = await ensureFirestoreStreaming();
         if (mode === 'offline') return;
@@ -608,7 +642,15 @@ export function useFleetStore() {
           }
         }
 
-        if (!targetCompany) return;
+        if (!targetCompany) {
+          setState((prev) => ({
+            ...prev,
+            vehicles: [],
+            drivers: [],
+            bookings: [],
+          }));
+          return;
+        }
 
         setState((prev) => ({
           ...prev,
@@ -700,6 +742,8 @@ export function useFleetStore() {
         );
       } catch (err) {
         console.warn('Shared storefront load notice:', err);
+      } finally {
+        setIsSharedStorefrontLoading(false);
       }
     };
 
@@ -1392,20 +1436,14 @@ export function useFleetStore() {
       }
       clearActiveListeners();
 
-      if (!fbUser) {
-        const companyParam =
-          typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search).get('company')?.trim()
-            : '';
+      const tabParam = getUrlSearchParam('tab');
+      const companyParam = getUrlSearchParam('company');
 
-        if (
-          companyParam &&
-          companyParam !== INITIAL_COMPANY.id &&
-          companyParam !== INITIAL_COMPANY.slug &&
-          companyParam !== 'kigali-safari-express'
-        ) {
+      if (!fbUser) {
+        if (companyParam && !isSampleShowcaseCompanyParam(companyParam)) {
           await attachSharedPublicStorefront(companyParam);
         } else {
+          setIsSharedStorefrontLoading(false);
           setState((prev) => ({
             ...buildDemoState({
               theme: prev.theme,
@@ -1420,6 +1458,13 @@ export function useFleetStore() {
         }
         return;
       }
+
+      if (tabParam === 'storefront' && companyParam && !isSampleShowcaseCompanyParam(companyParam)) {
+        await attachSharedPublicStorefront(companyParam);
+        return;
+      }
+
+      setIsSharedStorefrontLoading(false);
 
       const mode = await ensureFirestoreStreaming();
       const email = (fbUser.email || '').trim().toLowerCase();
@@ -1446,7 +1491,7 @@ export function useFleetStore() {
               id: fbUser.uid,
               name: fbUser.displayName || (email.includes('9') ? 'Generas Kagiraneza (Secondary)' : 'Generas Kagiraneza'),
               email: fbUser.email || email,
-              phone: fbUser.phoneNumber || '+250 788 100 200',
+              phone: fbUser.phoneNumber || '+250 794 144 738',
               role: 'superadmin',
               company_id: 'platform-root',
               avatar_url: fbUser.photoURL || undefined,
@@ -5615,14 +5660,50 @@ export function useFleetStore() {
     };
 
     if (isLiveSyncEnabled()) {
-      await Promise.allSettled([
-        ...toImport.map((v) =>
-          setDoc(doc(db, 'vehicles', v.id), cleanForFirestore(v)).catch((err) =>
-            handleFirestoreError(err, OperationType.CREATE, `vehicles/${v.id}`)
-          )
-        ),
-        setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {}),
-      ]);
+      const writeResults = await Promise.allSettled(
+        toImport.map((v) =>
+          setDoc(doc(db, 'vehicles', v.id), cleanForFirestore(v))
+        )
+      );
+      const savedVehicles = toImport.filter((_, idx) => writeResults[idx]?.status === 'fulfilled');
+      const failedResults = writeResults.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected'
+      );
+
+      if (savedVehicles.length === 0 && failedResults.length > 0) {
+        const firstErr = failedResults[0].reason;
+        const msg =
+          firstErr instanceof Error
+            ? firstErr.message
+            : 'Could not save catalog cars to the live database. Please check your connection and email verification.';
+        return {
+          success: false,
+          importedCount: 0,
+          skippedCount,
+          error: msg,
+        };
+      }
+
+      await setDoc(doc(db, 'activity_logs', newLog.id), cleanForFirestore(newLog)).catch(() => {});
+      await updateDoc(doc(db, 'companies', activeCompanyId), {
+        vehicle_count: companyVehicles.length + savedVehicles.length,
+      }).catch(() => {});
+
+      setState((prev) => ({
+        ...prev,
+        vehicles: [...prev.vehicles, ...savedVehicles],
+        logs: [newLog, ...prev.logs],
+      }));
+
+      return {
+        success: true,
+        importedCount: savedVehicles.length,
+        skippedCount: skippedCount + failedResults.length,
+        error:
+          failedResults.length > 0
+            ? `Saved ${savedVehicles.length} cars (${failedResults.length} skipped due to network or permission error).`
+            : undefined,
+      };
     }
 
     setState((prev) => ({
@@ -8860,6 +8941,7 @@ export function useFleetStore() {
     isAuthenticated: state.isAuthenticated,
     isDemoMode: state.isDemoMode,
     isFirebaseConnected: state.isFirebaseConnected,
+    isSharedStorefrontLoading,
     isEmailVerified,
     login,
     enterDemoMode,

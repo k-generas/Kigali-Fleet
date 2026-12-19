@@ -142,7 +142,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     settings.storefront_deposit_percent || 30
   );
   const [storefrontWhatsapp, setStorefrontWhatsapp] = useState(
-    settings.storefront_whatsapp || '+250 788 312 000'
+    settings.storefront_whatsapp || '+250 794 144 738'
   );
   const [storefrontPublishedVehicles, setStorefrontPublishedVehicles] = useState<string[]>(
     settings.storefront_published_vehicles || []
@@ -197,7 +197,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
     setStorefrontInstantBooking(settings.storefront_instant_booking ?? true);
     setStorefrontDepositPercent(settings.storefront_deposit_percent || 30);
-    setStorefrontWhatsapp(settings.storefront_whatsapp || '+250 788 312 000');
+    setStorefrontWhatsapp(settings.storefront_whatsapp || '+250 794 144 738');
     setStorefrontPublishedVehicles(settings.storefront_published_vehicles || []);
     setSenderId(settings.sms_sender_id);
     setDefaultLanguage(settings.sms_default_language);
@@ -1000,7 +1000,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="text"
                       value={storefrontWhatsapp}
                       onChange={(e) => setStorefrontWhatsapp(e.target.value)}
-                      placeholder="+250 788 312 000"
+                      placeholder="+250 794 144 738"
                       className="w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700/75 text-slate-900 dark:text-white font-mono rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
                     />
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">

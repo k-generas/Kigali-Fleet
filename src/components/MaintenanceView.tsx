@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Plus, Search, Wrench, CalendarClock, CheckCircle2, DollarSign, Edit2, AlertTriangle, MailCheck } from 'lucide-react';
+import { Plus, Search, Wrench, CalendarClock, CalendarDays, CheckCircle2, DollarSign, Edit2, AlertTriangle, MailCheck } from 'lucide-react';
 import { Vehicle, MaintenanceRecord, MaintenanceStatus, ServiceType } from '../types';
 import { ColorTheme } from '../theme';
 import { useI18n } from '../utils/i18n';
 import { formatHumanDateRange, getTodayIso } from '../utils/dates';
 import { evaluateMaintenanceDueAlerts, MaintenanceDueAlert } from '../utils/maintenanceAlerts';
 import { ModalShell } from './ModalShell';
+import { MaintenanceScheduleCalendar } from './MaintenanceScheduleCalendar';
 
 interface MaintenanceViewProps {
   maintenance: MaintenanceRecord[];
@@ -84,6 +85,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
 }) => {
   const { currency, formatMoney, tr } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeViewTab, setActiveViewTab] = useState<'work-orders' | 'calendar'>('work-orders');
   const [statusFilter, setStatusFilter] = useState<'all' | MaintenanceStatus>('all');
   const [serviceTypeFilter, setServiceTypeFilter] = useState<string>('all');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -178,6 +180,14 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
     () => maintenanceDueAlerts ?? evaluateMaintenanceDueAlerts(vehicles, maintenance),
     [maintenanceDueAlerts, vehicles, maintenance]
   );
+
+  const upcomingScheduleCount = useMemo(() => {
+    const activeVehicles = vehicles.filter((v) => !v.is_archived && v.status !== 'Archived');
+    const scheduledMaint = maintenance.filter((m) => m.status !== 'Completed').length;
+    const insuranceCount = activeVehicles.filter((v) => Boolean(v.insurance_expiry)).length;
+    const ctCount = activeVehicles.filter((v) => Boolean(v.controle_technique_expiry)).length;
+    return scheduledMaint + insuranceCount + ctCount;
+  }, [vehicles, maintenance]);
 
   const stats = useMemo(() => {
     const inRepairCount = vehicles.filter((v) => v.status === 'Maintenance').length;
@@ -490,7 +500,79 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
         </div>
       )}
 
-      {/* Repairs Table Card */}
+      {/* View Mode Switcher: Work Orders vs Dedicated Schedule Calendar Grid */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Maintenance view mode"
+          className="inline-flex items-center bg-slate-200/70 dark:bg-[#151e30] p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/75"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeViewTab === 'work-orders'}
+            onClick={() => setActiveViewTab('work-orders')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              activeViewTab === 'work-orders'
+                ? 'bg-white dark:bg-[#1a2438] text-[#111B21] dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>{tr('Work Orders')}</span>
+            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
+              {maintenance.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeViewTab === 'calendar'}
+            onClick={() => setActiveViewTab('calendar')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              activeViewTab === 'calendar'
+                ? 'bg-white dark:bg-[#1a2438] text-[#111B21] dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <CalendarDays className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>{tr('Schedule Calendar')}</span>
+            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+              {upcomingScheduleCount}
+            </span>
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {tr('Oil changes, insurance renewals, and RRA technical inspections in one calendar.')}
+        </p>
+      </div>
+
+      {activeViewTab === 'calendar' ? (
+        <MaintenanceScheduleCalendar
+          vehicles={vehicles}
+          maintenance={maintenance}
+          onViewWorkOrder={(rec) => setSelectedTicketForDetail(rec)}
+          onScheduleServiceForVehicle={({
+            vehicleId,
+            serviceType: presetType,
+            startDate: presetDate,
+            description: presetDescription,
+            status: presetStatus,
+          }) => {
+            handleSelectVehicleChange(vehicleId);
+            setServiceType(presetType);
+            setStartDate(presetDate);
+            const endMs = new Date(`${presetDate}T00:00:00`).getTime() + 2 * 24 * 60 * 60 * 1000;
+            setExpectedCompletionDate(new Date(endMs).toISOString().slice(0, 10));
+            setDescription(presetDescription);
+            setWorkStatus(presetStatus);
+            setIsNewModalOpen(true);
+          }}
+        />
+      ) : (
+      /* Repairs Table Card */
       <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl overflow-hidden kf-card">
         {/* Segmented Tabs & Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-700/75">
@@ -679,6 +761,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
           </span>
         </div>
       </div>
+      )}
 
       {/* Modal: New Repair */}
       {isNewModalOpen && (

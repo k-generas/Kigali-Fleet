@@ -3,6 +3,13 @@ import { Vehicle, Driver, Booking, Company, CompanySettings, SupportTicket, Quot
 import { calculateDays, checkBookingCollision, findAlternativeAvailableVehicles } from '../utils/collision';
 import { formatHumanDate, formatHumanDateRange } from '../utils/dates';
 import {
+  PLATFORM_SUPPORT_EMAIL,
+  PLATFORM_SUPPORT_PHONE_DISPLAY,
+  PLATFORM_SUPPORT_WHATSAPP_DIGITS,
+  normalizeWhatsAppDigits,
+} from '../utils/support';
+import { WhatsAppIcon, WhatsAppInquiryModal } from './WhatsAppInquiryModal';
+import {
   Calendar,
   Car,
   ShieldCheck,
@@ -59,6 +66,7 @@ import { ModokaLinkaLogo } from './ModokaLinkaLogo';
 
 interface PublicStorefrontViewProps {
   vehicles: Vehicle[];
+  isLoading?: boolean;
   drivers: Driver[];
   bookings: Booking[];
   currentTheme?: ColorTheme;
@@ -113,6 +121,7 @@ function getStorefrontOffsetIsoDate(daysOffset = 0): string {
 
 export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
   vehicles,
+  isLoading = false,
   drivers,
   bookings,
   currentTheme,
@@ -257,13 +266,14 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
 
   const days = calculateDays(startDate, endDate);
 
   const companyDisplayName = currentCompany?.name || 'ModokaLinka Fleet & Safaris';
-  const companyPhone = currentCompany?.phone || '+250 788 312 000';
+  const companyPhone = currentCompany?.phone || PLATFORM_SUPPORT_PHONE_DISPLAY;
   const whatsappDisplay = companySettings?.storefront_whatsapp || companyPhone;
-  const whatsappDigits = whatsappDisplay.replace(/[^0-9]/g, '') || '250788312000';
+  const whatsappDigits = normalizeWhatsAppDigits(whatsappDisplay, PLATFORM_SUPPORT_WHATSAPP_DIGITS);
   const heroTagline =
     companySettings?.storefront_tagline ||
     'Book clean 4x4 safari cars, city SUVs, and airport rides. Pick your dates, see real open cars, and pay easily with MTN MoMo.';
@@ -730,7 +740,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         company_id: currentCompany?.id,
         company_name: currentCompany?.name,
         customer_name: `Cancellation (${cancelBookingRef.trim()})`,
-        customer_email: currentCompany?.email || 'support@modokalinka.rw',
+        customer_email: currentCompany?.email || PLATFORM_SUPPORT_EMAIL,
         customer_phone: cancelPhone.trim(),
         booking_ref: cancelBookingRef.trim(),
         issue_category: 'Cancellation & Refund Request',
@@ -1444,6 +1454,28 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
               </div>
 
               {/* Airbnb-Style Clean Photo-First Grid Using Platform Fonts */}
+              {isLoading && visibleVehicles.length === 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <div key={idx} className="flex flex-col gap-2.5 animate-pulse">
+                      <div className="aspect-[4/3] w-full rounded-2xl bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3.5 w-2/5 rounded bg-slate-200 dark:bg-slate-800" />
+                    </div>
+                  ))}
+                </div>
+              ) : visibleVehicles.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700/75 bg-white dark:bg-[#1a2438] p-10 text-center space-y-2">
+                  <Car className="w-8 h-8 mx-auto text-slate-400" />
+                  <h3 className="text-base font-display font-bold text-[#111B21] dark:text-white">
+                    {tr('No cars published yet')}
+                  </h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    {tr('This company has not added rental vehicles to its booking page yet. Please check back shortly or request a quote.')}
+                  </p>
+                </div>
+              ) : (
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
                 {(homeCategoryFilter === 'All'
                   ? visibleVehicles
@@ -1524,6 +1556,7 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                     );
                   })}
               </div>
+              )}
 
               {(() => {
                 const homeFilteredCount =
@@ -2151,7 +2184,17 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                   </div>
                 </div>
 
-                {filteredVehicles.length > 0 ? (
+                {isLoading && visibleVehicles.length === 0 ? (
+                  <div className="p-4 sm:p-5 grid grid-cols-2 lg:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div key={idx} className="flex flex-col gap-2.5 animate-pulse">
+                        <div className="aspect-[4/3] w-full rounded-2xl bg-slate-200 dark:bg-slate-800" />
+                        <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                        <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredVehicles.length > 0 ? (
                   catalogViewMode === 'list' ? (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredVehicles.map((vehicle) => {
@@ -3888,14 +3931,13 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-500 dark:text-slate-400 block text-[13px]">WhatsApp:</span>
-                        <a
-                          href={`https://wa.me/${whatsappDigits}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-emerald-600 dark:text-emerald-400 font-mono font-bold hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => setIsWhatsAppModalOpen(true)}
+                          className="text-emerald-600 dark:text-emerald-400 font-mono font-bold hover:underline cursor-pointer"
                         >
                           {whatsappDisplay}
-                        </a>
+                        </button>
                       </div>
                     </div>
 
@@ -4465,22 +4507,32 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         </div>
       </nav>
 
-      {/* Floating WhatsApp Chat Button (Compact circle on mobile so it doesn't obscure cards) */}
-      <a
-        href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-          `Muraho! I want to ask about renting a car from ${companyDisplayName}.`
-        )}`}
-        target="_blank"
-        rel="noreferrer"
+      {/* Floating WhatsApp Chat Button (Opens quick question modal first to avoid empty messages) */}
+      <button
+        type="button"
+        onClick={() => setIsWhatsAppModalOpen(true)}
         aria-label="Chat on WhatsApp"
-        title="Chat on WhatsApp"
-        className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-40 print:hidden inline-flex items-center justify-center gap-2 w-11 h-11 lg:w-auto lg:h-auto lg:px-4 lg:py-2.5 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all"
+        title="Ask a quick question on WhatsApp"
+        className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-40 print:hidden inline-flex items-center justify-center gap-2 w-11 h-11 lg:w-auto lg:h-auto lg:px-4 lg:py-2.5 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all cursor-pointer"
       >
-        <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.96L0 24l6.33-1.66a11.87 11.87 0 0 0 5.72 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.44-8.42ZM12.06 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.88-9.89 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
-        </svg>
+        <WhatsAppIcon className="w-5 h-5" />
         <span className="hidden lg:inline">WhatsApp</span>
-      </a>
+      </button>
+
+      <WhatsAppInquiryModal
+        isOpen={isWhatsAppModalOpen}
+        onClose={() => setIsWhatsAppModalOpen(false)}
+        mode="booking"
+        recipientName={companyDisplayName}
+        phoneDigits={whatsappDigits}
+        phoneDisplay={whatsappDisplay}
+        vehicles={visibleVehicles}
+        defaultVehicleLabel={
+          selectedVehicle ? `${selectedVehicle.model_name} (${selectedVehicle.plate_number})` : ''
+        }
+        defaultStartDate={startDate}
+        defaultEndDate={endDate}
+      />
     </div>
   );
 };

@@ -42,6 +42,13 @@ import { isSuperAdminUser } from './utils/auth';
 import { I18nProvider, translateText } from './utils/i18n';
 import { canAccessTab, isRecordVisibleToUserBranch, PUBLIC_TABS } from './utils/rbac';
 import { ModokaLinkaLogo } from './components/ModokaLinkaLogo';
+import { INITIAL_COMPANY, INITIAL_VEHICLES } from './data/seedData';
+import { WhatsAppIcon, WhatsAppInquiryModal } from './components/WhatsAppInquiryModal';
+import {
+  PLATFORM_SUPPORT_EMAIL,
+  PLATFORM_SUPPORT_PHONE_DISPLAY,
+  PLATFORM_SUPPORT_WHATSAPP_DIGITS,
+} from './utils/support';
 
 const VALID_TABS = [
   'landing',
@@ -151,6 +158,8 @@ export default function App() {
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true
   );
   const [dismissedMaintBannerSig, setDismissedMaintBannerSig] = useState<string | null>(null);
+  const [catalogBannerBusy, setCatalogBannerBusy] = useState(false);
+  const [catalogBannerNotice, setCatalogBannerNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const onQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -406,9 +415,33 @@ export default function App() {
   }
 
   if (currentTab === 'storefront') {
+    const urlCompanyParam =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('company')?.trim() || ''
+        : '';
+    const isExplicitShowcaseUrl =
+      urlCompanyParam === INITIAL_COMPANY.id ||
+      urlCompanyParam === INITIAL_COMPANY.slug ||
+      urlCompanyParam === 'kigali-safari-express';
+    const storefrontCompany =
+      isExplicitShowcaseUrl && store.currentCompany.id !== INITIAL_COMPANY.id
+        ? INITIAL_COMPANY
+        : store.currentCompany;
+    const isShowcaseCompany =
+      storefrontCompany.id === INITIAL_COMPANY.id ||
+      storefrontCompany.slug === INITIAL_COMPANY.slug;
+    const liveCompanyVehicles = store.vehicles.filter(
+      (v) => (v.company_id || storefrontCompany.id) === storefrontCompany.id
+    );
+    const storefrontVehicles = store.isSharedStorefrontLoading
+      ? []
+      : isShowcaseCompany && liveCompanyVehicles.length === 0
+      ? INITIAL_VEHICLES
+      : liveCompanyVehicles;
+
     return (
       <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
-        {store.isDemoMode && store.currentCompany.id === 'comp-kigali-exec' && (
+        {store.isDemoMode && storefrontCompany.id === INITIAL_COMPANY.id && (
           <div className="bg-[#075E54] text-white border-b border-[#064E46] px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-center gap-x-4 gap-y-1 print:hidden">
             <span className="text-emerald-100">
               {translateText('Sample booking page — test reserving a car below.', store.language)}
@@ -433,7 +466,8 @@ export default function App() {
           </div>
         )}
         <PublicStorefrontView
-          vehicles={store.vehicles}
+          vehicles={storefrontVehicles}
+          isLoading={store.isSharedStorefrontLoading}
           drivers={store.drivers}
           bookings={store.bookings}
           currentTheme={store.currentTheme}
@@ -441,7 +475,7 @@ export default function App() {
           onSelectAccentColor={store.setAccentColor}
           themeMode={store.theme}
           onToggleThemeMode={store.toggleTheme}
-          currentCompany={store.currentCompany}
+          currentCompany={storefrontCompany}
           companySettings={store.settings}
           onCompleteClientBooking={store.addBooking}
           onSubmitSupportTicket={store.addSupportTicket}
@@ -754,36 +788,71 @@ export default function App() {
           {!store.isDemoMode &&
             store.vehicles.length === 0 &&
             (currentTab === 'overview' || currentTab === 'vehicles') && (
-              <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 accent-bg">
-                    <Car className="w-5 h-5" />
+              <div className="rounded-2xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 kf-card p-5 flex flex-col gap-3">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 accent-bg">
+                      <Car className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                        {translateText('Your Live Garage is Ready', store.language)}
+                      </h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                        {translateText('Add your real rental cars with photos, load 33 curated Rwanda rental cars, or start with 12 sample Kigali cars.', store.language)}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      {translateText('Your Live Garage is Ready', store.language)}
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                      {translateText('Add your real rental cars with photos, or load 12 editable sample Kigali cars to start fast.', store.language)}
-                    </p>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={catalogBannerBusy}
+                      onClick={async () => {
+                        setCatalogBannerBusy(true);
+                        setCatalogBannerNotice(null);
+                        try {
+                          const res = await store.importCatalogVehiclesToCompany();
+                          if (res.importedCount > 0) {
+                            setCatalogBannerNotice(
+                              `Saved ${res.importedCount} Rwanda rental cars to your live garage and booking storefront.`
+                            );
+                          } else if (res.error) {
+                            setCatalogBannerNotice(res.error);
+                          }
+                        } finally {
+                          setCatalogBannerBusy(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60 whitespace-nowrap disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>
+                        {catalogBannerBusy
+                          ? translateText('Saving Cars...', store.language)
+                          : translateText('Load Rwanda Fleet (33 Cars)', store.language)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={store.seedSampleFleetForCompany}
+                      className="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      {translateText('Load Starter Sample Cars', store.language)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('vehicles')}
+                      className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity cursor-pointer"
+                    >
+                      {translateText('Add Real Cars', store.language)}
+                    </button>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={store.seedSampleFleetForCompany}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#151e30] hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 whitespace-nowrap transition-colors"
-                  >
-                    {translateText('Load Starter Sample Cars', store.language)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab('vehicles')}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap accent-bg hover:opacity-95 transition-opacity"
-                  >
-                    {translateText('Add Real Cars', store.language)}
-                  </button>
-                </div>
+                {catalogBannerNotice && (
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 rounded-xl px-3.5 py-2">
+                    {catalogBannerNotice}
+                  </p>
+                )}
               </div>
             )}
           {isTenantAccountSuspended ? (
@@ -1435,9 +1504,39 @@ export default function App() {
       setLanguage={store.setLanguage}
     >
       <AppTranslatedFooterWrapper>{renderView()}</AppTranslatedFooterWrapper>
+      {currentTab !== 'storefront' && <PlatformSupportWhatsApp />}
     </I18nProvider>
   );
 }
+
+const PlatformSupportWhatsApp: React.FC = () => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label="Contact ModokaLinka Platform Support on WhatsApp"
+        title="ModokaLinka Support on WhatsApp"
+        className="fixed bottom-20 right-3 lg:bottom-6 lg:right-6 z-40 print:hidden inline-flex items-center justify-center gap-2 w-11 h-11 lg:w-auto lg:h-auto lg:px-4 lg:py-2.5 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all cursor-pointer"
+      >
+        <WhatsAppIcon className="w-5 h-5" />
+        <span className="hidden lg:inline">Support</span>
+      </button>
+
+      <WhatsAppInquiryModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        mode="platform"
+        recipientName="ModokaLinka Support"
+        phoneDigits={PLATFORM_SUPPORT_WHATSAPP_DIGITS}
+        phoneDisplay={PLATFORM_SUPPORT_PHONE_DISPLAY}
+        supportEmail={PLATFORM_SUPPORT_EMAIL}
+      />
+    </>
+  );
+};
 
 const AppTranslatedFooterWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;

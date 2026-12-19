@@ -1585,6 +1585,20 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             <span className="text-sm">© 2026 ModokaLinka</span>
           </div>
         </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-5 pt-4 border-t border-slate-200/70 dark:border-slate-700/60 flex flex-wrap items-center justify-center md:justify-between gap-3 text-xs">
+          <span>
+            {tr('Platform Support')}:{' '}
+            <a href="tel:0794144738" className="font-mono font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+              +250 794 144 738
+            </a>
+          </span>
+          <a
+            href="mailto:generaskagiraneza@gmail.com"
+            className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+          >
+            generaskagiraneza@gmail.com
+          </a>
+        </div>
       </footer>
 
       {/* Fixed Mobile Bottom App Bar */}
