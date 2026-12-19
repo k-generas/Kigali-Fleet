@@ -28,6 +28,7 @@ import { ColorTheme } from '../../theme';
 import { getStatusStyles } from './SuperAdminShared';
 import { useI18n } from '../../utils/i18n';
 import { formatHumanDateTime } from '../../utils/dates';
+import { GoogleChart, getGoogleChartPalette, useIsDarkMode } from '../GoogleChart';
 
 interface SuperAdminOverviewAndAnalyticsProps {
   mode: 'overview' | 'analytics';
@@ -61,6 +62,8 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
   onNavigateModule,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
+  const isDark = useIsDarkMode();
+  const palette = getGoogleChartPalette(isDark);
   const metrics = useMemo(() => {
     const activeCompanies = companies.filter((c) => c.status === 'Active').length;
     const pendingCompanies = companies.filter(
@@ -209,91 +212,91 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
           </div>
         </div>
 
-        {/* How Companies Start & Cities */}
+        {/* How Companies Start & Cities — Real Google Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                {tr('How companies start')}
-              </h3>
-              <TrendingUp className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+          <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {tr('How companies start & pay')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {tr('From signup to paying every month')}
+                </p>
+              </div>
+              <TrendingUp className="w-4 h-4 text-emerald-500" />
             </div>
 
-            <div className="space-y-3.5 text-sm">
-              {[
-                { label: 'All joined companies', value: companies.length, pct: 100, color: '#2563eb' },
-                {
-                  label: 'Active & free trial',
-                  value: metrics.activeCompanies + metrics.trialCompanies,
-                  pct: Math.round(
-                    ((metrics.activeCompanies + metrics.trialCompanies) / Math.max(1, companies.length)) * 100
-                  ),
-                  color: '#059669',
+            <GoogleChart
+              chartType="BarChart"
+              height={230}
+              ariaLabel="Company growth funnel Google Chart"
+              data={[
+                ['Stage', 'Companies', { role: 'style' }],
+                ['All joined', companies.length, palette.blue],
+                ['Active & trial', metrics.activeCompanies + metrics.trialCompanies, palette.emerald],
+                ['Paying monthly', metrics.activeCompanies, '#059669'],
+                [
+                  'Waiting / paused',
+                  metrics.pendingCompanies.length + metrics.graceCompanies + metrics.suspendedCompanies,
+                  palette.rose,
+                ],
+              ]}
+              options={{
+                legend: { position: 'none' },
+                bar: { groupWidth: '56%' },
+                hAxis: {
+                  minValue: 0,
+                  textStyle: { color: palette.mutedText, fontSize: 11 },
+                  gridlines: { color: palette.gridline },
+                  minorGridlines: { color: 'transparent' },
+                  baselineColor: palette.baseline,
                 },
-                {
-                  label: 'Paying every month',
-                  value: metrics.activeCompanies,
-                  pct: Math.round((metrics.activeCompanies / Math.max(1, companies.length)) * 100),
-                  color: currentTheme.hex,
+                vAxis: {
+                  textStyle: { color: palette.text, fontSize: 12 },
+                  gridlines: { color: 'transparent' },
                 },
-                {
-                  label: 'Waiting / extra time / paused',
-                  value: metrics.pendingCompanies.length + metrics.graceCompanies + metrics.suspendedCompanies,
-                  pct: Math.round(
-                    ((metrics.pendingCompanies.length + metrics.graceCompanies + metrics.suspendedCompanies) /
-                      Math.max(1, companies.length)) *
-                      100
-                  ),
-                  color: '#e11d48',
-                },
-              ].map((stage) => (
-                <div key={stage.label} className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">{stage.label}</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                      {stage.value} ({stage.pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${Math.max(4, stage.pct)}%`, backgroundColor: stage.color }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+                chartArea: { left: 108, right: 20, top: 12, bottom: 28, width: '100%', height: '80%' },
+              }}
+            />
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 bg-emerald-50/70 dark:bg-emerald-500/10 rounded-xl px-3.5 py-2 leading-relaxed">
+              {metrics.trialToPaidPct}% of active + trial companies are already paying monthly ({metrics.activeCompanies} paying, {metrics.trialCompanies} on free trial).
+            </p>
           </div>
 
-          <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/75 pb-3">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Companies by city in Rwanda
-              </h3>
-              <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+          <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {tr('Companies by city in Rwanda')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {tr('Where your rental operators are located')}
+                </p>
+              </div>
+              <MapPin className="w-4 h-4 text-sky-500" />
             </div>
 
-            <div className="space-y-3.5 text-sm">
-              {metrics.citySeries.map(([city, count]) => {
-                const pct = Math.round((count / Math.max(1, companies.length)) * 100);
-                return (
-                  <div key={city} className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">{city}</span>
-                      <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
-                        {count} {count === 1 ? 'company' : 'companies'} · {pct}%
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
-                      <div
-                        className="h-full rounded-full accent-bg"
-                        style={{ width: `${Math.max(8, pct)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <GoogleChart
+              chartType="PieChart"
+              height={210}
+              ariaLabel="Companies by city Google Donut Chart"
+              data={[
+                ['City', 'Companies'],
+                ...(metrics.citySeries.length > 0 ? metrics.citySeries : [['No companies yet', 1]]),
+              ]}
+              options={{
+                pieHole: 0.56,
+                colors: [palette.emerald, palette.sky, palette.violet, palette.amber, palette.rose],
+                pieSliceBorderColor: isDark ? '#1a2438' : '#ffffff',
+                legend: {
+                  position: 'right',
+                  textStyle: { color: palette.text, fontSize: 12 },
+                },
+                chartArea: { left: 8, right: 8, top: 8, bottom: 8, width: '100%', height: '90%' },
+              }}
+            />
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-sm">
               <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]">
@@ -450,15 +453,15 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
 
       {/* Main Split: Money Chart vs Needs Attention Now */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Left 2 Columns: Money Collected vs Failed */}
-        <div className="lg:col-span-2 bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700/75 pb-3.5">
+        {/* Left 2 Columns: Money Collected vs Failed — Real Google Chart */}
+        <div className="lg:col-span-2 bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {tr('Money collected vs. failed payments')}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {tr('Counted only from confirmed payment records')} ({currency})
+                {tr('Real confirmed payments from rental companies')} ({currency})
               </p>
             </div>
             <button
@@ -470,50 +473,81 @@ export const SuperAdminOverviewAndAnalytics: React.FC<SuperAdminOverviewAndAnaly
             </button>
           </div>
 
-          <div className="space-y-3.5">
-            {metrics.monthlySeries.map((row) => (
-              <div key={row.month} className="space-y-1.5 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{row.month}</span>
-                  <div className="flex items-center gap-4 text-xs font-semibold">
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      {tr('Paid')}: {formatMoney(row.collected)}
-                    </span>
-                    {row.failed > 0 && (
-                      <span className="text-rose-600 dark:text-rose-400">
-                        {tr('Failed')}: {formatMoney(row.failed)}
-                      </span>
-                    )}
+          {metrics.monthlySeries.length > 0 ? (
+            <GoogleChart
+              chartType="ColumnChart"
+              height={236}
+              ariaLabel="Platform collected versus failed payments Google Chart"
+              data={[
+                ['Month', 'Paid (Net)', 'Failed'],
+                ...metrics.monthlySeries.map((r) => [r.month, Math.round(r.collected), Math.round(r.failed)]),
+              ]}
+              options={{
+                colors: [palette.emerald, palette.rose],
+                bar: { groupWidth: '58%' },
+                vAxis: {
+                  format: 'short',
+                  minValue: 0,
+                  textStyle: { color: palette.mutedText, fontSize: 11 },
+                  gridlines: { color: palette.gridline },
+                  minorGridlines: { color: 'transparent' },
+                  baselineColor: palette.baseline,
+                },
+                chartArea: { left: 54, right: 16, top: 12, bottom: 44, width: '100%', height: '74%' },
+              }}
+            />
+          ) : (
+            <div className="h-44 flex items-center justify-center rounded-xl bg-slate-50/60 dark:bg-[#151e30] text-sm text-slate-500">
+              {tr('No confirmed payments recorded yet.')}
+            </div>
+          )}
+
+          <p className="text-xs text-slate-600 dark:text-slate-300 bg-emerald-50/70 dark:bg-emerald-500/10 rounded-xl px-3.5 py-2 leading-relaxed">
+            In plain words: your platform has actually collected{' '}
+            <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+              {formatMoney(metrics.verifiedCollectedRwf)}
+            </strong>{' '}
+            with an expected monthly income of{' '}
+            <strong className="font-mono text-slate-900 dark:text-white">
+              {formatMoney(metrics.theoreticalMrrRwf)}
+            </strong>{' '}
+            from {metrics.activeCompanies} paying companies.
+            {metrics.failedPayments.length > 0
+              ? ` Follow up on ${metrics.failedPayments.length} failed payment(s) to recover cash.`
+              : ' Zero failed payments to chase right now.'}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 items-center">
+            <GoogleChart
+              chartType="PieChart"
+              height={170}
+              ariaLabel="Companies by subscription plan Google Donut Chart"
+              data={[
+                ['Plan', 'Companies'],
+                ...metrics.planDist.filter((p) => p.count > 0).map((p) => [p.name, p.count]),
+              ]}
+              options={{
+                pieHole: 0.58,
+                colors: [palette.emerald, palette.sky, palette.violet, palette.amber],
+                pieSliceBorderColor: isDark ? '#1a2438' : '#ffffff',
+                legend: { position: 'right', textStyle: { color: palette.text, fontSize: 12 } },
+                chartArea: { left: 4, right: 4, top: 8, bottom: 8, width: '100%', height: '90%' },
+              }}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {metrics.planDist.map((item) => (
+                <div
+                  key={item.name}
+                  className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]"
+                >
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{item.name}</div>
+                  <div className="kf-kpi-number text-lg text-slate-900 dark:text-slate-100 mt-0.5">
+                    {item.count} <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">companies</span>
                   </div>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden flex">
-                  <div
-                    className="h-full bg-emerald-500 dark:bg-emerald-400"
-                    style={{ width: `${Math.round((row.collected / maxMonthlyVal) * 100)}%` }}
-                  />
-                  {row.failed > 0 && (
-                    <div
-                      className="h-full bg-rose-500 dark:bg-rose-400"
-                      style={{ width: `${Math.round((row.failed / maxMonthlyVal) * 100)}%` }}
-                    />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-700/75 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {metrics.planDist.map((item) => (
-              <div
-                key={item.name}
-                className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#151e30]"
-              >
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{item.name}</div>
-                <div className="kf-kpi-number text-lg text-slate-900 dark:text-slate-100 mt-0.5">
-                  {item.count} <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">companies</span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 

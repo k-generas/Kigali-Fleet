@@ -6,6 +6,7 @@ import {
   Edit3,
   Plus,
   Search,
+  TrendingUp,
 } from 'lucide-react';
 import { ModalShell } from '../ModalShell';
 import {
@@ -21,6 +22,7 @@ import { ReasonActionModal, exportToCsv, getStatusDotColor, getStatusStyles } fr
 import { useI18n } from '../../utils/i18n';
 import { formatHumanDate } from '../../utils/dates';
 import { generateUniqueId } from '../../utils/id';
+import { GoogleChart, getGoogleChartPalette, useIsDarkMode } from '../GoogleChart';
 
 interface SuperAdminBillingAndPlansProps {
   mode: 'subscriptions' | 'plans' | 'saas_payments' | 'revenue';
@@ -54,6 +56,8 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
   onRefundPayment,
 }) => {
   const { currency, formatMoney, tr } = useI18n();
+  const isDark = useIsDarkMode();
+  const palette = getGoogleChartPalette(isDark);
   const [subStatusFilter, setSubStatusFilter] = useState<'all' | CompanySubscriptionStatus>('all');
   const [extendTarget, setExtendTarget] = useState<CompanySubscription | null>(null);
   const [newRenewalDate, setNewRenewalDate] = useState('');
@@ -1048,54 +1052,163 @@ export const SuperAdminBillingAndPlans: React.FC<SuperAdminBillingAndPlansProps>
         </div>
       </div>
 
-      {/* Breakdown by Plan & Method */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
-          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700/75 pb-3">
-            {tr('Money paid by plan')}
+      {/* Plain-English Money Health Summary */}
+      <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-sky-50/70 dark:from-emerald-950/35 dark:via-[#1a2438] dark:to-sky-950/25 p-5 sm:p-6 shadow-[0_1px_4px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-base font-extrabold text-[#111B21] dark:text-white flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <span>{tr('Platform Money in Plain English')}</span>
           </h4>
-          <div className="space-y-3 text-sm">
-            {revenueSummary.byPlan.map(([planName, amount]) => {
-              const pct = Math.round((amount / Math.max(1, revenueSummary.netCollected)) * 100);
-              return (
-                <div key={planName} className="space-y-1.5">
-                  <div className="flex justify-between font-mono tabular-nums text-xs">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{planName}</span>
-                    <span>
-                      {formatMoney(amount)} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
-                    <div className="h-full rounded-full accent-bg" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
+          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            {tr('Live Google Charts — easy to read without an accountant')}
+          </span>
+        </div>
+        <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+          {tr('You have kept')}{' '}
+          <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+            {formatMoney(revenueSummary.netCollected)}
+          </strong>{' '}
+          {tr('in real cash (after refunds). Your active companies are worth')}{' '}
+          <strong className="font-mono text-slate-900 dark:text-white">
+            {formatMoney(revenueSummary.activeMrr)}/month
+          </strong>{' '}
+          ({tr('average')}{' '}
+          <strong className="font-mono text-slate-900 dark:text-white">
+            {formatMoney(revenueSummary.arpu)}
+          </strong>{' '}
+          {tr('per company')}).
+          {revenueSummary.outstandingTotal + revenueSummary.failedTotal > 0 ? (
+            <>
+              {' '}
+              {tr('There is')}{' '}
+              <strong className="font-mono text-amber-700 dark:text-amber-400">
+                {formatMoney(revenueSummary.outstandingTotal + revenueSummary.failedTotal)}
+              </strong>{' '}
+              {tr('still waiting or failed that you can follow up on today.')}
+            </>
+          ) : (
+            ` ${tr('Great news — zero overdue or failed payments right now.')}`
+          )}
+        </p>
+      </div>
+
+      {/* Money Status BarChart */}
+      <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-3">
+        <div>
+          <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            {tr('Cashflow Status Overview')}
+          </h4>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            {tr('Compare real money received against pending, failed, and refunded amounts')}
+          </p>
+        </div>
+        <GoogleChart
+          chartType="BarChart"
+          height={210}
+          ariaLabel="Platform cashflow status Google Chart"
+          data={[
+            ['Bucket', 'Amount (RWF)', { role: 'style' }],
+            ['Paid (net)', Math.round(revenueSummary.netCollected), palette.emerald],
+            ['Still waiting', Math.round(revenueSummary.outstandingTotal), palette.amber],
+            ['Failed', Math.round(revenueSummary.failedTotal), palette.rose],
+            ['Sent back', Math.round(revenueSummary.refundedTotal), palette.slate],
+          ]}
+          options={{
+            legend: { position: 'none' },
+            bar: { groupWidth: '56%' },
+            hAxis: {
+              format: 'short',
+              minValue: 0,
+              textStyle: { color: palette.mutedText, fontSize: 11 },
+              gridlines: { color: palette.gridline },
+              minorGridlines: { color: 'transparent' },
+              baselineColor: palette.baseline,
+            },
+            vAxis: {
+              textStyle: { color: palette.text, fontSize: 12 },
+              gridlines: { color: 'transparent' },
+            },
+            chartArea: { left: 96, right: 20, top: 10, bottom: 28, width: '100%', height: '80%' },
+          }}
+        />
+      </div>
+
+      {/* Breakdown by Plan & Method — Real Google Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-3">
+          <div>
+            <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {tr('Money paid by plan')}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {tr('Which subscription plan earns you the most')}
+            </p>
           </div>
+          {revenueSummary.byPlan.length > 0 ? (
+            <GoogleChart
+              chartType="ColumnChart"
+              height={230}
+              ariaLabel="Platform revenue by plan Google Chart"
+              data={[
+                ['Plan', 'Collected (RWF)', { role: 'style' }],
+                ...revenueSummary.byPlan.map(([planName, amount], idx) => [
+                  planName,
+                  Math.round(amount),
+                  [palette.emerald, palette.sky, palette.violet, palette.amber][idx % 4],
+                ]),
+              ]}
+              options={{
+                legend: { position: 'none' },
+                bar: { groupWidth: '54%' },
+                vAxis: {
+                  format: 'short',
+                  minValue: 0,
+                  textStyle: { color: palette.mutedText, fontSize: 11 },
+                  gridlines: { color: palette.gridline },
+                  minorGridlines: { color: 'transparent' },
+                  baselineColor: palette.baseline,
+                },
+                chartArea: { left: 54, right: 16, top: 12, bottom: 36, width: '100%', height: '78%' },
+              }}
+            />
+          ) : (
+            <div className="h-44 flex items-center justify-center rounded-xl bg-slate-50/60 dark:bg-[#151e30] text-xs text-slate-500">
+              {tr('No paid plan data yet.')}
+            </div>
+          )}
         </div>
 
-        <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-5 space-y-4">
-          <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700/75 pb-3">
-            {tr('Money paid by method')}
-          </h4>
-          <div className="space-y-3 text-sm">
-            {revenueSummary.byMethod.map(([method, amount]) => {
-              const pct = Math.round((amount / Math.max(1, revenueSummary.netCollected)) * 100);
-              return (
-                <div key={method} className="space-y-1.5">
-                  <div className="flex justify-between font-mono tabular-nums text-xs">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{method}</span>
-                    <span>
-                      {formatMoney(amount)} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-[#151e30] overflow-hidden">
-                    <div className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
+        <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-3">
+          <div>
+            <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {tr('Money paid by method')}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {tr('How companies prefer to pay you (MoMo, Bank, Card)')}
+            </p>
           </div>
+          {revenueSummary.byMethod.length > 0 ? (
+            <GoogleChart
+              chartType="PieChart"
+              height={230}
+              ariaLabel="Platform revenue by payment method Google Donut Chart"
+              data={[
+                ['Method', 'Collected (RWF)'],
+                ...revenueSummary.byMethod.map(([method, amount]) => [method, Math.round(amount)]),
+              ]}
+              options={{
+                pieHole: 0.56,
+                colors: [palette.emerald, palette.sky, palette.amber, palette.violet, palette.rose],
+                pieSliceBorderColor: isDark ? '#1a2438' : '#ffffff',
+                legend: { position: 'right', textStyle: { color: palette.text, fontSize: 12 } },
+                chartArea: { left: 8, right: 8, top: 10, bottom: 10, width: '100%', height: '88%' },
+              }}
+            />
+          ) : (
+            <div className="h-44 flex items-center justify-center rounded-xl bg-slate-50/60 dark:bg-[#151e30] text-xs text-slate-500">
+              {tr('No payment method data yet.')}
+            </div>
+          )}
         </div>
       </div>
     </div>

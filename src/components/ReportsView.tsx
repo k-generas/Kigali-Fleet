@@ -840,9 +840,109 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* SECTION A: SIX CORE ANALYTICS + ACTIONABLE INSIGHTS */}
       {workspaceSection === 'analytics' && (
         <div className="space-y-6">
+          {/* Plain-English Business Owner Summary — No Accountant Needed */}
+          {!hideFinancialFigures && (
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-sky-50/70 dark:from-emerald-950/35 dark:via-[#1a2438] dark:to-sky-950/25 p-5 sm:p-6 shadow-[0_1px_4px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#111B21] dark:text-white flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{tr('Your Business in Plain English')}</span>
+                </h2>
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  {tr('Powered by live Google Charts — no accountant needed')}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    {s.operatingProfitRwf >= 0 ? tr('Good News · Profit') : tr('Watch Out · Costs')}
+                  </div>
+                  <p>
+                    {s.operatingProfitRwf >= 0 ? (
+                      <>
+                        {tr('You brought in')}{' '}
+                        <strong className="font-mono text-slate-900 dark:text-white">
+                          {formatMoney(s.recognizedRevenueRwf)}
+                        </strong>{' '}
+                        {tr('and after paying')}{' '}
+                        <strong className="font-mono text-slate-900 dark:text-white">
+                          {formatMoney(s.totalCostsRwf)}
+                        </strong>{' '}
+                        {tr('in expenses & repairs, you kept')}{' '}
+                        <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatMoney(s.operatingProfitRwf)}
+                        </strong>
+                        {s.operatingMarginPct !== null ? ` (${s.operatingMarginPct}%).` : '.'}
+                      </>
+                    ) : (
+                      <>
+                        {tr('Your costs')}{' '}
+                        <strong className="font-mono text-rose-600 dark:text-rose-400">
+                          {formatMoney(s.totalCostsRwf)}
+                        </strong>{' '}
+                        {tr('were higher than money collected')}{' '}
+                        <strong className="font-mono text-slate-900 dark:text-white">
+                          {formatMoney(s.recognizedRevenueRwf)}
+                        </strong>
+                        . {tr('Check unpaid invoices and garage bills below.')}
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                    {tr('Money Waiting vs Collected')}
+                  </div>
+                  <p>
+                    {s.billedRevenueRwf > 0 ? (
+                      <>
+                        {tr('Out of')}{' '}
+                        <strong className="font-mono text-slate-900 dark:text-white">
+                          {formatMoney(s.billedRevenueRwf)}
+                        </strong>{' '}
+                        {tr('billed, you have already collected')}{' '}
+                        <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatMoney(s.collectedRevenueRwf)}
+                        </strong>
+                        {s.collectionRatePct !== null ? ` (${s.collectionRatePct}%).` : '.'}{' '}
+                        {s.billedRevenueRwf > s.collectedRevenueRwf
+                          ? `${tr('Follow up on')} ${formatMoney(s.billedRevenueRwf - s.collectedRevenueRwf)} ${tr('still waiting.')}`
+                          : tr('Everything billed is paid!')}
+                      </>
+                    ) : (
+                      tr('No billed bookings yet in this date range.')
+                    )}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                    {tr('Cars & Loyal Guests')}
+                  </div>
+                  <p>
+                    {tr('Your cars worked')}{' '}
+                    <strong className="font-mono text-slate-900 dark:text-white">
+                      {s.activeTripDays} {tr('days')}
+                    </strong>{' '}
+                    ({s.operationalUtilizationPct}% {tr('busy')}) {tr('with')}{' '}
+                    <strong className="font-mono text-slate-900 dark:text-white">
+                      {s.idleDays} {tr('days')}
+                    </strong>{' '}
+                    {tr('open for more trips.')}
+                    {s.repeatBookingRatePct !== null
+                      ? ` ${s.repeatBookingRatePct}% ${tr('of guests came back to book again.')}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             {/* Analytic 1: Business Revenue Growth */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -872,7 +972,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Analytic 2: Revenue vs Expenses vs Operating Profit */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -902,7 +1002,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Analytic 3: Fleet Utilization */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -947,7 +1047,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Analytic 4: Booking Growth */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -973,7 +1073,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Analytic 5: Revenue by Service Type */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1013,7 +1113,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
 
             {/* Analytic 6: Customer Growth & Retention */}
-            <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-5 kf-card space-y-4">
+            <div className="bg-white dark:bg-[#1a2438] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.28)] space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
