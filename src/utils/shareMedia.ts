@@ -298,13 +298,23 @@ export interface CarPosterOptions {
   format: PosterFormat;
   theme: PosterTheme;
   shareUrl: string;
+  includeAllPhotos?: boolean;
+  heroPhotoIndex?: number;
 }
 
 export async function drawCarPosterToCanvas(
   canvas: HTMLCanvasElement,
   options: CarPosterOptions
 ): Promise<boolean> {
-  const { vehicle, company, format, theme, shareUrl } = options;
+  const {
+    vehicle,
+    company,
+    format,
+    theme,
+    shareUrl,
+    includeAllPhotos = true,
+    heroPhotoIndex = 0,
+  } = options;
   const W = 1080;
   const H = format === 'status' ? 1920 : 1080;
   canvas.width = W;
@@ -333,16 +343,16 @@ export async function drawCarPosterToCanvas(
   // Header: Company name + Verified badge
   const companyName = company?.name || 'ModokaLinka Fleet & Safaris';
   const companyCity = company?.city || vehicle.location || 'Kigali, Rwanda';
-  const companyPhone = company?.phone || PLATFORM_SUPPORT_PHONE_DISPLAY;
+  const companyPhone = (company?.phone || PLATFORM_SUPPORT_PHONE_DISPLAY).trim();
 
   ctx.fillStyle = pal.textPrimary;
   ctx.font = `800 ${isStatus ? 40 : 32}px "Outfit", "DM Sans", sans-serif`;
   ctx.textBaseline = 'top';
-  ctx.fillText(companyName.slice(0, 32), pad, isStatus ? 68 : 38);
+  ctx.fillText(companyName.slice(0, 32), pad, isStatus ? 64 : 36);
 
   ctx.fillStyle = pal.textMuted;
   ctx.font = `600 ${isStatus ? 26 : 20}px "DM Sans", sans-serif`;
-  ctx.fillText(`${companyCity}  ·  ${companyPhone}`, pad, isStatus ? 120 : 78);
+  ctx.fillText(`${companyCity}  ·  ${companyPhone}`, pad, isStatus ? 116 : 76);
 
   // Availability pill top-right
   const availLabel = vehicle.status === 'Maintenance' ? 'IN GARAGE' : 'READY TO BOOK';
@@ -350,7 +360,7 @@ export async function drawCarPosterToCanvas(
   const pillW = ctx.measureText(availLabel).width + 38;
   const pillH = isStatus ? 44 : 36;
   const pillX = W - pad - pillW;
-  const pillY = isStatus ? 72 : 42;
+  const pillY = isStatus ? 68 : 40;
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
   ctx.fillStyle = vehicle.status === 'Maintenance' ? '#F43F5E' : pal.badgeBg;
   ctx.fill();
@@ -358,19 +368,95 @@ export async function drawCarPosterToCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillText(availLabel, pillX + 19, pillY + pillH / 2 + 1);
 
-  // Hero Photo Box
+  // Prepare ordered gallery (chosen hero photo first, then all remaining photos)
+  const rawGallery = getVehicleGalleryImages(vehicle);
+  const allUrls = rawGallery.length > 0 ? rawGallery : vehicle.image_url ? [vehicle.image_url] : [];
+  const safeHeroIdx = heroPhotoIndex >= 0 && heroPhotoIndex < allUrls.length ? heroPhotoIndex : 0;
+  const orderedUrls =
+    allUrls.length > 1
+      ? [allUrls[safeHeroIdx], ...allUrls.filter((_, idx) => idx !== safeHeroIdx)]
+      : allUrls;
+  const showExtras = includeAllPhotos && orderedUrls.length > 1;
+  const extraUrls = showExtras ? orderedUrls.slice(1) : [];
+
+  // Load hero + extra photos in parallel
+  const [heroImg, ...extraImgs] = await Promise.all(orderedUrls.slice(0, showExtras ? 9 : 1).map(loadImageSafe));
+  const maxExtrasToRender = isStatus ? 8 : 5;
+  const visibleExtraUrls = extraUrls.slice(0, maxExtrasToRender);
+  const hiddenExtraCount = Math.max(0, extraUrls.length - visibleExtraUrls.length);
+
+  // Hero Photo Box height adapts smoothly so ALL photos fit cleanly without crowding
   const photoX = pad;
-  const photoY = isStatus ? 190 : 124;
+  const photoY = isStatus ? 176 : 120;
   const photoW = W - pad * 2;
-  const photoH = isStatus ? 820 : 490;
-  const gallery = getVehicleGalleryImages(vehicle);
-  const photoImg = await loadImageSafe(gallery[0] || vehicle.image_url || '');
+  const galleryGap = isStatus ? 14 : 10;
+
+  let photoH = isStatus ? 820 : 486;
+  let extraRows: { urls: string[]; imgs: (HTMLImageElement | null)[]; h: number; y: number }[] = [];
+
+  if (showExtras && visibleExtraUrls.length > 0) {
+    if (isStatus) {
+      if (visibleExtraUrls.length <= 3) {
+        photoH = 604;
+        extraRows = [
+          {
+            urls: visibleExtraUrls,
+            imgs: extraImgs.slice(0, visibleExtraUrls.length),
+            h: 204,
+            y: photoY + photoH + galleryGap,
+          },
+        ];
+      } else if (visibleExtraUrls.length === 4) {
+        photoH = 626;
+        extraRows = [
+          {
+            urls: visibleExtraUrls,
+            imgs: extraImgs.slice(0, 4),
+            h: 182,
+            y: photoY + photoH + galleryGap,
+          },
+        ];
+      } else {
+        // 5–8 extra photos (6–9 total): two neat equal rows below hero
+        photoH = 496;
+        const firstRowCount = Math.ceil(visibleExtraUrls.length / 2);
+        const row1Urls = visibleExtraUrls.slice(0, firstRowCount);
+        const row2Urls = visibleExtraUrls.slice(firstRowCount);
+        const rowH = 152;
+        extraRows = [
+          {
+            urls: row1Urls,
+            imgs: extraImgs.slice(0, firstRowCount),
+            h: rowH,
+            y: photoY + photoH + galleryGap,
+          },
+          {
+            urls: row2Urls,
+            imgs: extraImgs.slice(firstRowCount, visibleExtraUrls.length),
+            h: rowH,
+            y: photoY + photoH + galleryGap + rowH + galleryGap,
+          },
+        ];
+      }
+    } else {
+      // Square 1:1 format: crisp single strip directly under hero
+      photoH = 368;
+      extraRows = [
+        {
+          urls: visibleExtraUrls,
+          imgs: extraImgs.slice(0, visibleExtraUrls.length),
+          h: 112,
+          y: photoY + photoH + galleryGap,
+        },
+      ];
+    }
+  }
 
   ctx.save();
-  drawRoundedRect(ctx, photoX, photoY, photoW, photoH, 36);
+  drawRoundedRect(ctx, photoX, photoY, photoW, photoH, showExtras ? 28 : 36);
   ctx.clip();
-  if (photoImg) {
-    drawImageCover(ctx, photoImg, photoX, photoY, photoW, photoH);
+  if (heroImg) {
+    drawImageCover(ctx, heroImg, photoX, photoY, photoW, photoH);
   } else {
     const fallbackGrad = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
     fallbackGrad.addColorStop(0, '#0F172A');
@@ -386,45 +472,118 @@ export async function drawCarPosterToCanvas(
   }
 
   // Bottom vignette inside photo for plate & year
-  const vig = ctx.createLinearGradient(0, photoY + photoH - 180, 0, photoY + photoH);
+  const vig = ctx.createLinearGradient(0, photoY + photoH - 160, 0, photoY + photoH);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.72)');
   ctx.fillStyle = vig;
-  ctx.fillRect(photoX, photoY + photoH - 180, photoW, 180);
+  ctx.fillRect(photoX, photoY + photoH - 160, photoW, 160);
 
-  // Plate & Year overlay
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  drawRoundedRect(ctx, photoX + 28, photoY + photoH - 76, 196, 48, 12);
+  // Plate & Year overlay (dynamically measured pill width so it hugs plate cleanly)
+  ctx.font = `700 ${isStatus ? 23 : 19}px "JetBrains Mono", monospace`;
+  const plateText = vehicle.plate_number;
+  const platePillW = ctx.measureText(plateText).width + (isStatus ? 36 : 28);
+  const platePillH = isStatus ? 46 : 38;
+  const platePillX = photoX + 24;
+  const platePillY = photoY + photoH - platePillH - 22;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+  drawRoundedRect(ctx, platePillX, platePillY, platePillW, platePillH, 12);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 24px "JetBrains Mono", monospace';
   ctx.textBaseline = 'middle';
-  ctx.fillText(vehicle.plate_number, photoX + 46, photoY + photoH - 52);
+  ctx.fillText(plateText, platePillX + (isStatus ? 18 : 14), platePillY + platePillH / 2 + 1);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.font = '700 22px "DM Sans", sans-serif';
+  // Photo count badge top-right of hero when multiple photos exist
+  if (allUrls.length > 1) {
+    const countLabel = `${allUrls.length} PHOTOS`;
+    ctx.font = `700 ${isStatus ? 17 : 14}px "DM Sans", sans-serif`;
+    const cW = ctx.measureText(countLabel).width + 26;
+    const cH = isStatus ? 34 : 28;
+    const cX = photoX + photoW - cW - 20;
+    const cY = photoY + 20;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    drawRoundedRect(ctx, cX, cY, cW, cH, cH / 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(countLabel, cX + 13, cY + cH / 2 + 0.5);
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
+  ctx.font = `700 ${isStatus ? 21 : 18}px "DM Sans", sans-serif`;
   ctx.textAlign = 'right';
   ctx.fillText(
     `${vehicle.category}  ·  ${vehicle.year || 2023}`,
-    photoX + photoW - 28,
-    photoY + photoH - 52
+    photoX + photoW - 24,
+    platePillY + platePillH / 2 + 1
   );
   ctx.textAlign = 'left';
   ctx.restore();
 
+  // Render additional car photo rows underneath the hero image
+  let galleryBottomY = photoY + photoH;
+  for (let r = 0; r < extraRows.length; r++) {
+    const row = extraRows[r];
+    const cols = row.urls.length;
+    const tileW = (photoW - galleryGap * (cols - 1)) / cols;
+    const isLastRow = r === extraRows.length - 1;
+
+    for (let c = 0; c < cols; c++) {
+      const tx = photoX + c * (tileW + galleryGap);
+      const ty = row.y;
+      const img = row.imgs[c];
+
+      ctx.save();
+      drawRoundedRect(ctx, tx, ty, tileW, row.h, 18);
+      ctx.clip();
+      if (img) {
+        drawImageCover(ctx, img, tx, ty, tileW, row.h);
+      } else {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(tx, ty, tileW, row.h);
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.font = `700 ${isStatus ? 20 : 14}px "DM Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`Photo ${r * 4 + c + 2}`, tx + tileW / 2, ty + row.h / 2);
+        ctx.textAlign = 'left';
+      }
+
+      if (isLastRow && c === cols - 1 && hiddenExtraCount > 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+        ctx.fillRect(tx, ty, tileW, row.h);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 ${isStatus ? 30 : 22}px "Outfit", "DM Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`+${hiddenExtraCount} more`, tx + tileW / 2, ty + row.h / 2);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
+
+      // Subtle hairline border around each thumbnail
+      ctx.save();
+      drawRoundedRect(ctx, tx, ty, tileW, row.h, 18);
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    galleryBottomY = row.y + row.h;
+  }
+
   // Model Title
-  let cursorY = photoY + photoH + (isStatus ? 56 : 30);
+  let cursorY = galleryBottomY + (isStatus ? 46 : 26);
   ctx.fillStyle = pal.textPrimary;
   ctx.textBaseline = 'top';
-  ctx.font = `900 ${isStatus ? 62 : 44}px "Outfit", "DM Sans", sans-serif`;
+  ctx.font = `900 ${isStatus ? 60 : 42}px "Outfit", "DM Sans", sans-serif`;
   const titleLines = wrapCanvasText(ctx, vehicle.model_name, W - pad * 2, isStatus ? 2 : 1);
   for (const line of titleLines) {
     ctx.fillText(line, pad, cursorY);
-    cursorY += isStatus ? 72 : 52;
+    cursorY += isStatus ? 68 : 48;
   }
 
   // Specs chips
-  cursorY += isStatus ? 16 : 8;
+  cursorY += isStatus ? 14 : 8;
   const specs = [
     `${vehicle.seating_capacity} Seats`,
     vehicle.transmission || 'Automatic',
@@ -432,54 +591,54 @@ export async function drawCarPosterToCanvas(
     vehicle.location || 'Kigali',
   ];
   let chipX = pad;
-  ctx.font = `700 ${isStatus ? 24 : 18}px "DM Sans", sans-serif`;
-  const chipH = isStatus ? 52 : 38;
+  ctx.font = `700 ${isStatus ? 23 : 18}px "DM Sans", sans-serif`;
+  const chipH = isStatus ? 48 : 36;
   for (const spec of specs) {
-    const cw = ctx.measureText(spec).width + (isStatus ? 40 : 28);
+    const cw = ctx.measureText(spec).width + (isStatus ? 36 : 26);
     if (chipX + cw > W - pad) break;
-    drawRoundedRect(ctx, chipX, cursorY, cw, chipH, 14);
+    drawRoundedRect(ctx, chipX, cursorY, cw, chipH, 12);
     ctx.fillStyle = pal.accentSoft;
     ctx.fill();
     ctx.fillStyle = pal.textPrimary;
     ctx.textBaseline = 'middle';
-    ctx.fillText(spec, chipX + (isStatus ? 20 : 14), cursorY + chipH / 2 + 1);
-    chipX += cw + 14;
+    ctx.fillText(spec, chipX + (isStatus ? 18 : 13), cursorY + chipH / 2 + 1);
+    chipX += cw + 12;
   }
 
   // Price & QR Card
   const { rwfText, usdText } = formatRwfAndUsd(vehicle.daily_rate_rwf);
-  const infoCardY = isStatus ? 1315 : 756;
-  const infoCardH = isStatus ? 350 : 210;
-  drawRoundedRect(ctx, pad, infoCardY, W - pad * 2, infoCardH, 32);
+  const infoCardY = isStatus ? 1318 : 756;
+  const infoCardH = isStatus ? 344 : 206;
+  drawRoundedRect(ctx, pad, infoCardY, W - pad * 2, infoCardH, 30);
   ctx.fillStyle = pal.cardBg;
   ctx.fill();
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.textMuted;
-  ctx.font = `700 ${isStatus ? 24 : 18}px "DM Sans", sans-serif`;
-  ctx.fillText('DAILY RATE', pad + (isStatus ? 44 : 32), infoCardY + (isStatus ? 46 : 26));
+  ctx.font = `700 ${isStatus ? 22 : 17}px "DM Sans", sans-serif`;
+  ctx.fillText('DAILY RATE', pad + (isStatus ? 42 : 30), infoCardY + (isStatus ? 42 : 24));
 
   ctx.fillStyle = pal.accent;
-  ctx.font = `900 ${isStatus ? 70 : 48}px "Outfit", "DM Sans", sans-serif`;
-  ctx.fillText(rwfText, pad + (isStatus ? 44 : 32), infoCardY + (isStatus ? 82 : 54));
+  ctx.font = `900 ${isStatus ? 68 : 46}px "Outfit", "DM Sans", sans-serif`;
+  ctx.fillText(rwfText, pad + (isStatus ? 42 : 30), infoCardY + (isStatus ? 76 : 50));
 
   ctx.fillStyle = pal.textPrimary;
-  ctx.font = `700 ${isStatus ? 30 : 22}px "JetBrains Mono", monospace`;
-  ctx.fillText(`Approx. ${usdText}  ·  Per day`, pad + (isStatus ? 44 : 32), infoCardY + (isStatus ? 174 : 114));
+  ctx.font = `700 ${isStatus ? 28 : 21}px "JetBrains Mono", monospace`;
+  ctx.fillText(`Approx. ${usdText}  ·  Per day`, pad + (isStatus ? 42 : 30), infoCardY + (isStatus ? 166 : 108));
 
   ctx.fillStyle = pal.textMuted;
-  ctx.font = `600 ${isStatus ? 24 : 18}px "DM Sans", sans-serif`;
+  ctx.font = `600 ${isStatus ? 22 : 17}px "DM Sans", sans-serif`;
   ctx.fillText(
     'Scan QR to check open dates & book fast →',
-    pad + (isStatus ? 44 : 32),
-    infoCardY + (isStatus ? 250 : 156)
+    pad + (isStatus ? 42 : 30),
+    infoCardY + (isStatus ? 242 : 150)
   );
 
   // Real scannable QR code on the right
-  const qrSize = isStatus ? 250 : 162;
-  const qrX = W - pad - qrSize - (isStatus ? 38 : 24);
+  const qrSize = isStatus ? 244 : 158;
+  const qrX = W - pad - qrSize - (isStatus ? 36 : 22);
   const qrY = infoCardY + (infoCardH - qrSize) / 2;
-  drawRoundedRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 24, 20);
+  drawRoundedRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 24, 18);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
 
@@ -493,27 +652,34 @@ export async function drawCarPosterToCanvas(
     ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
   }
 
-  // Viral ModokaLinka Brand Ribbon Footer
-  const ribbonH = isStatus ? 128 : 74;
+  // Viral ModokaLinka Brand Ribbon Footer WITH prominent company contact number
+  const ribbonH = isStatus ? 148 : 88;
   const ribbonY = H - ribbonH;
   ctx.fillStyle = pal.ribbonBg;
   ctx.fillRect(0, ribbonY, W, ribbonH);
 
-  ctx.fillStyle = pal.ribbonText;
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${isStatus ? 30 : 21}px "Outfit", "DM Sans", sans-serif`;
-  ctx.fillText('Verified & Bookable on ModokaLinka', pad, ribbonY + ribbonH / 2 - (isStatus ? 14 : 0));
+  ctx.fillStyle = pal.ribbonText;
+  ctx.font = `800 ${isStatus ? 28 : 20}px "Outfit", "DM Sans", sans-serif`;
+  ctx.fillText(
+    'Verified & Bookable on ModokaLinka',
+    pad,
+    ribbonY + ribbonH / 2 - (isStatus ? 18 : 13)
+  );
 
-  if (isStatus) {
-    ctx.fillStyle = 'rgba(236, 253, 245, 0.8)';
-    ctx.font = '500 22px "DM Sans", sans-serif';
-    ctx.fillText('Rwanda’s trusted car rental & safari booking platform', pad, ribbonY + ribbonH / 2 + 22);
-  }
+  ctx.fillStyle = 'rgba(236, 253, 245, 0.85)';
+  ctx.font = `500 ${isStatus ? 21 : 15}px "DM Sans", sans-serif`;
+  ctx.fillText('modokalinka.rw  ·  Book direct & save', pad, ribbonY + ribbonH / 2 + (isStatus ? 20 : 14));
 
+  // Right side: Clear, readable Call / WhatsApp number to reach the company directly
   ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(236, 253, 245, 0.85)';
+  ctx.font = `700 ${isStatus ? 18 : 13}px "DM Sans", sans-serif`;
+  ctx.fillText('CALL / WHATSAPP TO BOOK', W - pad, ribbonY + ribbonH / 2 - (isStatus ? 20 : 14));
+
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 ${isStatus ? 26 : 19}px "JetBrains Mono", monospace`;
-  ctx.fillText('modokalinka.rw', W - pad, ribbonY + ribbonH / 2);
+  ctx.font = `800 ${isStatus ? 30 : 21}px "JetBrains Mono", monospace`;
+  ctx.fillText(companyPhone, W - pad, ribbonY + ribbonH / 2 + (isStatus ? 18 : 13));
   ctx.textAlign = 'left';
 
   return true;

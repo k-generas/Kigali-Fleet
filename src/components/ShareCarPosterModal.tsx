@@ -22,6 +22,7 @@ import {
   sanitizeFilenameSegment,
   shareCanvasImage,
 } from '../utils/shareMedia';
+import { getVehicleGalleryImages } from '../utils/vehicleImages';
 
 interface ShareCarPosterModalProps {
   isOpen: boolean;
@@ -39,10 +40,22 @@ export const ShareCarPosterModal: React.FC<ShareCarPosterModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [format, setFormat] = useState<PosterFormat>('status');
   const [theme, setTheme] = useState<PosterTheme>('dark');
+  const [includeAllPhotos, setIncludeAllPhotos] = useState(true);
+  const [heroPhotoIndex, setHeroPhotoIndex] = useState(0);
   const [isRendering, setIsRendering] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  const galleryUrls = useMemo(
+    () => (vehicle ? getVehicleGalleryImages(vehicle) : []),
+    [vehicle]
+  );
+
+  useEffect(() => {
+    setHeroPhotoIndex(0);
+    setIncludeAllPhotos(true);
+  }, [vehicle?.id]);
 
   const companyKey = company?.slug || company?.id || vehicle?.company_id || 'modokalinka-fleet';
 
@@ -70,6 +83,8 @@ export const ShareCarPosterModal: React.FC<ShareCarPosterModalProps> = ({
           format,
           theme,
           shareUrl,
+          includeAllPhotos,
+          heroPhotoIndex,
         });
       } finally {
         if (!cancelled) setIsRendering(false);
@@ -80,7 +95,7 @@ export const ShareCarPosterModal: React.FC<ShareCarPosterModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, vehicle, company, format, theme, shareUrl]);
+  }, [isOpen, vehicle, company, format, theme, shareUrl, includeAllPhotos, heroPhotoIndex]);
 
   if (!vehicle) return null;
 
@@ -235,6 +250,58 @@ export const ShareCarPosterModal: React.FC<ShareCarPosterModalProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Multi-photo gallery selector when car has more than 1 photo */}
+          {galleryUrls.length > 1 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Car Photos ({galleryUrls.length})
+                </label>
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setIncludeAllPhotos(true)}
+                    className={`px-2.5 py-1 cursor-pointer transition-colors ${
+                      includeAllPhotos
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Show All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIncludeAllPhotos(false)}
+                    className={`px-2.5 py-1 cursor-pointer transition-colors ${
+                      !includeAllPhotos
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white dark:bg-[#151e30] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Main Only
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {galleryUrls.map((url, idx) => (
+                  <button
+                    key={`${url}-${idx}`}
+                    type="button"
+                    onClick={() => setHeroPhotoIndex(idx)}
+                    title={idx === heroPhotoIndex ? 'Main photo on poster' : 'Tap to make this the main photo'}
+                    className={`relative w-12 h-10 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      idx === heroPhotoIndex
+                        ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                        : 'border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={url} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Primary Actions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">

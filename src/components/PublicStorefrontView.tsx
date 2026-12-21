@@ -1664,38 +1664,51 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
                 </h2>
               </div>
 
-              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-4 md:gap-4">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-4 md:gap-5">
                 {[
                   {
+                    num: '01',
                     icon: Car,
-                    title: '01. Drive Yourself',
+                    title: 'Drive Yourself',
                     body: 'Pick up a car and drive anywhere in Rwanda. Foreign licenses in English or French work for 90 days.',
                   },
                   {
+                    num: '02',
                     icon: Users,
-                    title: '02. With a Driver',
+                    title: 'With a Driver',
                     body: 'Friendly local drivers who speak English and Kinyarwanda and know every road across Rwanda.',
                   },
                   {
+                    num: '03',
                     icon: Plane,
-                    title: '03. Airport Pickup',
+                    title: 'Airport Pickup',
                     body: 'Your driver meets you right at Kigali Airport arrivals. Even if your plane is late, we wait at no extra cost.',
                   },
                   {
+                    num: '04',
                     icon: Compass,
-                    title: '04. Safari & Parks',
+                    title: 'Safari & Parks',
                     body: 'Strong 4x4 cars with open roofs for Akagera game drives and Volcanoes gorilla trips.',
                   },
                 ].map((svc) => {
                   const Icon = svc.icon;
                   return (
                     <div
-                      key={svc.title}
-                      className={`${cardClass} w-[74vw] max-w-[280px] shrink-0 snap-start md:w-auto md:max-w-none p-5 space-y-2.5`}
+                      key={svc.num}
+                      className={`${cardClass} w-[76vw] max-w-[290px] shrink-0 snap-start md:w-auto md:max-w-none p-6 flex flex-col gap-3.5`}
                     >
-                      <Icon className="w-5 h-5 accent-text" />
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">{svc.title}</h3>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{svc.body}</p>
+                      <div className="flex items-center justify-between">
+                        <span className="font-display font-black text-3xl tracking-tight text-[#059669] dark:text-emerald-400 leading-none">
+                          {svc.num}
+                        </span>
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center">
+                          <Icon className="w-5 h-5 text-[#059669] dark:text-emerald-400" />
+                        </div>
+                      </div>
+                      <h3 className="font-display font-extrabold text-[22px] tracking-[-0.025em] leading-tight text-[#111B21] dark:text-white">
+                        {svc.title}
+                      </h3>
+                      <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">{svc.body}</p>
                     </div>
                   );
                 })}
@@ -1705,33 +1718,45 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
             {/* Why Book Here + Testimonials + 4 Steps + Quick Check Booking */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
               <div className={`${cardClass} overflow-hidden`}>
-                <div className="p-6 border-b border-slate-100 dark:border-slate-700/75 grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>No Double-Bookings</span>
+                <div className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-700/75 grid grid-cols-1 md:grid-cols-3 gap-7">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-5 h-5 text-[#059669] dark:text-emerald-400" />
+                      </div>
+                      <h3 className="font-display font-extrabold text-xl tracking-[-0.02em] text-[#111B21] dark:text-white">
+                        No Double-Bookings
+                      </h3>
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       Once you book a car, those dates lock right away so nobody else can take your car.
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
-                      <FileText className="w-4 h-4 accent-text shrink-0" />
-                      <span>Official Tax Receipt</span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-[#059669] dark:text-emerald-400" />
+                      </div>
+                      <h3 className="font-display font-extrabold text-xl tracking-[-0.02em] text-[#111B21] dark:text-white">
+                        Official Tax Receipt
+                      </h3>
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       Every payment gives you an official Rwanda tax receipt for personal or work records.
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold text-base">
-                      <CreditCard className="w-4 h-4 accent-text shrink-0" />
-                      <span>Easy MoMo & Card Pay</span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                        <CreditCard className="w-5 h-5 text-[#059669] dark:text-emerald-400" />
+                      </div>
+                      <h3 className="font-display font-extrabold text-xl tracking-[-0.02em] text-[#111B21] dark:text-white">
+                        Easy MoMo &amp; Card Pay
+                      </h3>
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       Pay {depositPercent}% now or all at once using MTN MoMo, Airtel Money, bank transfer, or Visa/Mastercard.
                     </p>
                   </div>
@@ -1739,57 +1764,65 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
 
                 {/* Customer Reviews (Dynamic per Company) */}
                 {companySettings?.storefront_reviews && companySettings.storefront_reviews.length > 0 ? (
-                  <div className="p-5 sm:p-6 flex overflow-x-auto snap-x snap-mandatory gap-3.5 md:grid md:grid-cols-3 md:gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                  <div className="p-6 sm:p-7 flex overflow-x-auto snap-x snap-mandatory gap-4 md:grid md:grid-cols-3 md:gap-5 border-b border-slate-100 dark:border-slate-700/75 bg-slate-50/60 dark:bg-slate-800/25">
                     {companySettings.storefront_reviews.slice(0, 3).map((rev) => (
                       <div
                         key={rev.id}
-                        className="w-[80vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-2"
+                        className="w-[80vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none p-5 rounded-xl bg-white dark:bg-[#151e30] border border-slate-200/70 dark:border-slate-700/70 space-y-2.5"
                       >
-                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
-                        <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                        <p className="text-[15px] text-slate-800 dark:text-slate-200 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
+                        <div className="font-display font-bold text-sm text-[#111B21] dark:text-white">
                           {rev.author_name}
-                          {rev.trip_label ? `, ${rev.trip_label}` : ''}
+                          {rev.trip_label ? <span className="font-sans font-normal text-slate-500 dark:text-slate-400">, {rev.trip_label}</span> : ''}
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 dark:border-slate-700/75">
-                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
-                      <div className="font-semibold text-slate-900 dark:text-white">Real-Time Fleet Dispatch</div>
-                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                        Confirmed bookings go straight to our dispatch queue with driver tracking and SMS/email updates.
+                  <div className="px-6 sm:px-8 py-6 grid grid-cols-1 md:grid-cols-3 gap-6 border-b border-slate-100 dark:border-slate-700/75 bg-slate-50/70 dark:bg-slate-800/25">
+                    <div className="space-y-1.5">
+                      <h4 className="font-display font-bold text-lg tracking-[-0.015em] text-[#111B21] dark:text-white">
+                        Live Driver Dispatch
+                      </h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Confirmed bookings go straight to our dispatch queue with driver SMS and email updates.
                       </p>
                     </div>
-                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
-                      <div className="font-semibold text-slate-900 dark:text-white">RRA EBM Tax Compliance</div>
-                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                        Corporate and NGO clients receive official EBM receipts upon payment settlement.
+                    <div className="space-y-1.5">
+                      <h4 className="font-display font-bold text-lg tracking-[-0.015em] text-[#111B21] dark:text-white">
+                        Corporate &amp; NGO Billing
+                      </h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Organizations receive official RRA EBM receipts and clear multi-day trip invoices.
                       </p>
                     </div>
-                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 text-sm space-y-1">
-                      <div className="font-semibold text-slate-900 dark:text-white">24/7 Kigali Desk Support</div>
-                      <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                        Reach our local team anytime by phone, WhatsApp, or booking reference tracker.
+                    <div className="space-y-1.5">
+                      <h4 className="font-display font-bold text-lg tracking-[-0.015em] text-[#111B21] dark:text-white">
+                        24/7 Kigali Desk Support
+                      </h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Reach our local team anytime by phone, WhatsApp, or your booking code tracker.
                       </p>
                     </div>
                   </div>
                 )}
 
                 {/* 4 Numbered Steps */}
-                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 dark:border-slate-700/75">
+                <div className="p-6 sm:p-8 grid grid-cols-2 sm:grid-cols-4 gap-5 border-b border-slate-100 dark:border-slate-700/75">
                   {[
                     { n: '1', title: 'Pick trip type', text: 'Self-drive, driver, airport pickup, or safari.' },
                     { n: '2', title: 'Pick a car', text: 'Check photos, seats, and open dates.' },
                     { n: '3', title: 'Pay & confirm', text: `Pay ${depositPercent}% or full with MoMo or card.` },
                     { n: '4', title: 'Get your pass', text: 'Receive pickup steps and driver phone.' },
                   ].map((step) => (
-                    <div key={step.n} className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/30 text-sm">
-                      <span className="font-mono text-xl font-semibold block accent-text">{step.n}</span>
-                      <span className="font-semibold text-slate-900 dark:text-white block mt-0.5">
-                        {step.title}
+                    <div key={step.n} className="space-y-1">
+                      <span className="font-display font-black text-3xl tracking-tight text-[#059669] dark:text-emerald-400 block leading-none">
+                        0{step.n}
                       </span>
-                      <span className="text-[13px] text-slate-500 dark:text-slate-400">{step.text}</span>
+                      <h4 className="font-display font-extrabold text-lg tracking-[-0.02em] text-[#111B21] dark:text-white pt-1">
+                        {step.title}
+                      </h4>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{step.text}</p>
                     </div>
                   ))}
                 </div>
@@ -4681,7 +4714,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         isOpen={!!posterVehicle}
         onClose={() => setPosterVehicle(null)}
         vehicle={posterVehicle}
-        company={currentCompany}
+        company={
+          currentCompany
+            ? { ...currentCompany, phone: whatsappDisplay }
+            : { name: companyDisplayName, phone: whatsappDisplay }
+        }
       />
 
       <TripPassShareModal
@@ -4689,7 +4726,11 @@ export const PublicStorefrontView: React.FC<PublicStorefrontViewProps> = ({
         onClose={() => setSharePassBooking(null)}
         booking={sharePassBooking}
         vehicle={selectedVehicle}
-        company={currentCompany}
+        company={
+          currentCompany
+            ? { ...currentCompany, phone: whatsappDisplay }
+            : { name: companyDisplayName, phone: whatsappDisplay }
+        }
       />
     </div>
   );

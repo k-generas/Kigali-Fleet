@@ -853,33 +853,33 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl kf-card p-6 sm:p-8">
-            <div className="lg:col-span-5 space-y-4">
+            <div className="lg:col-span-5 space-y-5">
               {activeToolTab === 'calendar' && (
                 <>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="kf-page-title text-[30px] sm:text-[36px] text-[#111B21] dark:text-white leading-[1.08]">
                     {tr('See every car on one calendar')}
                   </h3>
-                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-[16px] sm:text-[17px] text-slate-600 dark:text-slate-300 leading-relaxed">
                     {tr('Look at your whole week in seconds. Know right away which car is out on a trip, which car is in repair, and which car is ready.')}
                   </p>
-                  <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
+                  <ul className="space-y-3 text-[15px] font-medium text-slate-800 dark:text-slate-100">
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Blocks double bookings before they happen')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Hides cars that are in the garage for repair')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Calculates total price automatically')} ({currency})</span>
                     </li>
                   </ul>
                   <button
                     type="button"
                     onClick={() => onSelectTab('calendar')}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Open Calendar')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -889,30 +889,30 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {activeToolTab === 'sms' && (
                 <>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="kf-page-title text-[30px] sm:text-[36px] text-[#111B21] dark:text-white leading-[1.08]">
                     {tr('Send trips to drivers by text message')}
                   </h3>
-                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-[16px] sm:text-[17px] text-slate-600 dark:text-slate-300 leading-relaxed">
                     {tr('Your drivers do not need internet bundles or an app. One click sends the pickup place, time, and customer name by normal SMS.')}
                   </p>
-                  <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
+                  <ul className="space-y-3 text-[15px] font-medium text-slate-800 dark:text-slate-100">
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Messages in Kinyarwanda or English')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Drivers confirm by simple SMS reply')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Updates drivers when a flight is late')}</span>
                     </li>
                   </ul>
                   <button
                     type="button"
                     onClick={() => onSelectTab('simulator')}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Try SMS Sender')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -922,30 +922,30 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {activeToolTab === 'booking_page' && (
                 <>
-                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="kf-page-title text-[30px] sm:text-[36px] text-[#111B21] dark:text-white leading-[1.08]">
                     {tr('Let customers book online anytime')}
                   </h3>
-                  <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-[16px] sm:text-[17px] text-slate-600 dark:text-slate-300 leading-relaxed">
                     {tr('Share your booking page link on WhatsApp or your website. Tourists and NGOs see free cars and pay with Mobile Money or Card.')}
                   </p>
-                  <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
+                  <ul className="space-y-3 text-[15px] font-medium text-slate-800 dark:text-slate-100">
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Shows only cars that are really free')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('Clear daily prices in RWF or USD')}</span>
                     </li>
                     <li className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>{tr('MTN MoMo, Airtel Money & Card')}</span>
                     </li>
                   </ul>
                   <button
                     type="button"
                     onClick={onOpenStorefront}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white transition-colors cursor-pointer"
                   >
                     <span>{tr('Open Booking Website')}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -956,10 +956,12 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
             <div className="lg:col-span-7">
               {activeToolTab === 'calendar' && (
-                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-4">
-                  <div className="flex items-center justify-between text-sm font-semibold text-slate-900 dark:text-white">
-                    <span>Weekly Car Schedule</span>
-                    <span className="text-slate-500 dark:text-slate-400 font-normal">4 to 10 Nov</span>
+                <div className="p-5 sm:p-6 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display font-extrabold text-lg tracking-[-0.02em] text-[#111B21] dark:text-white">
+                      Weekly Car Schedule
+                    </h4>
+                    <span className="text-sm text-slate-500 dark:text-slate-400 font-medium">4 to 10 Nov</span>
                   </div>
                   <div className="space-y-4 text-sm">
                     <div>
@@ -1017,10 +1019,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               )}
 
               {activeToolTab === 'sms' && (
-                <div className="p-5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-3">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                <div className="p-5 sm:p-6 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/75 space-y-3">
+                  <h4 className="font-display font-extrabold text-lg tracking-[-0.02em] text-[#111B21] dark:text-white">
                     Example text message sent to driver&apos;s phone:
-                  </div>
+                  </h4>
                   <div className="p-4 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 text-sm leading-relaxed space-y-2">
                     <div className="text-[13px] text-slate-500 dark:text-slate-400 font-mono">
                       To: Jean-Paul M. (+250 788 456 789)
