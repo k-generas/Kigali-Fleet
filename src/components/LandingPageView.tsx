@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   Calendar,
@@ -16,10 +15,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   DollarSign,
-  Menu,
-  X,
-  Sun,
-  Moon,
   Play,
   Pause,
   Compass,
@@ -31,9 +26,8 @@ import { ColorTheme } from '../theme';
 import { Vehicle, Driver, Booking } from '../types';
 import { checkBookingCollision } from '../utils/collision';
 import { CATEGORY_DEFAULT_IMAGES, getVehicleImageUrl } from '../utils/vehicleImages';
-import { useI18n, AppLanguage, AppCurrency } from '../utils/i18n';
-import { LocaleCurrencySwitcher } from './LocaleCurrencySwitcher';
-import { ModokaLinkaLogo } from './ModokaLinkaLogo';
+import { useI18n, AppCurrency } from '../utils/i18n';
+import { PublicMarketingHeader, PublicMarketingFooter } from './PublicMarketingChrome';
 
 interface LandingPageViewProps {
   onEnterApp: () => void;
@@ -70,27 +64,6 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const [smsLanguage, setSmsLanguage] = useState<'RW' | 'EN'>('RW');
   const [calculatorCars, setCalculatorCars] = useState<number>(12);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const langMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!langMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLangMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [langMenuOpen]);
 
   const heroSlides = [
     {
@@ -217,32 +190,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
     if (count <= 20) return `${t({ EN: 'Growing Fleet', RW: 'Ikigo Gikura', FR: 'Flotte Croissante' })} (${formatMoney(75000)})`;
     return `${t({ EN: 'Large Fleet', RW: 'Ibigo Binini', FR: 'Grande Flotte' })} (${formatMoney(150000)})`;
   };
-
-  const cycleLanguage = () => {
-    const order: ('EN' | 'RW' | 'FR')[] = ['EN', 'RW', 'FR'];
-    const idx = order.indexOf(language);
-    setLanguage(order[(idx + 1) % order.length]);
-  };
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [mobileMenuOpen]);
-
   const scrollToSection = (sectionId: string) => {
-    setMobileMenuOpen(false);
     setTimeout(() => {
       document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -274,361 +222,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const inputClass =
     'w-full bg-white dark:bg-[#151e30] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-slate-400 dark:focus:border-slate-500 transition-colors';
 
-  const mobileDrawerPortal = mobileMenuOpen ? (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="ModokaLinka features and navigation"
-      className="fixed inset-0 h-[100dvh] max-h-[100dvh] z-[9999] bg-white dark:bg-[#151e30] flex flex-col overflow-hidden lg:hidden"
-    >
-      <div className="h-[76px] px-4 border-b border-[#E9EDEF] dark:border-slate-700/75 flex items-center justify-between shrink-0 bg-white dark:bg-[#151e30]">
-        <ModokaLinkaLogo variant="full" size="md" />
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={cycleLanguage}
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
-            <span>{language}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
-            aria-label="Close navigation menu"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      <div className="px-4 py-3 border-b border-[#E9EDEF] dark:border-slate-700/75 grid grid-cols-2 gap-3 bg-slate-50/70 dark:bg-[#111927]/60 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('login');
-          }}
-          className="py-3 rounded-xl border-2 border-[#075E54] dark:border-emerald-400/70 bg-white dark:bg-transparent text-[#075E54] dark:text-emerald-300 font-bold text-base text-center cursor-pointer transition-colors"
-        >
-          {tr('Sign In')}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onEnterApp();
-          }}
-          className="py-3 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-base text-center cursor-pointer shadow-xs transition-colors"
-        >
-          {tr('Get Started')}
-        </button>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-2 divide-y divide-slate-100 dark:divide-slate-800">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onOpenStorefront();
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Online Booking Website')}</span>
-          <span className="text-xs font-bold text-[#059669] dark:text-emerald-400">{tr('Live Preview')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('calendar');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Visual Trip Calendar')}</span>
-          <span className="text-xs font-semibold text-slate-400">{tr('No Overlaps')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('vehicles');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Fleet Cars & Daily Prices')}</span>
-          <span className="text-xs font-semibold text-slate-400">{vehicles.length} {tr('Cars')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('simulator');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Driver SMS Dispatch')}</span>
-          <span className="text-xs font-semibold text-slate-400">RW / EN</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('bookings');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Bookings & MoMo Payments')}</span>
-          <span className="text-xs font-semibold text-[#059669] dark:text-emerald-400">RWF / USD</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('dispatch');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Airport Flight Alerts')}</span>
-          <span className="text-xs font-semibold text-slate-400">{tr('Kigali Airport')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('handovers');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Car Checks & Fuel Logs')}</span>
-          <span className="text-xs font-semibold text-slate-400">{tr('Handovers')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('maintenance');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Garage & Repairs Tracking')}</span>
-          <span className="text-xs font-semibold text-slate-400">{tr('Safety')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setMobileMenuOpen(false);
-            onSelectTab('reports');
-          }}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Revenue & Tax Reports')}</span>
-          <span className="text-xs font-semibold text-slate-400">RRA Ready</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => scrollToSection('how-it-works')}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('How It Works')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => scrollToSection('try-it')}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Try Double-Booking Check')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => scrollToSection('prices')}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Monthly Pricing')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => scrollToSection('help')}
-          className="w-full py-3.5 flex items-center justify-between text-left text-base font-bold text-[#111B21] dark:text-white cursor-pointer"
-        >
-          <span>{tr('Common Questions')}</span>
-        </button>
-
-        <div className="py-4 flex items-center justify-between gap-3">
-          <LocaleCurrencySwitcher currentTheme={currentTheme} compact />
-          <button
-            type="button"
-            onClick={onToggleThemeMode}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-          >
-            {themeMode === 'dark' ? (
-              <>
-                <Sun className="w-4 h-4 text-amber-400" />
-                <span>{tr('Light')}</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4" />
-                <span>{tr('Dark')}</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
-
   return (
     <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 transition-colors overflow-x-clip">
-      {/* Persistent Top Forest-Teal Announcement Strip */}
-      <div className="bg-[#075E54] text-white py-2.5 px-4 text-center text-xs sm:text-sm font-bold border-b border-[#064E46]">
-        {t({
-          EN: 'Built for Car Rental Fleets in Rwanda · Live Booking Website, Calendar & MoMo Ready',
-          RW: 'Yubakiwe Ibigo by’Imodoka mu Rwanda · Urubuga rw’Imodoka, Kalendari & MoMo',
-          FR: 'Conçu pour les Agences au Rwanda · Site de Réservation, Calendrier & MoMo',
-        })}
-      </div>
-
-      {/* 1. Single-Row Sticky Navigation Bar */}
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#151e30]/95 backdrop-blur-md border-b border-[#E9EDEF] dark:border-slate-700/75">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[76px] sm:h-20 flex items-center justify-between gap-4">
-          {/* Brand Zone */}
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center shrink-0 text-left cursor-pointer"
-            aria-label="ModokaLinka home"
-          >
-            <ModokaLinkaLogo variant="full" size="lg" />
-          </button>
-
-          {/* Desktop Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
-            <button
-              type="button"
-              onClick={onOpenStorefront}
-              className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {tr('Booking Website')}
-            </button>
-            <a href="#how-it-works" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              {tr('How it works')}
-            </a>
-            <a href="#try-it" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              {tr('Live Demo')}
-            </a>
-            <a href="#prices" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              {tr('Pricing')}
-            </a>
-            <a href="#help" className="hover:text-[#075E54] dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              {tr('FAQ')}
-            </a>
-          </nav>
-
-          {/* Right Controls: Clean Globe Icon + Get Started on Desktop, Globe + Menu on Mobile */}
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Desktop: Single Globe icon opening all languages */}
-            <div ref={langMenuRef} className="relative hidden lg:block">
-              <button
-                type="button"
-                onClick={() => setLangMenuOpen((prev) => !prev)}
-                className="w-10 h-10 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#075E54] dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Choose language"
-                aria-expanded={langMenuOpen}
-                aria-haspopup="menu"
-                title="Language"
-              >
-                <Globe className="w-5 h-5" />
-              </button>
-
-              {langMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Language options"
-                  className="absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-[#1a2438] border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 z-50"
-                >
-                  {(
-                    [
-                      { code: 'EN', label: 'English' },
-                      { code: 'RW', label: 'Kinyarwanda' },
-                      { code: 'FR', label: 'Français' },
-                    ] as { code: AppLanguage; label: string }[]
-                  ).map((item) => {
-                    const isSelected = language === item.code;
-                    return (
-                      <button
-                        key={item.code}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={isSelected}
-                        onClick={() => {
-                          setLanguage(item.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#075E54] dark:text-emerald-300 font-semibold'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                        {isSelected && <Check className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Mobile: Compact language cycler */}
-            <button
-              type="button"
-              onClick={cycleLanguage}
-              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              aria-label="Switch language"
-              title="Switch language"
-            >
-              <Globe className="w-4 h-4 text-[#075E54] dark:text-emerald-400" />
-              <span>{language}</span>
-            </button>
-
-            {/* Desktop: Single primary CTA redirecting to Login / Register */}
-            <button
-              type="button"
-              onClick={() => onSelectTab('login')}
-              className="hidden lg:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>{tr('Get Started')}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
-              aria-label="Open navigation menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {typeof document !== 'undefined' && mobileDrawerPortal && createPortal(mobileDrawerPortal, document.body)}
+      <PublicMarketingHeader
+        activePage="landing"
+        onSelectTab={onSelectTab}
+        onOpenStorefront={onOpenStorefront}
+        themeMode={themeMode}
+        onToggleThemeMode={onToggleThemeMode}
+        currentTheme={currentTheme}
+      />
 
       {/* 2. Hero Section — Bright Animated Real-System Screenshots Backdrop with Non-Blocking Hooks */}
       <section className="relative overflow-hidden bg-[#F4F7F6] dark:bg-[#111927] text-[#111B21] dark:text-white border-b border-[#E9EDEF] dark:border-slate-700/75 min-h-[540px] lg:min-h-[600px] flex flex-col justify-between">
@@ -1558,50 +1161,12 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      <footer className="bg-[#F0F2F5] dark:bg-[#111927] pt-9 pb-24 lg:pb-9 text-sm text-slate-500 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <ModokaLinkaLogo variant="full" size="sm" />
-            <span className="text-slate-400">·</span>
-            <span>{tr('Kigali, Rwanda')}</span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
-            <a href="#how-it-works" className="hover:text-slate-900 dark:hover:text-white">{tr('How it works')}</a>
-            <a href="#try-it" className="hover:text-slate-900 dark:hover:text-white">{tr('Live Demo')}</a>
-            <a href="#prices" className="hover:text-slate-900 dark:hover:text-white">{tr('Pricing')}</a>
-            <button type="button" onClick={onOpenStorefront} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">{tr('Booking Website')}</button>
-            <button type="button" onClick={() => onSelectTab('login')} className="text-[#059669] dark:text-emerald-400 hover:underline font-semibold cursor-pointer">{tr('Sign in')}</button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onToggleThemeMode}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
-              aria-label="Toggle light or dark mode"
-            >
-              {themeMode === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{themeMode === 'dark' ? tr('Light') : tr('Dark')}</span>
-            </button>
-            <span className="text-sm">© 2026 ModokaLinka</span>
-          </div>
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-5 pt-4 border-t border-slate-200/70 dark:border-slate-700/60 flex flex-wrap items-center justify-center md:justify-between gap-3 text-xs">
-          <span>
-            {tr('Platform Support')}:{' '}
-            <a href="tel:0794144738" className="font-mono font-semibold text-slate-700 dark:text-slate-200 hover:underline">
-              +250 794 144 738
-            </a>
-          </span>
-          <a
-            href="mailto:generaskagiraneza@gmail.com"
-            className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
-          >
-            generaskagiraneza@gmail.com
-          </a>
-        </div>
-      </footer>
+      <PublicMarketingFooter
+        onSelectTab={onSelectTab}
+        onOpenStorefront={onOpenStorefront}
+        themeMode={themeMode}
+        onToggleThemeMode={onToggleThemeMode}
+      />
 
       {/* Fixed Mobile Bottom App Bar */}
       <nav

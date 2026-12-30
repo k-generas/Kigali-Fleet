@@ -19,6 +19,9 @@ import { AfricasTalkingSimulator } from './components/AfricasTalkingSimulator';
 import { NewBookingModal } from './components/NewBookingModal';
 import { SMSDispatchModal } from './components/SMSDispatchModal';
 import { LandingPageView } from './components/LandingPageView';
+import { CompaniesDirectoryView } from './components/CompaniesDirectoryView';
+import { SolutionsPageView } from './components/SolutionsPageView';
+import { ResourcesPageView } from './components/ResourcesPageView';
 import { LoginView } from './components/LoginView';
 import { RegisterView } from './components/RegisterView';
 import { ForgotPasswordModal } from './components/ForgotPasswordModal';
@@ -52,6 +55,9 @@ import {
 
 const VALID_TABS = [
   'landing',
+  'companies',
+  'solutions',
+  'resources',
   'login',
   'register',
   'overview',
@@ -94,6 +100,15 @@ function getTabFromLocation(): string {
     }
     if (path.includes('/register') || path.includes('/signup')) {
       return 'register';
+    }
+    if (path.includes('/companies') || path.includes('/directory')) {
+      return 'companies';
+    }
+    if (path.includes('/solutions')) {
+      return 'solutions';
+    }
+    if (path.includes('/resources') || path.includes('/guides')) {
+      return 'resources';
     }
     if (path.includes('/rent') || path.includes('/storefront') || path.includes('/book')) {
       return 'storefront';
@@ -409,6 +424,48 @@ export default function App() {
           onNavigateToStorefront={() => handleSelectTab('storefront')}
           currentTheme={store.currentTheme}
           currentCompany={store.currentCompany}
+        />
+      </div>
+    );
+  }
+
+  if (currentTab === 'companies') {
+    return (
+      <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
+        <CompaniesDirectoryView
+          onSelectTab={handleSelectTab}
+          onOpenStorefront={() => handleSelectTab('storefront')}
+          themeMode={store.theme}
+          onToggleThemeMode={store.toggleTheme}
+          currentTheme={store.currentTheme}
+        />
+      </div>
+    );
+  }
+
+  if (currentTab === 'solutions') {
+    return (
+      <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
+        <SolutionsPageView
+          onSelectTab={handleSelectTab}
+          onOpenStorefront={() => handleSelectTab('storefront')}
+          themeMode={store.theme}
+          onToggleThemeMode={store.toggleTheme}
+          currentTheme={store.currentTheme}
+        />
+      </div>
+    );
+  }
+
+  if (currentTab === 'resources') {
+    return (
+      <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 font-sans antialiased">
+        <ResourcesPageView
+          onSelectTab={handleSelectTab}
+          onOpenStorefront={() => handleSelectTab('storefront')}
+          themeMode={store.theme}
+          onToggleThemeMode={store.toggleTheme}
+          currentTheme={store.currentTheme}
         />
       </div>
     );

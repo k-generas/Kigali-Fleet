@@ -2,6 +2,9 @@ import { OwnerPrivacyModeLevel, User, UserRole } from '../types';
 
 export type AppTabId =
   | 'landing'
+  | 'companies'
+  | 'solutions'
+  | 'resources'
   | 'login'
   | 'register'
   | 'overview'
@@ -25,7 +28,15 @@ export type AppTabId =
   | 'settings'
   | 'super-admin';
 
-export const PUBLIC_TABS: readonly string[] = ['landing', 'login', 'register', 'storefront'];
+export const PUBLIC_TABS: readonly string[] = [
+  'landing',
+  'companies',
+  'solutions',
+  'resources',
+  'login',
+  'register',
+  'storefront',
+];
 
 export const COMPANY_STAFF_ROLES: Exclude<UserRole, 'superadmin'>[] = [
   'owner',
@@ -76,6 +87,9 @@ const ALL_AUTHENTICATED_ROLES: UserRole[] = [
 
 export const TAB_ALLOWED_ROLES: Record<string, UserRole[]> = {
   landing: ALL_AUTHENTICATED_ROLES,
+  companies: ALL_AUTHENTICATED_ROLES,
+  solutions: ALL_AUTHENTICATED_ROLES,
+  resources: ALL_AUTHENTICATED_ROLES,
   login: ALL_AUTHENTICATED_ROLES,
   register: ALL_AUTHENTICATED_ROLES,
   storefront: ALL_AUTHENTICATED_ROLES,
