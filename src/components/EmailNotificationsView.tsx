@@ -218,7 +218,7 @@ export const EmailNotificationsView: React.FC<EmailNotificationsViewProps> = ({
         driver_name: 'Jean-Paul Habimana',
         amount_rwf: '180,000 RWF',
         payment_method: 'MTN Mobile Money',
-        receipt_number: 'EBM-2026-8841',
+        receipt_number: 'SAMPLE-EBM-0001',
         reason: 'Schedule confirmed',
       },
       companyName: currentCompany.name,

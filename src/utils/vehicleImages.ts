@@ -353,6 +353,10 @@ export async function uploadVehiclePhotoFile(
       const snapshot = await uploadBytes(storageRef, blob, {
         contentType: 'image/jpeg',
         cacheControl: 'public, max-age=31536000',
+        customMetadata: {
+          uploadedBy: auth.currentUser.uid,
+          companyId: safeCompany,
+        },
       });
       const downloadUrl = await getDownloadURL(snapshot.ref);
       return { url: downloadUrl, usedStorage: true };

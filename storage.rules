@@ -1,31 +1,65 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function isVerifiedAuth() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Enforces tenant custom claim when provisioned on Firebase Auth,
+    // and locks document path metadata to the requested companyId.
+    function matchesCompanyTenant(companyId) {
+      return (
+        !('company_id' in request.auth.token) ||
+        request.auth.token.company_id == companyId
+      ) && (
+        request.resource == null ||
+        !('companyId' in request.resource.metadata) ||
+        request.resource.metadata['companyId'] == companyId
+      );
+    }
+
+    // Prevents any user from overwriting or deleting another user's uploaded file.
+    function canMutateExistingObject() {
+      return resource == null ||
+        !('uploadedBy' in resource.metadata) ||
+        resource.metadata['uploadedBy'] == request.auth.uid;
+    }
+
+    function hasValidUploadOwner(companyId) {
+      return request.resource != null &&
+        (!('uploadedBy' in request.resource.metadata) || request.resource.metadata['uploadedBy'] == request.auth.uid) &&
+        matchesCompanyTenant(companyId) &&
+        canMutateExistingObject();
+    }
+
     match /vehicles/{companyId}/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.email_verified == true
-                   && request.resource.size <= 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow create, update: if isVerifiedAuth()
+                            && hasValidUploadOwner(companyId)
+                            && request.resource.size <= 5 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isVerifiedAuth() && matchesCompanyTenant(companyId) && canMutateExistingObject();
     }
 
     match /branding/{companyId}/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.email_verified == true
-                   && request.resource.size <= 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow create, update: if isVerifiedAuth()
+                            && hasValidUploadOwner(companyId)
+                            && request.resource.size <= 5 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isVerifiedAuth() && matchesCompanyTenant(companyId) && canMutateExistingObject();
     }
 
     match /documents/{companyId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && request.auth.token.email_verified == true
-                   && request.resource.size <= 10 * 1024 * 1024
-                   && (
-                     request.resource.contentType.matches('image/.*') ||
-                     request.resource.contentType == 'application/pdf'
-                   );
+      allow read: if isVerifiedAuth() && matchesCompanyTenant(companyId);
+      allow create, update: if isVerifiedAuth()
+                            && hasValidUploadOwner(companyId)
+                            && request.resource.size <= 10 * 1024 * 1024
+                            && (
+                              request.resource.contentType.matches('image/.*') ||
+                              request.resource.contentType == 'application/pdf'
+                            );
+      allow delete: if isVerifiedAuth() && matchesCompanyTenant(companyId) && canMutateExistingObject();
     }
 
     match /{allPaths=**} {

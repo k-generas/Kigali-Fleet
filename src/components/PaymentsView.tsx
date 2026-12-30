@@ -510,9 +510,10 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
     setEbmSubmittingId(paymentId);
     try {
       const res = await onSubmitRealEbm(paymentId);
-      if (res?.message) {
-        setPaymentActionNotice(res.message);
-        setTimeout(() => setPaymentActionNotice(null), 5000);
+      const notice = res?.message || res?.error;
+      if (notice) {
+        setPaymentActionNotice(notice);
+        setTimeout(() => setPaymentActionNotice(null), 6000);
       }
     } finally {
       setEbmSubmittingId(null);
@@ -1177,19 +1178,22 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
           >
             <div className="text-center border-b border-dashed border-slate-300 pb-2.5">
               <div className="font-semibold text-sm text-slate-900">
-                {currentCompany?.name || 'MODOKALINKA FLEET & SAFARIS LTD'}
+                {currentCompany?.name || 'Rental Fleet Company'}
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
-                TIN: {currentCompany?.tin_number || '102938475'} · {currentCompany?.phone || '+250 788 123 456'}
+                TIN: {currentCompany?.tin_number || 'Pending TIN'}
+                {currentCompany?.phone ? ` · ${currentCompany.phone}` : ''}
               </div>
               <div className="font-semibold text-slate-900 mt-1 text-xs">
-                Official tax receipt (RRA EBM)
+                {selectedReceipt.ebm_receipt_number
+                  ? 'Official tax receipt (RRA EBM)'
+                  : 'Payment receipt (Pending RRA EBM submission)'}
               </div>
             </div>
 
             <div className="space-y-1 text-xs border-b border-dashed border-slate-300 pb-2.5">
               <div>
-                Receipt #: <strong className="font-semibold">{selectedReceipt.ebm_receipt_number || 'EBM-2026-00482'}</strong>
+                Receipt #: <strong className="font-semibold">{selectedReceipt.ebm_receipt_number || 'Pending RRA EBM'}</strong>
               </div>
               <div>
                 Date: <strong className="font-semibold">{formatHumanDate(selectedReceipt.date)}</strong>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Car,
   Users,
@@ -128,6 +128,15 @@ export const SolutionsPageView: React.FC<SolutionsPageViewProps> = ({
   onToggleThemeMode,
   currentTheme,
 }) => {
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash) {
+      setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#F0F2F5] dark:bg-[#111927] text-[#111B21] dark:text-slate-100 flex flex-col">
       <PublicMarketingHeader
@@ -184,7 +193,7 @@ export const SolutionsPageView: React.FC<SolutionsPageViewProps> = ({
                 <article
                   key={sol.id}
                   id={sol.id}
-                  className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 kf-card"
+                  className="scroll-mt-24 bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 kf-card"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3">

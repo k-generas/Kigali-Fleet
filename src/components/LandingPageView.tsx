@@ -65,6 +65,15 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const [calculatorCars, setCalculatorCars] = useState<number>(12);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash) {
+      setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 140);
+    }
+  }, []);
+
   const heroSlides = [
     {
       id: 'trip-calendar',
@@ -631,7 +640,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       To: Jean-Paul M. (+250 788 456 789)
                     </div>
                     <p className="text-slate-800 dark:text-slate-200">
-                      Muraho Jean-Paul, ufite urugendo rushya! Imodoka: Toyota Prado (RAD 789 C). Umukiriya: Dr. Sarah Jenkins. Aho guhagurukira: Kigali Airport (09:30 AM).
+                      Muraho Jean-Paul, ufite urugendo rushya! Imodoka: Toyota Prado (RAD 789 C). Umukiriya: Aline Mukamana. Aho guhagurukira: Kigali Airport (09:30 AM).
                     </p>
                     <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
                       Reply &quot;YEGO 101&quot; to confirm
@@ -844,7 +853,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       <p className="font-semibold">Muraho Jean-Paul, ufite urugendo rushya:</p>
                       <p className="text-slate-600 dark:text-slate-300">
                         • Imodoka: Toyota Prado (RAD 789 C)<br />
-                        • Umukiriya: Dr. Sarah Jenkins<br />
+                        • Umukiriya: Aline Mukamana<br />
                         • Aho guhagurukira: Kigali Airport (09:30 AM)<br />
                         • Aho kwerekeza: Musanze (Volcanoes NP)
                       </p>
@@ -857,7 +866,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       <p className="font-semibold">Hello Jean-Paul, you have a new trip:</p>
                       <p className="text-slate-600 dark:text-slate-300">
                         • Car: Toyota Prado (RAD 789 C)<br />
-                        • Client: Dr. Sarah Jenkins<br />
+                        • Client: Aline Mukamana<br />
                         • Pickup: Kigali Airport (09:30 AM)<br />
                         • Going to: Musanze (Volcanoes NP)
                       </p>

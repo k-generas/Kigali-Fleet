@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   BookOpen,
   Share2,
@@ -122,6 +122,15 @@ export const ResourcesPageView: React.FC<ResourcesPageViewProps> = ({
   onToggleThemeMode,
   currentTheme,
 }) => {
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash) {
+      setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  }, []);
+
   const go = (tab: string) => {
     if (tab === 'storefront') {
       onOpenStorefront();
@@ -160,7 +169,7 @@ export const ResourcesPageView: React.FC<ResourcesPageViewProps> = ({
         </section>
 
         {/* Step-by-Step Guides */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-7">
+        <section id="guides" className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-7">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
@@ -211,7 +220,7 @@ export const ResourcesPageView: React.FC<ResourcesPageViewProps> = ({
         </section>
 
         {/* Built-In Free Business Tools */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14 space-y-7">
+        <section id="free-tools" className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 pb-14 space-y-7">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
               Built-In Tools
@@ -247,7 +256,7 @@ export const ResourcesPageView: React.FC<ResourcesPageViewProps> = ({
         </section>
 
         {/* Direct Support Card */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+        <section id="support" className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 pb-16">
           <div className="bg-white dark:bg-[#1a2438] border border-slate-200/80 dark:border-slate-700/75 rounded-3xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center kf-card">
             <div className="lg:col-span-7 space-y-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#059669] dark:text-emerald-400">

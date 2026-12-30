@@ -1920,10 +1920,7 @@ export function useFleetStore() {
       amount_rwf: derivedAmount,
       expected_amount_rwf: booking.total_rwf || 0,
       payment_method: booking.payment_method || 'MTN Mobile Money',
-      ebm_receipt_number:
-        derivedStatus === 'Paid'
-          ? `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`
-          : undefined,
+      ebm_receipt_number: undefined,
       date: new Date().toISOString().split('T')[0],
       status: derivedStatus,
       notes: `Auto-linked to booking #${booking.id}`,
@@ -4195,11 +4192,7 @@ export function useFleetStore() {
       company_id: companyId,
       id: generateUniqueId('pay'),
       created_at: new Date().toISOString().split('T')[0],
-      ebm_receipt_number:
-        payment.ebm_receipt_number ||
-        (payment.status === 'Paid'
-          ? `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`
-          : undefined),
+      ebm_receipt_number: payment.ebm_receipt_number || undefined,
     };
 
     const newLog: ActivityLog = {
@@ -4292,9 +4285,6 @@ export function useFleetStore() {
     }
     if (extra?.notes !== undefined) {
       updates.notes = extra.notes;
-    }
-    if (status === 'Paid' && !target.ebm_receipt_number) {
-      updates.ebm_receipt_number = `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`;
     }
 
     const updatedPayment: PaymentRecord = { ...target, ...updates };
@@ -4444,21 +4434,8 @@ export function useFleetStore() {
   const generateEBMReceipt = (paymentId: string) => {
     const target = state.payments.find((p) => p.id === paymentId);
     if (!target) return null;
-
-    const receiptNum = target.ebm_receipt_number || `EBM-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-    if (isLiveSyncEnabled()) {
-      try {
-        updateDoc(doc(db, 'payments', paymentId), { ebm_receipt_number: receiptNum }).catch(() => {});
-      } catch (err) {
-        console.warn('Firestore EBM update notice:', err);
-      }
-    }
-
-    setState((prev) => ({
-      ...prev,
-      payments: prev.payments.map((p) => (p.id === paymentId ? { ...p, ebm_receipt_number: receiptNum } : p)),
-    }));
-    return receiptNum;
+    // Never fabricate tax receipt numbers locally; official numbers come strictly from /api/ebm/submit-sale
+    return target.ebm_receipt_number || null;
   };
 
   const addMaintenanceRecord = (record: Omit<MaintenanceRecord, 'id' | 'created_at'>) => {
@@ -6909,22 +6886,20 @@ export function useFleetStore() {
 
     const ebmInt = getIntegrationById('int-rra-ebm');
     if (ebmInt && !ebmInt.is_enabled) {
-      const localNum = generateEBMReceipt(paymentId);
       return {
-        ok: true,
+        ok: false,
         mode: 'local-fallback' as const,
-        receiptNumber: localNum,
-        message: 'RRA VSDC API is disabled by Superadmin; issued local reference receipt.',
+        receiptNumber: target.ebm_receipt_number || null,
+        error: 'RRA VSDC API is currently disabled by Superadmin. Enable it and add RRA_VSDC_URL, RRA_TIN, and RRA_CMC_KEY to issue official tax receipts.',
       };
     }
 
     if (!isLiveSyncEnabled()) {
-      const localNum = generateEBMReceipt(paymentId);
       return {
-        ok: true,
+        ok: false,
         mode: 'demo-sandbox' as const,
-        receiptNumber: localNum,
-        message: 'Issued local Demo Sandbox EBM reference.',
+        receiptNumber: target.ebm_receipt_number || null,
+        error: 'Sign in to a live company account with RRA VSDC keys configured to issue official EBM tax receipts.',
       };
     }
 
@@ -6964,23 +6939,21 @@ export function useFleetStore() {
         };
       }
       if (data?.fallbackAllowed) {
-        const localNum = generateEBMReceipt(paymentId);
         return {
-          ok: true,
+          ok: false,
           mode: 'local-fallback' as const,
-          receiptNumber: localNum,
+          receiptNumber: target.ebm_receipt_number || null,
           missingEnvVars: data.missingEnvVars,
-          message: `VSDC server keys not configured (${(data.missingEnvVars || []).join(', ')}); issued local EBM receipt.`,
+          error: `Add RRA VSDC API keys on server (${(data.missingEnvVars || []).join(', ')}) to issue official tax receipt numbers.`,
         };
       }
       return { ok: false, error: data?.error || data?.message || 'EBM submission failed.' };
     } catch (err: any) {
-      const localNum = generateEBMReceipt(paymentId);
       return {
-        ok: true,
+        ok: false,
         mode: 'local-fallback' as const,
-        receiptNumber: localNum,
-        message: err?.message || 'Issued local EBM reference (VSDC offline).',
+        receiptNumber: target.ebm_receipt_number || null,
+        error: err?.message || 'Could not reach RRA EBM VSDC server endpoint.',
       };
     }
   };

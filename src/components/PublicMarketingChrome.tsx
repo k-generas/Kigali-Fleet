@@ -30,6 +30,8 @@ import {
   PLATFORM_SUPPORT_EMAIL,
   PLATFORM_SUPPORT_PHONE_DISPLAY,
   PLATFORM_SUPPORT_PHONE_LOCAL,
+  PLATFORM_SUPPORT_WHATSAPP_DIGITS,
+  buildWhatsAppUrl,
 } from '../utils/support';
 
 export interface PublicMarketingChromeProps {
@@ -87,6 +89,7 @@ const RESOURCES_MENU = [
     subtitle: 'Launch your booking website in under 10 minutes',
     icon: BookOpen,
     tab: 'resources',
+    section: 'guides',
   },
   {
     id: 'sharing-tools',
@@ -94,6 +97,7 @@ const RESOURCES_MENU = [
     subtitle: 'Share branded car posters on WhatsApp Status',
     icon: Share2,
     tab: 'resources',
+    section: 'free-tools',
   },
   {
     id: 'maintenance-guide',
@@ -101,6 +105,7 @@ const RESOURCES_MENU = [
     subtitle: 'Pick the right setup for your fleet size',
     icon: ShieldCheck,
     tab: 'solutions',
+    section: 'small-fleets',
   },
   {
     id: 'directory',
@@ -115,6 +120,7 @@ const RESOURCES_MENU = [
     subtitle: `${PLATFORM_SUPPORT_PHONE_DISPLAY} · Fast local help`,
     icon: Headphones,
     tab: 'resources',
+    section: 'support',
   },
 ];
 
@@ -168,12 +174,33 @@ export const PublicMarketingHeader: React.FC<PublicMarketingChromeProps> = ({
     setLanguage(order[(order.indexOf(language) + 1) % order.length]);
   };
 
-  const navigateAndClose = (tab: string) => {
+  const navigateAndClose = (tab: string, sectionId?: string) => {
     setOpenDropdown(null);
     setMobileMenuOpen(false);
     onSelectTab(tab);
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (sectionId) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', tab);
+          url.hash = sectionId;
+          window.history.replaceState({ tab, sectionId }, '', url.toString());
+        } catch {
+          // Ignore URL update issues
+        }
+        setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      } else {
+        try {
+          const url = new URL(window.location.href);
+          url.hash = '';
+          window.history.replaceState({ tab }, '', url.toString());
+        } catch {
+          // Ignore URL update issues
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
   };
 
@@ -183,10 +210,7 @@ export const PublicMarketingHeader: React.FC<PublicMarketingChromeProps> = ({
     if (activePage === 'landing') {
       document.getElementById('prices')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
-      onSelectTab('landing');
-      setTimeout(() => {
-        document.getElementById('prices')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 150);
+      navigateAndClose('landing', 'prices');
     }
   };
 
@@ -378,7 +402,7 @@ export const PublicMarketingHeader: React.FC<PublicMarketingChromeProps> = ({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => navigateAndClose('solutions')}
+                        onClick={() => navigateAndClose('solutions', item.id)}
                         className="w-full px-3 py-2.5 rounded-xl text-left flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
                       >
                         <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center shrink-0 mt-0.5">
@@ -433,7 +457,7 @@ export const PublicMarketingHeader: React.FC<PublicMarketingChromeProps> = ({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => navigateAndClose(item.tab)}
+                        onClick={() => navigateAndClose(item.tab, item.section)}
                         className="w-full px-3 py-2.5 rounded-xl text-left flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
                       >
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 mt-0.5">
@@ -551,12 +575,31 @@ export const PublicMarketingFooter: React.FC<{
 }> = ({ onSelectTab, onOpenStorefront, themeMode, onToggleThemeMode }) => {
   const { tr, language, setLanguage } = useI18n();
 
-  const go = (tab: string) => {
+  const go = (tab: string, sectionId?: string) => {
     onSelectTab(tab);
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (sectionId) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', tab);
+          url.hash = sectionId;
+          window.history.replaceState({ tab, sectionId }, '', url.toString());
+        } catch {
+          // Safe fallback
+        }
+        setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
   };
+
+  const whatsappSupportHref = buildWhatsAppUrl(
+    PLATFORM_SUPPORT_WHATSAPP_DIGITS,
+    'Hello ModokaLinka team, I would like help setting up my car rental fleet.'
+  );
 
   return (
     <footer className="bg-[#0B1220] text-slate-300 border-t border-slate-800/80 pt-14 pb-24 lg:pb-12">
@@ -605,7 +648,7 @@ export const PublicMarketingFooter: React.FC<{
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('overview')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => go('solutions', 'growing-fleets')} className="hover:text-emerald-400 transition-colors cursor-pointer">
                   Fleet Dashboard
                 </button>
               </li>
@@ -615,7 +658,7 @@ export const PublicMarketingFooter: React.FC<{
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('landing')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => go('landing', 'prices')} className="hover:text-emerald-400 transition-colors cursor-pointer">
                   Pricing Plans
                 </button>
               </li>
@@ -639,22 +682,22 @@ export const PublicMarketingFooter: React.FC<{
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('resources')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => go('resources', 'free-tools')} className="hover:text-emerald-400 transition-colors cursor-pointer">
                   Guides &amp; Free Sharing Tools
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('simulator')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => go('solutions', 'driver-sms')} className="hover:text-emerald-400 transition-colors cursor-pointer">
                   Driver SMS Dispatch
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('maintenance')} className="hover:text-emerald-400 transition-colors cursor-pointer">
-                  Maintenance Schedule Calendar
+                <button type="button" onClick={() => go('resources', 'guides')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                  Maintenance Schedule Guide
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => go('reports')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => go('solutions', 'growing-fleets')} className="hover:text-emerald-400 transition-colors cursor-pointer">
                   Financial Profit Reports
                 </button>
               </li>
@@ -671,10 +714,21 @@ export const PublicMarketingFooter: React.FC<{
               <p>
                 WhatsApp Support:{' '}
                 <a
+                  href={whatsappSupportHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono font-semibold text-emerald-400 hover:underline transition-colors"
+                >
+                  {PLATFORM_SUPPORT_PHONE_DISPLAY}
+                </a>
+              </p>
+              <p>
+                Call Desk:{' '}
+                <a
                   href={`tel:${PLATFORM_SUPPORT_PHONE_LOCAL}`}
                   className="font-mono font-semibold text-white hover:text-emerald-400 transition-colors"
                 >
-                  {PLATFORM_SUPPORT_PHONE_DISPLAY}
+                  {PLATFORM_SUPPORT_PHONE_LOCAL}
                 </a>
               </p>
               <p>

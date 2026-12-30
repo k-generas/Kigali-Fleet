@@ -7,6 +7,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { DecodedIdToken } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import {
   INTEGRATION_SPEC_REGISTRY,
   buildAfricasTalkingFormParams,
@@ -78,10 +79,169 @@ const firebaseAdminApp = firebaseConfig.projectId
 
 const inMemoryMomoTransactions = new Map<
   string,
-  { referenceId: string; status: string; amount: string; currency: string; updatedAt: string }
+  {
+    referenceId: string;
+    companyId?: string | null;
+    bookingId?: string;
+    status: string;
+    amount: string;
+    currency: string;
+    updatedAt: string;
+  }
 >();
 
 const recentWebhookEvents: { provider: string; receivedAt: string; summary: string }[] = [];
+
+let adminDbUnavailableReason: string | null = null;
+
+function getOptionalAdminDb() {
+  if (process.env.ENABLE_ADMIN_FIRESTORE !== 'true') return null;
+  if (!firebaseAdminApp || adminDbUnavailableReason) return null;
+  try {
+    return firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
+      ? getAdminFirestore(firebaseAdminApp, firebaseConfig.firestoreDatabaseId)
+      : getAdminFirestore(firebaseAdminApp);
+  } catch (err: any) {
+    adminDbUnavailableReason = err?.message || 'Admin Firestore unavailable';
+    return null;
+  }
+}
+
+async function verifyBookingOwnershipForCaller(
+  req: AuthedRequest,
+  bookingId: string
+): Promise<{ allowed: boolean; status?: number; error?: string; companyId?: string | null }> {
+  const profile = await resolveCallerProfile(req);
+  if (profile?.isSuperAdmin) return { allowed: true, companyId: null };
+  if (!req.rawIdToken || !bookingId || bookingId.startsWith('saas-')) {
+    return { allowed: true, companyId: profile?.companyId || null };
+  }
+  const bookingDoc = await fetchFirestoreDocAsCaller('bookings', bookingId, req.rawIdToken);
+  if (!bookingDoc) {
+    return { allowed: true, companyId: profile?.companyId || null };
+  }
+  const bookingCompanyId = typeof bookingDoc.company_id === 'string' ? bookingDoc.company_id.trim() : '';
+  if (profile?.companyId && bookingCompanyId && profile.companyId !== bookingCompanyId) {
+    return {
+      allowed: false,
+      status: 403,
+      error: 'Cross-company payment request blocked: booking belongs to another company.',
+    };
+  }
+  return { allowed: true, companyId: bookingCompanyId || profile?.companyId || null };
+}
+
+async function persistPaymentWebhookToFirestore(params: {
+  provider: 'MTN-MoMo' | 'Flutterwave-v3';
+  reference: string;
+  externalId?: string;
+  providerStatus: string;
+  amount?: number | string | null;
+  currency?: string | null;
+  rawPayload?: Record<string, unknown>;
+}): Promise<{ persisted: boolean; alreadyProcessed?: boolean; updatedPayments?: number; updatedSaasPayments?: number; reason?: string }> {
+  const adminDb = getOptionalAdminDb();
+  if (!adminDb) {
+    return {
+      persisted: false,
+      reason: adminDbUnavailableReason || 'ENABLE_ADMIN_FIRESTORE is not enabled (in-memory fallback active).',
+    };
+  }
+
+  const normalizedRef = stripCrlf(String(params.reference || '')).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
+  if (!normalizedRef) {
+    return { persisted: false, reason: 'Missing valid payment reference.' };
+  }
+
+  const upperStatus = String(params.providerStatus || '').trim().toUpperCase();
+  const isSuccess = upperStatus === 'SUCCESSFUL' || upperStatus === 'SUCCESS' || upperStatus === 'COMPLETED';
+  const isFailed = upperStatus === 'FAILED' || upperStatus === 'REJECTED' || upperStatus === 'TIMEOUT' || upperStatus === 'CANCELLED';
+  const nextPaymentStatus = isSuccess ? 'Paid' : isFailed ? 'Failed' : 'Pending';
+  const nowIso = new Date().toISOString();
+  const webhookDocRef = adminDb.collection('payment_webhooks').doc(`${params.provider}_${normalizedRef}`);
+
+  try {
+    return await adminDb.runTransaction(async (tx) => {
+      const existingHook = await tx.get(webhookDocRef);
+      if (existingHook.exists && existingHook.data()?.provider_status === upperStatus && (isSuccess || isFailed)) {
+        return { persisted: true, alreadyProcessed: true, updatedPayments: 0, updatedSaasPayments: 0 };
+      }
+
+      const [byProviderRefSnap, byMomoTxSnap, bySaasRefSnap] = await Promise.all([
+        tx.get(adminDb.collection('payments').where('provider_ref', '==', normalizedRef).limit(5)),
+        tx.get(adminDb.collection('payments').where('momo_tx_id', '==', normalizedRef).limit(5)),
+        tx.get(adminDb.collection('saas_payments').where('transaction_ref', '==', normalizedRef).limit(5)),
+      ]);
+
+      const matchedPaymentDocs = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      byProviderRefSnap.forEach((d) => matchedPaymentDocs.set(d.id, d));
+      byMomoTxSnap.forEach((d) => matchedPaymentDocs.set(d.id, d));
+
+      let updatedPayments = 0;
+      const bookingIdsToUpdate = new Set<string>();
+      matchedPaymentDocs.forEach((docSnap) => {
+        const current = docSnap.data() || {};
+        if (current.status === 'Refunded') return;
+        tx.update(docSnap.ref, {
+          status: nextPaymentStatus,
+          momo_tx_id: current.momo_tx_id || normalizedRef,
+          provider_ref: current.provider_ref || normalizedRef,
+          verified_at: nowIso,
+          provider_status: upperStatus,
+        });
+        updatedPayments += 1;
+        if (isSuccess && typeof current.booking_id === 'string' && current.booking_id.trim()) {
+          bookingIdsToUpdate.add(current.booking_id.trim());
+        }
+      });
+
+      bookingIdsToUpdate.forEach((bkId) => {
+        tx.update(adminDb.collection('bookings').doc(bkId), {
+          payment_status: 'Paid',
+          updated_at: nowIso,
+        });
+      });
+
+      let updatedSaasPayments = 0;
+      bySaasRefSnap.forEach((docSnap) => {
+        const current = docSnap.data() || {};
+        if (current.status === 'Refunded') return;
+        tx.update(docSnap.ref, {
+          status: isSuccess ? 'Paid' : isFailed ? 'Failed' : current.status || 'Pending',
+          paid_at: isSuccess ? nowIso.slice(0, 10) : current.paid_at || '',
+          provider_status: upperStatus,
+        });
+        updatedSaasPayments += 1;
+      });
+
+      tx.set(webhookDocRef, {
+        provider: params.provider,
+        reference: normalizedRef,
+        external_id: params.externalId || null,
+        provider_status: upperStatus,
+        mapped_status: nextPaymentStatus,
+        amount: params.amount ?? null,
+        currency: params.currency || 'RWF',
+        updated_payments: updatedPayments,
+        updated_saas_payments: updatedSaasPayments,
+        processed_at: nowIso,
+      }, { merge: true });
+
+      return {
+        persisted: true,
+        alreadyProcessed: false,
+        updatedPayments,
+        updatedSaasPayments,
+      };
+    });
+  } catch (err: any) {
+    const msg = String(err?.message || 'Firestore webhook persistence failed');
+    if (msg.includes('PERMISSION_DENIED') || msg.includes('7 PERMISSION_DENIED')) {
+      adminDbUnavailableReason = 'Grant roles/datastore.user to the server service account to persist webhooks to Firestore.';
+    }
+    return { persisted: false, reason: adminDbUnavailableReason || msg };
+  }
+}
 
 function recordWebhookEvent(provider: string, summary: string) {
   recentWebhookEvents.unshift({
@@ -749,6 +909,12 @@ async function createApp() {
       return;
     }
 
+    const ownership = await verifyBookingOwnershipForCaller(req, String(bookingId));
+    if (!ownership.allowed) {
+      res.status(ownership.status || 403).json({ ok: false, error: ownership.error });
+      return;
+    }
+
     const { vars } = getEnvVarStatus(['MTN_MOMO_SUBSCRIPTION_KEY', 'MTN_MOMO_API_USER', 'MTN_MOMO_API_KEY']);
     const missing = vars.filter((v) => !v.isSet).map((v) => v.name);
     if (missing.length > 0) {
@@ -807,6 +973,8 @@ async function createApp() {
 
       inMemoryMomoTransactions.set(referenceId, {
         referenceId,
+        companyId: ownership.companyId || null,
+        bookingId: String(bookingId),
         status: 'PENDING',
         amount: payload.amount,
         currency: payload.currency,
@@ -830,10 +998,17 @@ async function createApp() {
     '/api/payments/momo/status/:referenceId',
     requireAuth,
     requireActiveSignedInUser(),
-    async (req, res) => {
+    async (req: AuthedRequest, res) => {
     const referenceId = String(req.params.referenceId || '').trim();
     if (!referenceId) {
       res.status(400).json({ ok: false, error: 'Missing referenceId.' });
+      return;
+    }
+
+    const cached = inMemoryMomoTransactions.get(referenceId);
+    const profile = await resolveCallerProfile(req);
+    if (cached?.companyId && profile?.companyId && !profile.isSuperAdmin && cached.companyId !== profile.companyId) {
+      res.status(403).json({ ok: false, error: 'Cross-company payment status lookup blocked.' });
       return;
     }
 
@@ -843,7 +1018,6 @@ async function createApp() {
       'MTN_MOMO_API_KEY',
     ]);
     if (!envConfigured) {
-      const cached = inMemoryMomoTransactions.get(referenceId);
       res.json({ ok: true, referenceId, status: cached?.status || 'UNKNOWN' });
       return;
     }
@@ -905,11 +1079,18 @@ async function createApp() {
       return;
     }
 
-    const { txRef, amountRwf, email, phone, fullname, network, currency } = req.body || {};
+    const { txRef, bookingId, amountRwf, email, phone, fullname, network, currency } = req.body || {};
     const validAmount = isValidPositiveAmount(amountRwf);
     if (!validAmount || !phone) {
       res.status(400).json({ ok: false, error: 'Valid positive amountRwf and phone are required.' });
       return;
+    }
+    if (bookingId) {
+      const ownership = await verifyBookingOwnershipForCaller(req, String(bookingId));
+      if (!ownership.allowed) {
+        res.status(ownership.status || 403).json({ ok: false, error: ownership.error });
+        return;
+      }
     }
     const resolvedTxRef = txRef || `KGF-FLW-${crypto.randomUUID().slice(0, 8)}`;
     const payload = buildFlutterwaveRwandaMomoPayload({
@@ -1533,7 +1714,7 @@ async function createApp() {
   });
 
   // Webhooks: MTN MoMo / Airtel Callback
-  app.post('/api/webhooks/momo', (req, res) => {
+  app.post('/api/webhooks/momo', async (req, res) => {
     const expectedSecret = String(process.env.MTN_MOMO_WEBHOOK_SECRET || '').trim();
     const providedSecret = String(req.headers['x-momo-webhook-secret'] || req.query.secret || '').trim();
     if (expectedSecret) {
@@ -1546,23 +1727,44 @@ async function createApp() {
       return;
     }
 
-    const referenceId = String(req.body?.externalId || req.body?.referenceId || req.headers['x-reference-id'] || '');
-    const status = String(req.body?.status || 'SUCCESSFUL');
+    const referenceId = String(req.body?.externalId || req.body?.referenceId || req.headers['x-reference-id'] || '').trim();
+    const status = String(req.body?.status || 'PENDING').trim().toUpperCase();
+    const amount = req.body?.amount ?? '';
+    const currency = String(req.body?.currency || 'RWF');
     if (referenceId) {
       inMemoryMomoTransactions.set(referenceId, {
         referenceId,
         status,
-        amount: String(req.body?.amount || ''),
-        currency: String(req.body?.currency || 'RWF'),
+        amount: String(amount),
+        currency,
         updatedAt: new Date().toISOString(),
       });
     }
-    recordWebhookEvent('MTN-MoMo', `Callback ref=${referenceId || 'n/a'} status=${status}`);
-    res.json({ ok: true, received: true });
+    const persistResult = await persistPaymentWebhookToFirestore({
+      provider: 'MTN-MoMo',
+      reference: referenceId,
+      externalId: req.body?.externalId ? String(req.body.externalId) : undefined,
+      providerStatus: status,
+      amount: amount ? String(amount) : null,
+      currency,
+    });
+    recordWebhookEvent(
+      'MTN-MoMo',
+      `Callback ref=${referenceId || 'n/a'} status=${status} persisted=${persistResult.persisted}`
+    );
+    res.json({
+      ok: true,
+      received: true,
+      persistedToFirestore: persistResult.persisted,
+      alreadyProcessed: Boolean(persistResult.alreadyProcessed),
+      updatedPayments: persistResult.updatedPayments || 0,
+      updatedSaasPayments: persistResult.updatedSaasPayments || 0,
+      ...(persistResult.reason ? { persistenceNote: persistResult.reason } : {}),
+    });
   });
 
   // Webhooks: Flutterwave v3 Verif-Hash Verified Callback
-  app.post('/api/webhooks/flutterwave', (req, res) => {
+  app.post('/api/webhooks/flutterwave', async (req, res) => {
     const configuredHash = (process.env.FLW_SECRET_HASH || '').trim();
     const signature = String(req.headers['verif-hash'] || '').trim();
     if (configuredHash) {
@@ -1574,10 +1776,30 @@ async function createApp() {
       res.status(503).json({ ok: false, error: 'FLW_SECRET_HASH must be configured in production.' });
       return;
     }
-    const txRef = String(req.body?.data?.tx_ref || 'unknown');
-    const status = String(req.body?.data?.status || 'unknown');
-    recordWebhookEvent('Flutterwave-v3', `tx_ref=${txRef} status=${status}`);
-    res.json({ ok: true });
+    const txRef = String(req.body?.data?.tx_ref || '').trim();
+    const status = String(req.body?.data?.status || 'pending').trim().toUpperCase();
+    const amount = req.body?.data?.amount ?? null;
+    const currency = String(req.body?.data?.currency || 'RWF');
+    const persistResult = await persistPaymentWebhookToFirestore({
+      provider: 'Flutterwave-v3',
+      reference: txRef,
+      providerStatus: status,
+      amount,
+      currency,
+    });
+    recordWebhookEvent(
+      'Flutterwave-v3',
+      `tx_ref=${txRef || 'unknown'} status=${status} persisted=${persistResult.persisted}`
+    );
+    res.json({
+      ok: true,
+      received: true,
+      persistedToFirestore: persistResult.persisted,
+      alreadyProcessed: Boolean(persistResult.alreadyProcessed),
+      updatedPayments: persistResult.updatedPayments || 0,
+      updatedSaasPayments: persistResult.updatedSaasPayments || 0,
+      ...(persistResult.reason ? { persistenceNote: persistResult.reason } : {}),
+    });
   });
 
   // Helper to resolve dynamic OpenGraph preview metadata for shared storefront/car links
